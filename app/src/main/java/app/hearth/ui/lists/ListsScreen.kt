@@ -1,5 +1,8 @@
 package app.hearth.ui.lists
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -91,7 +94,18 @@ fun ListsScreen(onOpenList: (String) -> Unit, onOpenPantry: () -> Unit) {
     var creating by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Shopping lists") }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Shopping lists") },
+                actions = {
+                    TextButton(onClick = onOpenPantry) {
+                        Icon(Icons.Outlined.ProductionQuantityLimits, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Ran out")
+                    }
+                },
+            )
+        },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             StickerButton("New list", Icons.Outlined.Add, onClick = { creating = true })

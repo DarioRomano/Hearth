@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Kitchen
 import androidx.compose.material.icons.outlined.ProductionQuantityLimits
@@ -70,7 +71,7 @@ class PantryViewModel(private val c: AppContainer, private val s: Session) : Hea
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PantryScreen() {
+fun PantryScreen(onBack: (() -> Unit)? = null) {
     val session = LocalSession.current
     val vm = hearthViewModel { PantryViewModel(it, session) }
     val items by vm.items.collectAsStateWithLifecycle()
@@ -83,7 +84,14 @@ fun PantryScreen() {
     val inStock = items.filter { !it.outOfStock }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Ran out") }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Ran out") },
+                navigationIcon = {
+                    if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
+                },
+            )
+        },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 32.dp)) {

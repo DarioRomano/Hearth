@@ -41,6 +41,26 @@ stays at home.
     text recognition and a heuristic parser). Free and offline, but less
     accurate. The web app needs the key to scan.
 
+## Meal plan
+
+Plan the week's dinners together. Anyone suggests a meal for a day (a recipe
+from the book, or anything: "Leftovers", "Takeaway"), everyone votes for the
+ones they fancy, and someone picks one per day; until then, the most-voted
+idea leads. **Shop for the week** puts what the picked recipes need on a list,
+merged with what's on it.
+
+Every recipe gets a friendly health rating, worked out from its ingredients,
+tags and method: **Everyday** (lots of vegetables, beans, whole grains, fish),
+**Now and then**, or **Treat** (deep-fried, sweet, processed or red meat, lots
+of cream or cheese). It's a nudge, not nutrition science, and you can set any
+recipe's rating yourself on its page. A strip at the top of the plan shows how
+the week adds up, and when it leans heavy (two or more treats, red meat three
+times, mostly heavier meals, no fish or beans at all), a note says so, with
+tips to make the dish lighter and lighter recipes from your own book to swap
+in with one tap. Ideas for the open days suggest everyday meals you haven't had
+for a while. Picking dinners counts for the game, and two quests are about
+planning together.
+
 ## Haku & Milo
 
 Hearth is a little game too, centred on the household's two cats:
@@ -312,6 +332,9 @@ notes        household, owner, title, body, shared, pinned
 recipes      household, title, description, servings, ingredients[], steps[], tags[], source, photo, created_by
 pantry       household, name, key, out_of_stock, flagged_by, flagged_at   (key: normalised name, unique per household)
 settings     anthropic_api_key, gemini_api_key, scan_with, signup_closed   (one record; admin only)
+meals        household, day, recipe, title, note, added_by, picked   (picking goes through /api/hearth/plan/pick)
+meal_votes   household, meal, user   (one per person and meal)
+recipes      + health   (the household's own rating; empty: worked out)
 activity     household, user, kind, points, label   (written by the server; the game is worked out from it)
 users        + theme, hide_pets
 ```

@@ -138,4 +138,47 @@ class ServerIntegrationTest {
         assertTrue(e.message!!.startsWith("Can't reach the Hearth server"))
         assertFalse(pb.online.value)
     }
+
+    /** Two people plan a dinner together: suggest, vote, pick, and the week's shopping onto a list. */
+    @Test
+    fun mealPlanRoundTrip() = runBlocking {
+        assumeTrue("HEARTH_TEST_URL not set", url.isNotBlank())
+        val tag = System.nanoTime().toString(36)
+        val alice = Person(url)
+        val bob = Person(url)
+        alice.auth.register(url, "Alice", "alice-p$tag@example.com", "password123")
+        bob.auth.register(url, "Bob", "bob-p$tag@example.com", "password123")
+        alice.households.create("Planners")
+        bob.households.join(alice.households.household(alice.hid).first()!!.inviteCode)
+        val plans = PlanRepository(alice.pb)
+        val bobPlans = PlanRepository(bob.pb)
+
+        val salmon = alice.recipes.save(alice.hid, alice.uid, Recipe(
+            title = "Salmon traybake", tags = listOf("dinner", "fish"),
+            ingredients = listOf(Ingredient("4", "salmon fillets"), Ingredient("1 head", "broccoli"), Ingredient("250 g", "cherry tomatoes")),
+        ))
+        val monday = PlanRepository.mondayOf(java.time.LocalDate.now()).plusWeeks(1)
+        val day = monday.plusDays(2).toString()
+        val meal = plans.suggest(alice.hid, alice.uid, day, "Salmon traybake", salmon)
+        var plan = bobPlans.plan(monday).first()!!
+        val m = plan.days.first { it.date == day }.meals.single()
+        assertEquals("everyday", m.health?.level)
+        bobPlans.toggleVote(bob.hid, bob.uid, m)
+        plan = plans.plan(monday).first()!!
+        assertEquals(listOf(bob.uid), plan.days.first { it.date == day }.meals.single().votes)
+        assertEquals(meal, plan.days.first { it.date == day }.chosen) // the only idea leads
+        bobPlans.pick(meal)
+        plan = plans.plan(monday).first()!!
+        assertTrue(plan.days.first { it.date == day }.meals.single().picked)
+        assertEquals(1, plan.summary.everyday)
+
+        val listId = alice.shopping.createList(alice.hid, alice.uid, "Week", shared = true)
+        assertEquals(1, plans.shop(monday.toString(), listId))
+        val names = alice.shopping.items(alice.hid, listId).first().map { it.name }
+        assertTrue(names.toString(), "broccoli" in names)
+
+        // The household's own rating wins.
+        plans.setHealth(salmon, "treat")
+        assertEquals("treat", plans.health().first()[salmon]?.level)
+    }
 }

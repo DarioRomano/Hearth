@@ -79,6 +79,7 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 			return scanRecipe(e, scanner)
 		})
 		registerGame(g, auth)
+		registerPlan(auth)
 		return se.Next()
 	})
 }
@@ -221,44 +222,7 @@ func addToList(e *core.RequestEvent) error {
 	}
 
 	err = e.App.RunInTransaction(func(tx core.App) error {
-		records, err := tx.FindAllRecords("items", dbx.HashExp{"list": list.Id})
-		if err != nil {
-			return err
-		}
-		byID := map[string]*core.Record{}
-		existing := make([]ExistingItem, 0, len(records))
-		for _, r := range records {
-			byID[r.Id] = r
-			existing = append(existing, ExistingItem{
-				ID: r.Id, Name: r.GetString("name"), Quantity: r.GetString("quantity"),
-				RecipeTitle: r.GetString("recipe_title"), Checked: r.GetBool("checked"),
-			})
-		}
-		updates, inserts := PlanMerge(existing, body.Ingredients, strings.TrimSpace(body.RecipeTitle))
-		for _, u := range updates {
-			r := byID[u.ID]
-			r.Set("quantity", u.Quantity)
-			r.Set("recipe_title", u.RecipeTitle)
-			if err := tx.Save(r); err != nil {
-				return err
-			}
-		}
-		col, err := tx.FindCollectionByNameOrId("items")
-		if err != nil {
-			return err
-		}
-		for _, ins := range inserts {
-			r := core.NewRecord(col)
-			r.Set("list", list.Id)
-			r.Set("name", ins.Name)
-			r.Set("quantity", ins.Quantity)
-			r.Set("recipe_title", ins.RecipeTitle)
-			r.Set("added_by", e.Auth.Id)
-			if err := tx.Save(r); err != nil {
-				return err
-			}
-		}
-		return tx.Save(list) // bumps "updated"
+		return mergeIntoList(tx, list, body.Ingredients, strings.TrimSpace(body.RecipeTitle), e.Auth.Id)
 	})
 	if err != nil {
 		return e.InternalServerError("Couldn't add to the list.", err)
@@ -379,4 +343,47 @@ func addStaple(e *core.RequestEvent) error {
 		}
 	}
 	return e.JSON(http.StatusOK, item)
+}
+
+// mergeIntoList adds ingredients to a list, merging them with what's on it
+// already (see PlanMerge).
+func mergeIntoList(tx core.App, list *core.Record, ings []Ingredient, recipeTitle, uid string) error {
+	records, err := tx.FindAllRecords("items", dbx.HashExp{"list": list.Id})
+	if err != nil {
+		return err
+	}
+	byID := map[string]*core.Record{}
+	existing := make([]ExistingItem, 0, len(records))
+	for _, r := range records {
+		byID[r.Id] = r
+		existing = append(existing, ExistingItem{
+			ID: r.Id, Name: r.GetString("name"), Quantity: r.GetString("quantity"),
+			RecipeTitle: r.GetString("recipe_title"), Checked: r.GetBool("checked"),
+		})
+	}
+	updates, inserts := PlanMerge(existing, ings, recipeTitle)
+	for _, u := range updates {
+		r := byID[u.ID]
+		r.Set("quantity", u.Quantity)
+		r.Set("recipe_title", u.RecipeTitle)
+		if err := tx.Save(r); err != nil {
+			return err
+		}
+	}
+	col, err := tx.FindCollectionByNameOrId("items")
+	if err != nil {
+		return err
+	}
+	for _, ins := range inserts {
+		r := core.NewRecord(col)
+		r.Set("list", list.Id)
+		r.Set("name", ins.Name)
+		r.Set("quantity", ins.Quantity)
+		r.Set("recipe_title", ins.RecipeTitle)
+		r.Set("added_by", uid)
+		if err := tx.Save(r); err != nil {
+			return err
+		}
+	}
+	return tx.Save(list) // bumps "updated"
 }

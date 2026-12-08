@@ -22,6 +22,8 @@ export type Recipe = RecordModel & {
   household: string; title: string; description: string; servings: string;
   ingredients: Ingredient[] | null; steps: string[] | null; tags: string[] | null;
   source: string; created_by: string; photo: string; updated: string;
+  /** The household's own health rating; empty: Hearth works it out. */
+  health?: 'everyday' | 'sometimes' | 'treat' | '';
 };
 export type PantryItem = RecordModel & {
   household: string; name: string; key: string; out_of_stock: boolean; flagged_by: string; flagged_at: string;

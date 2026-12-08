@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BASE } from './lib/base';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider } from 'react-router';
-import { BookOpen, Cat as CatIcon, House, ListChecks, NotebookPen, PackageOpen } from 'lucide-react';
+import { BookOpen, CalendarDays, Cat as CatIcon, House, ListChecks, NotebookPen, PackageOpen } from 'lucide-react';
 import { Pot, Strawberry } from './doodles';
 import { Pets } from './pets';
 import { petCat, useGame } from './lib/game';
@@ -20,6 +20,7 @@ import { ScanPage } from './pages/Scan';
 import { RanOutPage } from './pages/RanOut';
 import { NotesPage, NotePage } from './pages/Notes';
 import { HouseholdPage } from './pages/Household';
+import { PlanPage } from './pages/Plan';
 
 let configPromise: Promise<ServerConfig> | null = null;
 export function serverConfig(): Promise<ServerConfig> {
@@ -49,6 +50,7 @@ function Shell() {
   const links = [
     { to: '/lists', label: 'Lists', icon: ListChecks, color: 'butter' },
     { to: '/recipes', label: 'Recipes', icon: BookOpen, color: 'tomato' },
+    { to: '/plan', label: 'Meal plan', icon: CalendarDays, color: 'leaf' },
     { to: '/ran-out', label: 'Ran out', icon: PackageOpen, color: 'orange', count: ranOut },
     { to: '/notes', label: 'Notes', icon: NotebookPen, color: 'radish' },
     { to: '/cats', label: 'Haku & Milo', icon: CatIcon, color: 'peach' },
@@ -104,6 +106,7 @@ const router = createBrowserRouter([
       { path: 'recipes/scan', element: <ScanPage /> },
       { path: 'recipes/:id', element: <RecipePage /> },
       { path: 'recipes/:id/edit', element: <RecipeEditorPage /> },
+      { path: 'plan', element: <PlanPage /> },
       { path: 'ran-out', element: <RanOutPage /> },
       { path: 'notes', element: <NotesPage /> },
       { path: 'notes/:id', element: <NotePage /> },

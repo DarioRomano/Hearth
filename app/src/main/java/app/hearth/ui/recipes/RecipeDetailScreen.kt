@@ -79,6 +79,14 @@ class RecipeDetailViewModel(private val c: AppContainer, private val s: Session,
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val pantry: StateFlow<List<PantryItem>?> = c.pantry.pantry(s.householdId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val health: StateFlow<app.hearth.data.Health?> = kotlinx.coroutines.flow.combine(c.plan.health(), kotlinx.coroutines.flow.flowOf(recipeId)) { all, id -> all[id] }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The household's own rating; "" lets Hearth work it out. */
+    fun rate(level: String) = launchSafely {
+        c.plan.setHealth(recipeId, level)
+        say(if (level.isEmpty()) "Hearth rates it again" else "Rated ${app.hearth.data.LEVEL_NAMES[level]}")
+    }
 
     /** Adds the chosen ingredients to [listId], or to a new list named [newListName]. */
     fun cooked() = launchSafely {
@@ -119,6 +127,7 @@ fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit)
     val recipe by vm.recipe.collectAsStateWithLifecycle()
     val lists by vm.lists.collectAsStateWithLifecycle()
     val pantry by vm.pantry.collectAsStateWithLifecycle()
+    val health by vm.health.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     MessageEffect(vm, snackbar)
     val context = LocalContext.current
@@ -183,6 +192,7 @@ fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit)
                             r.tags.forEach { app.hearth.ui.common.MagnetChip(it) }
                         }
                     }
+                    health?.let { h -> HealthRow(h, vm::rate) }
                     androidx.compose.material3.OutlinedButton(onClick = vm::cooked) { Text("I cooked this") }
                 }
             }
@@ -277,3 +287,25 @@ private fun ListPickerDialog(
 }
 
 private const val NEW = "__new__"
+
+/** How healthy Hearth thinks the recipe is, and a way to set it by hand. */
+@Composable
+private fun HealthRow(h: app.hearth.data.Health, rate: (String) -> Unit) {
+    var open by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val why = (h.good + h.watch).joinToString(", ")
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        app.hearth.ui.plan.LevelLabel(h.level)
+        Text(
+            if (h.manual) "set by your household" else why.ifBlank { "nothing stood out" },
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
+        )
+        androidx.compose.foundation.layout.Box {
+            androidx.compose.material3.TextButton(onClick = { open = true }) { Text("Rate it") }
+            androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                (listOf("" to "Let Hearth decide") + app.hearth.data.LEVEL_NAMES.toList()).forEach { (level, name) ->
+                    androidx.compose.material3.DropdownMenuItem(text = { Text(name) }, onClick = { open = false; rate(level) })
+                }
+            }
+        }
+    }
+}

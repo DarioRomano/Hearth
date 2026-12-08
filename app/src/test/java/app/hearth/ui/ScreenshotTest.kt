@@ -74,9 +74,19 @@ class ScreenshotTest {
         shot("05-recipe")
         back()
 
-        tab("Ran out")
+        tab("Lists")
+        waitFor("Weekly shop")
+        compose.onNode(hasText("Ran out") and !isSelectable()).performClick()
         waitFor("toilet paper")
         shot("06-ran-out")
+        back()
+
+        tab("Meal plan")
+        waitFor("days planned", substring = true)
+        shot("06-plan")
+        compose.onNode(hasTestTag("plan")).performScrollToNode(hasText("Tuesday"))
+        waitFor("Spaghetti carbonara")
+        shot("06-plan-days")
 
         tab("Notes")
         waitFor("Meal plan")

@@ -67,6 +67,7 @@ private val did = mapOf(
     "added" to "added", "bought" to "ticked off", "list" to "made the list", "note" to "wrote", "recipe" to "added the recipe",
     "scanned" to "scanned", "cooked" to "cooked", "flagged" to "noticed we ran out of", "restocked" to "restocked",
     "bongo" to "bongoed Haku", "cuddle" to "cuddled Milo", "tv_quiz" to "got a photo-quiz question right",
+    "picked" to "picked for dinner:", "picked_everyday" to "picked for dinner:",
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)

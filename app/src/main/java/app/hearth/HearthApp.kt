@@ -7,6 +7,7 @@ import app.hearth.data.GameRepository
 import app.hearth.data.HouseholdRepository
 import app.hearth.data.NotesRepository
 import app.hearth.data.PantryRepository
+import app.hearth.data.PlanRepository
 import app.hearth.data.RecipeRepository
 import app.hearth.data.SessionPrefs
 import app.hearth.data.ShoppingRepository
@@ -44,6 +45,7 @@ class AppContainer(app: Application) {
     val recipes = RecipeRepository(pb)
     val pantry = PantryRepository(pb)
     val game = GameRepository(pb)
+    val plan = PlanRepository(pb)
     val scanner = RecipeScanner(app, pb, auth)
 
     /**

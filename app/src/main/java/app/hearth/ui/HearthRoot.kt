@@ -11,7 +11,7 @@ import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.Pets
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.ProductionQuantityLimits
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -51,6 +51,7 @@ import app.hearth.ui.lists.ListsScreen
 import app.hearth.ui.notes.NoteEditorScreen
 import app.hearth.ui.notes.NotesScreen
 import app.hearth.ui.pantry.PantryScreen
+import app.hearth.ui.plan.PlanScreen
 import app.hearth.ui.recipes.RecipeDetailScreen
 import app.hearth.ui.recipes.RecipeEditorScreen
 import app.hearth.ui.recipes.RecipesScreen
@@ -76,7 +77,7 @@ fun HearthRoot(app: HearthApp) {
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     Lists("lists", "Lists", Icons.AutoMirrored.Outlined.ListAlt),
     Recipes("recipes", "Recipes", Icons.AutoMirrored.Outlined.MenuBook),
-    RanOut("pantry", "Ran out", Icons.Outlined.ProductionQuantityLimits),
+    Plan("plan", "Meal plan", Icons.Outlined.CalendarMonth),
     Notes("notes", "Notes", Icons.AutoMirrored.Outlined.StickyNote2),
     Cats("cats", "Cats", Icons.Outlined.Pets),
 }
@@ -113,7 +114,7 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
         Box(Modifier.weight(1f)) {
         NavHost(nav, startDestination = Tab.Lists.route, modifier = Modifier.fillMaxSize()) {
             composable(Tab.Lists.route) {
-                ListsScreen(onOpenList = { nav.navigate("list/$it") }, onOpenPantry = { nav.switchTab(Tab.RanOut.route) })
+                ListsScreen(onOpenList = { nav.navigate("list/$it") }, onOpenPantry = { nav.navigate("pantry") })
             }
             composable("list/{id}") { entry ->
                 ListDetailScreen(entry.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
@@ -156,7 +157,9 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
                     onRecognised = { nav.navigate("recipe-edit?scan=true") { popUpTo(Tab.Recipes.route) } },
                 )
             }
-            composable(Tab.RanOut.route) { PantryScreen() }
+            composable(Tab.Plan.route) { PlanScreen(onOpenRecipe = { nav.navigate("recipe/$it") }) }
+            // Ran out is one tap from Lists (the sticky note, or the button at the top).
+            composable("pantry") { PantryScreen(onBack = { nav.popBackStack() }) }
             composable(Tab.Notes.route) {
                 NotesScreen(onOpen = { id -> nav.navigate(if (id == null) "note" else "note?id=$id") })
             }

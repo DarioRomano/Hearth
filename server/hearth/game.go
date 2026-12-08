@@ -26,11 +26,14 @@ const (
 	kindBongo     = "bongo"     // bongoed Haku
 	kindCuddle    = "cuddle"    // cuddled Milo
 	kindTVQuiz    = "tv_quiz"   // answered a photo-quiz question right on the TV (PiDash)
+	// picked a dinner for a day on the meal plan; an everyday one counts a bit more
+	kindPicked         = "picked"
+	kindPickedEveryday = "picked_everyday"
 )
 
 var pointsFor = map[string]int{
 	kindBought: 2, kindList: 2, kindNote: 2, kindRecipe: 10, kindScanned: 5, kindCooked: 15,
-	kindFlagged: 3, kindRestocked: 5, kindTVQuiz: 2,
+	kindFlagged: 3, kindRestocked: 5, kindTVQuiz: 2, kindPicked: 2, kindPickedEveryday: 3,
 }
 
 // Petting is worth a point for the first few times a day, so it stays a treat.
@@ -53,6 +56,9 @@ type Quest struct {
 	PerMember bool `json:"perMember"`
 	// NeedsTV: only offered to households with a TV dashboard connected.
 	NeedsTV bool `json:"-"`
+	// Since: offered from the week of this day on (a quest added later
+	// doesn't reshuffle a week that has begun).
+	Since string `json:"-"`
 	// Pets get the treat: "haku", "milo", or both.
 	Pets  []string `json:"pets"`
 	Treat string   `json:"treat"`
@@ -73,6 +79,8 @@ var questPool = []Quest{
 	{ID: "bongo", Title: "Bongos and cuddles", Desc: "Bongo Haku and cuddle Milo 12 times between you.", Kinds: []string{kindBongo, kindCuddle}, Target: 12, Pets: []string{petHaku, petMilo}, Treat: "a pinch of catnip"},
 	{ID: "couch", Title: "Couch quiz", Desc: "Answer 8 photo-quiz questions right on the TV.", Kinds: []string{kindTVQuiz}, Target: 8, NeedsTV: true, Pets: []string{petMilo}, Treat: "a laser-dot chase"},
 	{ID: "pixels", Title: "Paper to pixels", Desc: "Scan a recipe from a photo.", Kinds: []string{kindScanned}, Target: 1, Pets: []string{petHaku}, Treat: "a cosy blanket nest"},
+	{ID: "planners", Title: "Round table", Desc: "Pick 5 dinners on the meal plan together.", Kinds: []string{kindPicked, kindPickedEveryday}, Target: 5, Since: "2026-12-14", Pets: []string{petMilo}, Treat: "a seat at the table (on a chair, technically)"},
+	{ID: "greens", Title: "Green plates", Desc: "Pick 4 everyday dinners on the meal plan.", Kinds: []string{kindPickedEveryday}, Target: 4, Since: "2026-12-14", Pets: []string{petHaku}, Treat: "a pot of cat grass"},
 }
 
 // Toy is unlocked once a cat has had enough treats.
@@ -223,7 +231,7 @@ func weekStart(t time.Time) time.Time {
 func questsFor(household string, week time.Time, tv bool) []Quest {
 	var pool []Quest
 	for _, q := range questPool {
-		if !q.NeedsTV || tv {
+		if (!q.NeedsTV || tv) && (q.Since == "" || week.Format("2006-01-02") >= q.Since) {
 			pool = append(pool, q)
 		}
 	}

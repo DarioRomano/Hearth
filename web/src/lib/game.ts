@@ -50,4 +50,5 @@ export const DID: Record<string, string> = {
   added: 'added', bought: 'ticked off', list: 'made the list', note: 'wrote', recipe: 'added the recipe',
   scanned: 'scanned', cooked: 'cooked', flagged: 'noticed we ran out of', restocked: 'restocked',
   bongo: 'bongoed', cuddle: 'cuddled', tv_quiz: 'got a photo-quiz question right',
+  picked: 'picked for dinner:', picked_everyday: 'picked for dinner:',
 };

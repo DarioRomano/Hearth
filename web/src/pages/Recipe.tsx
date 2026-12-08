@@ -1,3 +1,5 @@
+import { LEVEL, useHealth, type Level } from '../lib/plan';
+import { LevelBadge } from './Plan';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Copy, Pencil, ShoppingBasket, Trash2 } from 'lucide-react';
@@ -72,6 +74,7 @@ export function RecipePage() {
           </p>
         </div>
       )}
+      <HealthLine recipe={recipe} />
       <div className="spread">
         <section className="ingredients" aria-label="Ingredients">
           <h2>Ingredients</h2>
@@ -155,6 +158,27 @@ function AddToList({ recipe, ingredients, onDone }: { recipe: Recipe; ingredient
         <button className="btn quiet" onClick={onDone}>Cancel</button>
         <button className="btn" onClick={add}>Add {ingredients.length} {ingredients.length === 1 ? 'item' : 'items'}</button>
       </div>
+    </div>
+  );
+}
+
+/** How healthy Hearth thinks the recipe is, and the household's own say. */
+function HealthLine({ recipe }: { recipe: Recipe }) {
+  const health = useHealth()[recipe.id];
+  const act = useAction();
+  if (!health) return null;
+  const why = [...(health.good ?? []), ...(health.watch ?? [])];
+  return (
+    <div className="row health-line small" style={{ flexWrap: 'wrap', marginBottom: 22 }}>
+      <LevelBadge level={health.level} />
+      <span className="muted">{health.manual ? 'set by your household' : why.length ? why.join(', ') : 'nothing stood out'}</span>
+      <label className="row muted">Rate it yourself
+        <select className="field" style={{ width: 'auto', padding: '4px 8px' }} value={recipe.health ?? ''}
+          onChange={(e) => act(() => pb.collection('recipes').update(recipe.id, { health: e.target.value }))}>
+          <option value="">Let Hearth decide</option>
+          {(Object.keys(LEVEL) as Level[]).map((l) => <option key={l} value={l}>{LEVEL[l]}</option>)}
+        </select>
+      </label>
     </div>
   );
 }

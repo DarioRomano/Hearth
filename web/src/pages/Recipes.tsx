@@ -1,3 +1,5 @@
+import { useHealth, type Level } from '../lib/plan';
+import { LevelBadge } from './Plan';
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Camera, PenLine, Search } from 'lucide-react';
@@ -11,6 +13,7 @@ export function RecipesPage() {
   const { records: recipes } = useRecords<Recipe>('recipes', `household = "${user.household}"`);
   const [params, setParams] = useSearchParams();
   const query = params.get('q') ?? '';
+  const health = useHealth();
   const selected = useMemo(() => new Set(params.getAll('tag')), [params]);
   const tags = useMemo(() => allTags(recipes ?? []), [recipes]);
   const shown = useMemo(() => filterRecipes(recipes ?? [], query, selected), [recipes, query, selected]);
@@ -59,7 +62,7 @@ export function RecipesPage() {
             </p>
           )}
           <div className="recipe-grid">
-            {shown.map((r) => <RecipeCard key={r.id} recipe={r} />)}
+            {shown.map((r) => <RecipeCard key={r.id} recipe={r} level={health[r.id]?.level} />)}
           </div>
         </>
       )}
@@ -67,7 +70,7 @@ export function RecipesPage() {
   );
 }
 
-function RecipeCard({ recipe }: { recipe: Recipe }) {
+function RecipeCard({ recipe, level }: { recipe: Recipe; level?: Level }) {
   const photo = photoUrl(recipe, '600x0');
   const tags = recipeTags(recipe);
   return (
@@ -76,6 +79,7 @@ function RecipeCard({ recipe }: { recipe: Recipe }) {
         {photo ? <img src={photo} alt="" loading="lazy" /> : <span className="initial" aria-hidden>{recipe.title.trim().charAt(0) || '?'}</span>}
       </div>
       <h3>{recipe.title || 'Untitled recipe'}</h3>
+      {level && <LevelBadge level={level} />}
       <p className="small muted">
         {(recipe.ingredients?.length ?? 0)} ingredients{recipe.servings ? `, serves ${recipe.servings}` : ''}
       </p>
