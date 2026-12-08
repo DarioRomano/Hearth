@@ -1,0 +1,275 @@
+package app.hearth.ui.lists
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import app.hearth.AppContainer
+import app.hearth.data.model.ListItem as Item
+import app.hearth.data.model.PantryItem
+import app.hearth.data.model.ShoppingList
+import app.hearth.domain.IngredientParser
+import app.hearth.ui.common.HearthViewModel
+import app.hearth.ui.common.LocalSession
+import app.hearth.ui.common.MessageEffect
+import app.hearth.ui.common.Session
+import app.hearth.ui.common.hearthViewModel
+import app.hearth.ui.common.shareText
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+
+class ListDetailViewModel(
+    private val c: AppContainer,
+    private val s: Session,
+    private val listId: String,
+) : HearthViewModel() {
+    private val hid = s.householdId
+    val list: StateFlow<ShoppingList?> = c.shopping.list(hid, listId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val items: StateFlow<List<Item>> = c.shopping.items(hid, listId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val ranOut: StateFlow<List<PantryItem>> = c.pantry.pantry(hid).map { all -> all.filter { it.outOfStock } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** "2 l milk" becomes quantity "2 l", name "milk". */
+    fun add(text: String) = launchSafely {
+        val parsed = IngredientParser.parse(text)
+        if (parsed.name.isNotBlank()) c.shopping.addItem(hid, listId, s.uid, parsed.name, parsed.quantity)
+    }
+
+    fun toggle(item: Item) = launchSafely {
+        c.shopping.setChecked(hid, listId, item.id, !item.checked)
+        // Buying something that was flagged as run out puts it back in stock.
+        if (!item.checked) c.pantry.markBoughtByName(hid, item.name)
+    }
+
+    fun boughtRanOut(item: PantryItem) = launchSafely { c.pantry.markRestocked(hid, item.id) }
+    fun edit(item: Item, name: String, quantity: String) = launchSafely { c.shopping.updateItem(hid, listId, item.id, name, quantity) }
+    fun delete(item: Item) = launchSafely { c.shopping.deleteItem(hid, listId, item.id) }
+    fun clearChecked() = launchSafely { c.shopping.clearChecked(hid, listId) }
+    fun update(name: String, shared: Boolean) = launchSafely { c.shopping.updateList(hid, listId, name, shared) }
+    fun deleteList(onDone: () -> Unit) {
+        c.runDetached { c.shopping.deleteList(hid, listId) }
+        onDone()
+    }
+}
+
+fun shareableList(name: String, items: List<Item>, ranOut: List<PantryItem>): String = buildString {
+    appendLine(name)
+    ranOut.forEach { appendLine("☐ ${it.name} (ran out)") }
+    items.filter { !it.checked }.forEach { appendLine("☐ ${it.quantity} ${it.name}".replace("  ", " ")) }
+    items.filter { it.checked }.forEach { appendLine("☑ ${it.quantity} ${it.name}".replace("  ", " ")) }
+}.trim()
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ListDetailScreen(listId: String, onBack: () -> Unit) {
+    val session = LocalSession.current
+    val vm = hearthViewModel(key = "list-$listId") { ListDetailViewModel(it, session, listId) }
+    val list by vm.list.collectAsStateWithLifecycle()
+    val items by vm.items.collectAsStateWithLifecycle()
+    val ranOut by vm.ranOut.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    MessageEffect(vm, snackbar)
+    val context = LocalContext.current
+
+    var newItem by rememberSaveable { mutableStateOf("") }
+    var menuOpen by remember { mutableStateOf(false) }
+    var editingList by rememberSaveable { mutableStateOf(false) }
+    var editingItem by remember { mutableStateOf<Item?>(null) }
+
+    val toBuy = items.filter { !it.checked }
+    val inCart = items.filter { it.checked }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(list?.name.orEmpty()) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") } },
+                actions = {
+                    IconButton(onClick = {
+                        shareText(context, list?.name ?: "Shopping list", shareableList(list?.name.orEmpty(), items, ranOut))
+                    }) { Icon(Icons.Outlined.Share, "Share list") }
+                    IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, "More") }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(text = { Text("Rename / sharing") }, onClick = { menuOpen = false; editingList = true })
+                        DropdownMenuItem(
+                            text = { Text("Clear ticked items") },
+                            enabled = inCart.isNotEmpty(),
+                            onClick = { menuOpen = false; vm.clearChecked() },
+                        )
+                        DropdownMenuItem(text = { Text("Delete list") }, onClick = { menuOpen = false; vm.deleteList(onBack) })
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 32.dp)) {
+            item {
+                Row(
+                    Modifier.fillMaxWidth().padding(16.dp, 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val submit = { if (newItem.isNotBlank()) { vm.add(newItem); newItem = "" } }
+                    OutlinedTextField(
+                        value = newItem, onValueChange = { newItem = it },
+                        placeholder = { Text("Add item, e.g. \"2 l milk\"") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { submit() }),
+                        modifier = Modifier.weight(1f),
+                    )
+                    FilledIconButton(onClick = submit, enabled = newItem.isNotBlank()) { Icon(Icons.Outlined.Add, "Add") }
+                }
+            }
+            if (ranOut.isNotEmpty()) {
+                section("Ran out at home")
+                items(ranOut, key = { "pantry-" + it.id }) { p ->
+                    ListItem(
+                        headlineContent = { Text(p.name) },
+                        supportingContent = { Text("Flagged as run out") },
+                        leadingContent = { Checkbox(checked = false, onCheckedChange = { vm.boughtRanOut(p) }) },
+                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.4f)),
+                    )
+                }
+            }
+            if (toBuy.isNotEmpty()) section("To buy")
+            items(toBuy, key = { it.id }) { item ->
+                ItemRow(item, onToggle = { vm.toggle(item) }, onEdit = { editingItem = item }, onDelete = { vm.delete(item) })
+            }
+            if (toBuy.isEmpty() && ranOut.isEmpty()) {
+                item {
+                    Text(
+                        if (inCart.isEmpty()) "Nothing on this list yet." else "All done!",
+                        Modifier.padding(24.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (inCart.isNotEmpty()) section("In the cart")
+            items(inCart, key = { it.id }) { item ->
+                ItemRow(item, onToggle = { vm.toggle(item) }, onEdit = { editingItem = item }, onDelete = { vm.delete(item) })
+            }
+        }
+    }
+
+    if (editingList) {
+        ListSettingsDialog(
+            title = "List settings",
+            initialName = list?.name.orEmpty(),
+            initialShared = list?.shared ?: true,
+            confirmLabel = "Save",
+            onConfirm = { name, shared -> editingList = false; vm.update(name, shared) },
+            onDismiss = { editingList = false },
+        )
+    }
+    editingItem?.let { item ->
+        ItemEditSheet(item, vm, onDismiss = { editingItem = null })
+    }
+}
+
+@Composable
+private fun ItemEditSheet(item: Item, vm: ListDetailViewModel, onDismiss: () -> Unit) {
+    ItemDialog(
+        initialName = item.name,
+        initialQuantity = item.quantity,
+        onConfirm = { name, qty -> onDismiss(); vm.edit(item, name, qty) },
+        onDismiss = onDismiss,
+    )
+}
+
+private fun LazyListScope.section(title: String) {
+    item(key = "header-$title") {
+        Column {
+            HorizontalDivider()
+            Text(
+                title,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ItemRow(item: Item, onToggle: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    ListItem(
+        modifier = Modifier.combinedClickable(onClick = onToggle, onLongClick = { menu = true }),
+        headlineContent = {
+            Text(
+                item.name,
+                textDecoration = if (item.checked) TextDecoration.LineThrough else null,
+                color = if (item.checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            )
+        },
+        supportingContent = {
+            val parts = listOfNotNull(item.quantity.ifBlank { null }, item.recipeTitle?.let { "for $it" })
+            if (parts.isNotEmpty()) Text(parts.joinToString(" · "))
+        },
+        leadingContent = { Checkbox(checked = item.checked, onCheckedChange = { onToggle() }) },
+        trailingContent = {
+            IconButton(onClick = onDelete) { Icon(Icons.Outlined.Close, "Remove ${item.name}") }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text("Edit") }, onClick = { menu = false; onEdit() })
+            }
+        },
+    )
+}

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Hearth" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/hearth_background</item>
+    </style>
+    <color name="hearth_background">#FFF8F5</color>
+    <color name="hearth_primary">#A4462B</color>
+</resources>

@@ -1,0 +1,256 @@
+package app.hearth.ui.recipes
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.AddShoppingCart
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import app.hearth.AppContainer
+import app.hearth.data.model.PantryItem
+import app.hearth.data.model.Recipe
+import app.hearth.data.model.ShoppingList
+import app.hearth.domain.Names
+import app.hearth.ui.common.HearthViewModel
+import app.hearth.ui.common.LocalSession
+import app.hearth.ui.common.MessageEffect
+import app.hearth.ui.common.Session
+import app.hearth.ui.common.hearthViewModel
+import app.hearth.ui.common.shareText
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+
+class RecipeDetailViewModel(private val c: AppContainer, private val s: Session, private val recipeId: String) : HearthViewModel() {
+    val recipe: StateFlow<Recipe?> = c.recipes.recipe(s.householdId, recipeId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val lists: StateFlow<List<ShoppingList>> = c.shopping.lists(s.householdId, s.uid)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val pantry: StateFlow<List<PantryItem>?> = c.pantry.pantry(s.householdId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Adds the chosen ingredients to [listId], or to a new list named [newListName]. */
+    fun addToList(recipe: Recipe, indices: Set<Int>, listId: String?, newListName: String?) = launchSafely {
+        val chosen = recipe.ingredients.filterIndexed { i, _ -> i in indices }
+        val target = listId ?: c.shopping.createList(s.householdId, s.uid, newListName ?: "Shopping", shared = true)
+        val name = lists.value.firstOrNull { it.id == target }?.name ?: newListName ?: "the list"
+        c.shopping.addIngredients(s.householdId, target, s.uid, chosen, recipe.title)
+        say("Added ${chosen.size} ingredients to $name")
+    }
+
+    fun delete(onDone: () -> Unit) {
+        c.runDetached { c.recipes.delete(s.householdId, recipeId) }
+        onDone()
+    }
+}
+
+fun shareableRecipe(r: Recipe): String = buildString {
+    appendLine(r.title)
+    if (r.description.isNotBlank()) appendLine().appendLine(r.description)
+    if (r.servings.isNotBlank()) appendLine().appendLine("Serves ${r.servings}")
+    appendLine().appendLine("Ingredients")
+    r.ingredients.forEach { appendLine("• $it") }
+    appendLine().appendLine("Method")
+    r.steps.forEachIndexed { i, step -> appendLine("${i + 1}. $step") }
+    if (r.tags.isNotEmpty()) appendLine().appendLine(r.tags.joinToString(" ") { "#" + it.replace(' ', '-') })
+}.trim()
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit) {
+    val session = LocalSession.current
+    val vm = hearthViewModel(key = "recipe-$recipeId") { RecipeDetailViewModel(it, session, recipeId) }
+    val recipe by vm.recipe.collectAsStateWithLifecycle()
+    val lists by vm.lists.collectAsStateWithLifecycle()
+    val pantry by vm.pantry.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    MessageEffect(vm, snackbar)
+    val context = LocalContext.current
+
+    // Staples the household has in stock are unticked by default: no need to buy them.
+    val atHome = remember(pantry) { pantry.orEmpty().filter { !it.outOfStock }.map { Names.key(it.name) }.toSet() }
+    val selected = remember { mutableStateListOf<Int>() }
+    var initialised by remember { mutableStateOf(false) }
+    LaunchedEffect(recipe, pantry) {
+        val r = recipe ?: return@LaunchedEffect
+        if (!initialised && pantry != null) {
+            selected.clear()
+            selected += r.ingredients.indices.filter { Names.key(r.ingredients[it].name) !in atHome }
+            initialised = true
+        }
+    }
+    var picking by rememberSaveable { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {},
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") } },
+                actions = {
+                    recipe?.let { r ->
+                        IconButton(onClick = { shareText(context, r.title, shareableRecipe(r)) }) { Icon(Icons.Outlined.Share, "Share recipe") }
+                    }
+                    IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, "Edit recipe") }
+                    IconButton(onClick = { vm.delete(onBack) }) { Icon(Icons.Outlined.Delete, "Delete recipe") }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = {
+            if (selected.isNotEmpty()) {
+                ExtendedFloatingActionButton(
+                    onClick = { picking = true },
+                    icon = { Icon(Icons.Outlined.AddShoppingCart, null) },
+                    text = { Text("Add ${selected.size} to list") },
+                )
+            }
+        },
+    ) { padding ->
+        val r = recipe ?: return@Scaffold
+        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 96.dp)) {
+            item {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(r.title, style = MaterialTheme.typography.headlineMedium)
+                    if (r.description.isNotBlank()) Text(r.description, style = MaterialTheme.typography.bodyLarge)
+                    if (r.servings.isNotBlank()) {
+                        Text("Serves ${r.servings}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+                    }
+                    if (r.tags.isNotEmpty()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            r.tags.forEach { AssistChip(onClick = {}, label = { Text(it) }) }
+                        }
+                    }
+                }
+            }
+            item {
+                Row(Modifier.fillMaxWidth().padding(16.dp, 8.dp, 8.dp, 0.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Ingredients", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    TextButton(onClick = {
+                        if (selected.size == r.ingredients.size) selected.clear()
+                        else { selected.clear(); selected += r.ingredients.indices }
+                    }) { Text(if (selected.size == r.ingredients.size) "Select none" else "Select all") }
+                }
+            }
+            itemsIndexed(r.ingredients) { i, ingredient ->
+                val home = Names.key(ingredient.name) in atHome
+                ListItem(
+                    modifier = Modifier.clickable { if (i in selected) selected.remove(i) else selected += i },
+                    headlineContent = { Text(ingredient.name) },
+                    supportingContent = {
+                        val parts = listOfNotNull(ingredient.quantity.ifBlank { null }, if (home) "you have this at home" else null)
+                        if (parts.isNotEmpty()) Text(parts.joinToString(" · "))
+                    },
+                    leadingContent = {
+                        Checkbox(checked = i in selected, onCheckedChange = { if (it) selected += i else selected.remove(i) })
+                    },
+                )
+            }
+            item {
+                Text("Method", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(16.dp, 24.dp, 16.dp, 8.dp))
+            }
+            itemsIndexed(r.steps) { i, step ->
+                Row(Modifier.padding(16.dp, 6.dp)) {
+                    Text("${i + 1}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(16.dp))
+                    Text(step, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
+        if (picking) {
+            ListPickerDialog(
+                lists = lists,
+                onPick = { listId, newName ->
+                    picking = false
+                    vm.addToList(r, selected.toSet(), listId, newName)
+                },
+                onDismiss = { picking = false },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ListPickerDialog(
+    lists: List<ShoppingList>,
+    onPick: (listId: String?, newListName: String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var choice by rememberSaveable { mutableStateOf(lists.firstOrNull()?.id ?: NEW) }
+    var newName by rememberSaveable { mutableStateOf("Shopping") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add to which list?") },
+        text = {
+            Column {
+                (lists.map { it.id to it.name } + (NEW to "New list")).forEach { (id, name) ->
+                    Row(
+                        Modifier.fillMaxWidth().selectable(selected = choice == id, onClick = { choice = id }, role = Role.RadioButton)
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = choice == id, onClick = null)
+                        Text(name, Modifier.padding(start = 12.dp))
+                    }
+                }
+                if (choice == NEW) {
+                    OutlinedTextField(newName, { newName = it }, label = { Text("List name") }, singleLine = true)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { if (choice == NEW) onPick(null, newName) else onPick(choice, null) },
+                enabled = choice != NEW || newName.isNotBlank(),
+            ) { Text("Add") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+private const val NEW = "__new__"

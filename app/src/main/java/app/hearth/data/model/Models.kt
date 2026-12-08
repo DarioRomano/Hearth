@@ -1,0 +1,81 @@
+package app.hearth.data.model
+
+data class UserProfile(
+    val uid: String,
+    val displayName: String,
+    val email: String,
+    val householdId: String?,
+)
+
+data class Household(
+    val id: String,
+    val name: String,
+    val inviteCode: String,
+    /** uid -> display name */
+    val members: Map<String, String>,
+    val createdBy: String,
+)
+
+/** A shopping list. Private lists are only visible to their owner. */
+data class ShoppingList(
+    val id: String,
+    val name: String,
+    val ownerId: String,
+    val shared: Boolean,
+    val updatedAt: Long,
+)
+
+data class ListItem(
+    val id: String,
+    val name: String,
+    val quantity: String,
+    val checked: Boolean,
+    val addedBy: String,
+    /** Set when the item came from a recipe, so the list shows why it is there. */
+    val recipeTitle: String?,
+    val createdAt: Long,
+)
+
+data class Note(
+    val id: String,
+    val title: String,
+    val body: String,
+    val ownerId: String,
+    val shared: Boolean,
+    val pinned: Boolean,
+    val updatedAt: Long,
+)
+
+data class Ingredient(
+    val quantity: String,
+    val name: String,
+) {
+    override fun toString(): String = listOf(quantity, name).filter { it.isNotBlank() }.joinToString(" ")
+}
+
+data class Recipe(
+    val id: String = "",
+    val title: String = "",
+    val description: String = "",
+    val servings: String = "",
+    val ingredients: List<Ingredient> = emptyList(),
+    val steps: List<String> = emptyList(),
+    val tags: List<String> = emptyList(),
+    /** "manual", "photo-claude" or "photo-ondevice". */
+    val source: String = "manual",
+    val createdBy: String = "",
+    val createdAt: Long = 0,
+    val updatedAt: Long = 0,
+)
+
+/**
+ * Something the household keeps at home. When it runs out it is flagged, and
+ * flagged items show up on every shopping list until someone buys them.
+ */
+data class PantryItem(
+    val id: String,
+    val name: String,
+    val outOfStock: Boolean,
+    val flaggedBy: String?,
+    val flaggedAt: Long?,
+)
