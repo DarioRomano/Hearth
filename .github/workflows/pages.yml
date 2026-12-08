@@ -55,7 +55,7 @@ jobs:
         run: |
           mkdir -p _site/download
           cp -r site/. _site/
-          cp docs/screenshots/web.png docs/screenshots/android.png _site/
+          cp docs/screenshots/*.png _site/
           cp dist/hearth-*.spk _site/download/hearth.spk
           cp app/build/outputs/apk/release/app-release.apk _site/download/hearth.apk
           sed -i "s/@VERSION@/$(cat VERSION)/g" _site/index.html

@@ -12,6 +12,8 @@ stays at home.
 
 ![The Android app](docs/screenshots/android.png)
 
+![Haku and Milo's page](docs/screenshots/cats.png)
+
 ## Features
 
 - **Households.** Sign up, start a household, and invite people with a
@@ -38,6 +40,53 @@ stays at home.
   - Without one, the Android app reads the photo **on the phone** (ML Kit
     text recognition and a heuristic parser). Free and offline, but less
     accurate. The web app needs the key to scan.
+
+## Haku & Milo
+
+Hearth is a little game too, centred on the household's two cats:
+**Haku**, orange and white, reserved and chill, who loves being bongoed like a
+drum and sometimes eats Milo's food; and **Milo**, a silver tabby, busy,
+climbing and running about, and a big cuddler. They chase each other.
+
+- **They live in the app.** Both wander across the screen as pixel art: Milo
+  climbs onto cards and headings, Haku loafs and naps, and now and then wanders
+  over to Milo's bowl. Click (or tap) Haku to bongo him; click Milo for a
+  cuddle. Each person can switch them off (Household, Look).
+- **Points for looking after the household**, for everyone: ticking things off
+  (2), noticing something ran out (3), restocking it (5), adding a recipe (10),
+  scanning one (5), cooking from the book ("I cooked this", 15), notes and
+  lists (2), and a point for the first few bongos and cuddles each day. Points
+  bring levels (Kitten, Box inspector, Sunbeam finder, … Top cat) and streaks.
+- **Three shared quests a week**, different for every household: "Basket
+  brigade" (tick off 25 things together), "All paws on deck" (everyone ticks off
+  three), "Chef's week", "Sharp eyes" and more. Each finished quest earns a treat
+  for Haku or Milo (tuna flakes, a crinkly paper bag, a sunny windowsill…).
+- **Treats unlock toys** for each cat (a bongo drum, a sunny cushion, a climbing
+  tree, a crinkle tunnel, …) and there are achievements to earn.
+- The **Haku & Milo** page (web) and the **Cats** tab (Android) show it all:
+  how the cats are doing and who they like best this week, the quests, a
+  leaderboard, points per day, toys, achievements and what everyone did lately.
+
+Private lists and notes stay private in the game: they show up as "a private
+list" or "a private note", never by name.
+
+### On the TV (PiDash)
+
+[PiDash](https://github.com/DarioRomano/PiDash) can show the game on the
+TV: in Hearth, go to **Household → Show it on the TV → Connect a TV**, and enter
+the address and key in PiDash's settings under **Hearth**. The TV gets a
+"Haku & Milo" page, the cats wander across the dashboard now and then and parade
+across when the household finishes a quest, and right answers in PiDash's
+photo quiz count towards the quests (some weeks there's a "Couch quiz" quest
+just for that). The key can only read the game and report quiz answers.
+
+## Themes
+
+Each person picks a look under **Household → Look**, on the web and on Android:
+
+- **Fridge door**: warm and playful, aubergine and butter yellow, sticky notes.
+- **Ledger**: calm and neutral, numbers first, no tilt or decoration.
+- **Strawberry milkshake**: soft pastels, flowers and stitched edges.
 
 ## Install on a Synology NAS
 
@@ -235,6 +284,8 @@ notes        household, owner, title, body, shared, pinned
 recipes      household, title, description, servings, ingredients[], steps[], tags[], source, photo, created_by
 pantry       household, name, key, out_of_stock, flagged_by, flagged_at   (key: normalised name, unique per household)
 settings     anthropic_api_key, signup_closed   (one record; admin only)
+activity     household, user, kind, points, label   (written by the server; the game is worked out from it)
+users        + theme, hide_pets
 ```
 
 ## Not done yet
