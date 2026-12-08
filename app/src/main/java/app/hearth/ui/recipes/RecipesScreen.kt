@@ -38,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,7 +46,22 @@ import androidx.lifecycle.viewModelScope
 import app.hearth.AppContainer
 import app.hearth.data.model.Recipe
 import app.hearth.domain.RecipeSearch
-import app.hearth.ui.common.EmptyState
+import app.hearth.R
+import app.hearth.ui.common.Magnet
+import app.hearth.ui.common.MagnetChip
+import app.hearth.ui.common.PlayfulEmpty
+import app.hearth.ui.common.StickerButton
+import app.hearth.ui.common.sticker
+import app.hearth.ui.theme.Ink
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import app.hearth.ui.common.HearthViewModel
 import app.hearth.ui.common.LocalSession
 import app.hearth.ui.common.Session
@@ -90,27 +106,23 @@ fun RecipesScreen(onOpen: (String) -> Unit, onWrite: () -> Unit, onScan: () -> U
     Scaffold(
         topBar = { TopAppBar(title = { Text("Recipes") }) },
         floatingActionButton = {
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SmallFloatingActionButton(onClick = onWrite) { Icon(Icons.Outlined.Edit, "Write a recipe") }
-                ExtendedFloatingActionButton(
-                    onClick = onScan,
-                    icon = { Icon(Icons.Outlined.PhotoCamera, null) },
-                    text = { Text("Scan recipe") },
-                )
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                StickerButton("Write", Icons.Outlined.Edit, onClick = onWrite, color = Color.White)
+                StickerButton("Scan a recipe", Icons.Outlined.PhotoCamera, onClick = onScan)
             }
         },
     ) { padding ->
         if (hasRecipes == false) {
-            EmptyState(
-                Icons.AutoMirrored.Outlined.MenuBook,
-                "Your household cookbook",
-                "Photograph a recipe from a book or card and Hearth will read and tag it. Or write one yourself.",
+            PlayfulEmpty(
+                R.drawable.doodle_pot,
+                "Your recipe book is empty",
+                "Snap a cookbook page or grandma's handwritten card and Hearth copies it out for you. Or type one in.",
                 Modifier.padding(padding),
             )
             return@Scaffold
         }
         LazyColumn(
-            Modifier.fillMaxSize().padding(padding),
+            Modifier.fillMaxSize().padding(padding).testTag("recipe-list"),
             contentPadding = PaddingValues(bottom = 160.dp),
         ) {
             item {
@@ -122,6 +134,7 @@ fun RecipesScreen(onOpen: (String) -> Unit, onWrite: () -> Unit, onScan: () -> U
                         if (query.isNotEmpty()) IconButton(onClick = { vm.query.value = "" }) { Icon(Icons.Outlined.Close, "Clear search") }
                     },
                     singleLine = true,
+                    shape = RoundedCornerShape(50),
                     modifier = Modifier.fillMaxWidth().padding(16.dp, 8.dp),
                 )
             }
@@ -132,7 +145,7 @@ fun RecipesScreen(onOpen: (String) -> Unit, onWrite: () -> Unit, onScan: () -> U
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(tags) { tag ->
-                            FilterChip(selected = tag in selected, onClick = { vm.toggleTag(tag) }, label = { Text(tag) })
+                            MagnetChip(tag, selected = tag in selected, onClick = { vm.toggleTag(tag) })
                         }
                     }
                 }
@@ -141,46 +154,44 @@ fun RecipesScreen(onOpen: (String) -> Unit, onWrite: () -> Unit, onScan: () -> U
             if (results != null && list.isEmpty()) {
                 item {
                     Text(
-                        "No recipes match.",
+                        "Nothing matches that. Maybe it's time to invent it?",
                         Modifier.padding(24.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
+            item { androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp)) }
             items(list, key = { it.id }) { recipe ->
-                Card(
-                    onClick = { onOpen(recipe.id) },
-                    modifier = Modifier.fillMaxWidth().padding(16.dp, 6.dp),
+                Row(
+                    Modifier.fillMaxWidth().padding(18.dp, 8.dp, 20.dp, 8.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min)
+                        .sticker(MaterialTheme.colorScheme.surfaceContainerLowest, offset = 3.dp)
+                        .clickable { onOpen(recipe.id) },
                 ) {
-                    recipe.photoUrl?.let { url ->
-                        app.hearth.ui.common.RemoteImage(
-                            "$url?thumb=600x0", null,
-                            Modifier.fillMaxWidth().height(140.dp),
-                        )
-                    }
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(recipe.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleMedium)
-                        if (recipe.description.isNotBlank()) {
-                            Text(
-                                recipe.description,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                    Box(
+                        Modifier.width(104.dp).heightIn(min = 120.dp).fillMaxHeight().background(Magnet.of(recipe.id).strong),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val url = recipe.photoUrl
+                        if (url != null) {
+                            app.hearth.ui.common.RemoteImage("$url?thumb=600x0", null, Modifier.matchParentSize())
+                        } else {
+                            Text(recipe.title.trim().take(1).uppercase().ifBlank { "?" }, style = MaterialTheme.typography.displayMedium, color = Ink)
                         }
+                    }
+                    Box(Modifier.width(2.dp).heightIn(min = 120.dp).fillMaxHeight().background(Ink))
+                    Column(Modifier.weight(1f).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(recipe.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleMedium)
                         Text(
                             listOfNotNull(
                                 "${recipe.ingredients.size} ingredients",
                                 recipe.servings.ifBlank { null }?.let { "serves $it" },
                             ).joinToString(", "),
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (recipe.tags.isNotEmpty()) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                recipe.tags.forEach { tag ->
-                                    SuggestionChip(onClick = { vm.toggleTag(tag) }, label = { Text(tag) })
-                                }
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                recipe.tags.take(3).forEach { tag -> MagnetChip(tag, onClick = { vm.toggleTag(tag) }) }
                             }
                         }
                     }

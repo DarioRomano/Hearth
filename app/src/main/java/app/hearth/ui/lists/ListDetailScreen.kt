@@ -59,6 +59,8 @@ import app.hearth.data.model.ShoppingList
 import app.hearth.domain.IngredientParser
 import app.hearth.ui.common.HearthViewModel
 import app.hearth.ui.common.LocalSession
+import app.hearth.ui.common.StickyNote
+import androidx.compose.foundation.clickable
 import app.hearth.ui.common.MessageEffect
 import app.hearth.ui.common.Session
 import app.hearth.ui.common.hearthViewModel
@@ -180,14 +182,20 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
                 }
             }
             if (ranOut.isNotEmpty()) {
-                section("Ran out at home")
-                items(ranOut, key = { "pantry-" + it.id }) { p ->
-                    ListItem(
-                        headlineContent = { Text(p.name) },
-                        supportingContent = { Text("Flagged as run out") },
-                        leadingContent = { Checkbox(checked = false, onCheckedChange = { vm.boughtRanOut(p) }) },
-                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.4f)),
-                    )
+                item(key = "ran-out") {
+                    StickyNote(MaterialTheme.colorScheme.tertiaryContainer, Modifier.padding(18.dp, 8.dp), tilt = -0.8f) {
+                        Text("Ran out at home", style = MaterialTheme.typography.titleLarge)
+                        Text("Tick when it's in the basket.", style = MaterialTheme.typography.bodyMedium)
+                        ranOut.forEach { p ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable { vm.boughtRanOut(p) },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(checked = false, onCheckedChange = { vm.boughtRanOut(p) })
+                                Text(p.name, style = MaterialTheme.typography.bodyLarge)
+                            }
+                        }
+                    }
                 }
             }
             if (toBuy.isNotEmpty()) section("To buy")
@@ -197,7 +205,7 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
             if (toBuy.isEmpty() && ranOut.isEmpty()) {
                 item {
                     Text(
-                        if (inCart.isEmpty()) "Nothing on this list yet." else "All done!",
+                        if (inCart.isEmpty()) "Nothing on here yet. Add the first thing above." else "All done. Off you go!",
                         Modifier.padding(24.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -238,15 +246,12 @@ private fun ItemEditSheet(item: Item, vm: ListDetailViewModel, onDismiss: () -> 
 
 private fun LazyListScope.section(title: String) {
     item(key = "header-$title") {
-        Column {
-            HorizontalDivider()
-            Text(
-                title,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp),
-            )
-        }
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(20.dp, 16.dp, 16.dp, 2.dp),
+        )
     }
 }
 
@@ -259,6 +264,7 @@ private fun ItemRow(item: Item, onToggle: () -> Unit, onEdit: () -> Unit, onDele
         headlineContent = {
             Text(
                 item.name,
+                fontWeight = if (item.checked) null else androidx.compose.ui.text.font.FontWeight.SemiBold,
                 textDecoration = if (item.checked) TextDecoration.LineThrough else null,
                 color = if (item.checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             )

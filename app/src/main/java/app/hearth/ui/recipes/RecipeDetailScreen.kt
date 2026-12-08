@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
@@ -145,11 +149,7 @@ fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit)
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (selected.isNotEmpty()) {
-                ExtendedFloatingActionButton(
-                    onClick = { picking = true },
-                    icon = { Icon(Icons.Outlined.AddShoppingCart, null) },
-                    text = { Text("Add ${selected.size} to list") },
-                )
+                app.hearth.ui.common.StickerButton("Add ${selected.size} to a list", Icons.Outlined.AddShoppingCart, onClick = { picking = true })
             }
         },
     ) { padding ->
@@ -175,7 +175,7 @@ fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit)
                     }
                     if (r.tags.isNotEmpty()) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            r.tags.forEach { AssistChip(onClick = {}, label = { Text(it) }) }
+                            r.tags.forEach { app.hearth.ui.common.MagnetChip(it) }
                         }
                     }
                 }
@@ -207,9 +207,14 @@ fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit)
                 Text("Method", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(16.dp, 24.dp, 16.dp, 8.dp))
             }
             itemsIndexed(r.steps) { i, step ->
-                Row(Modifier.padding(16.dp, 6.dp)) {
-                    Text("${i + 1}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                    androidx.compose.foundation.layout.Spacer(Modifier.width(16.dp))
+                Row(Modifier.padding(16.dp, 8.dp)) {
+                    val dot = listOf(app.hearth.ui.common.Magnet.Butter, app.hearth.ui.common.Magnet.Lilac, app.hearth.ui.common.Magnet.Radish)[i % 3]
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape).background(dot.strong)
+                            .border(2.dp, app.hearth.ui.theme.Ink, androidx.compose.foundation.shape.CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("${i + 1}", style = MaterialTheme.typography.titleMedium, color = app.hearth.ui.theme.Ink) }
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(14.dp))
                     Text(step, style = MaterialTheme.typography.bodyLarge)
                 }
             }

@@ -8,6 +8,10 @@ Hearth runs on your own NAS. One small container holds the database and serves
 a web app for your PC; the Android app talks to the same server. Your data
 stays at home.
 
+![The web app: sign-in, a shopping list, recipes, a recipe, notes and the ran-out list](docs/screenshots/web.png)
+
+![The Android app](docs/screenshots/android.png)
+
 ## Features
 
 - **Households.** Sign up, start a household, and invite people with a
@@ -181,7 +185,9 @@ cd server && go test ./...               # API tests: access rules, households, 
 cd web && npm test                       # parsing and search
 ./gradlew testDebugUnitTest              # Android unit tests
 
-# Android against a running server (exercises every repository, incl. live updates):
+# Android against a running server (exercises every repository, incl. live updates).
+# With the demo household from the screenshots, this also renders each screen to
+# app/build/screenshots:
 HEARTH_TEST_URL=http://127.0.0.1:8090 ./gradlew testDebugUnitTest
 ```
 

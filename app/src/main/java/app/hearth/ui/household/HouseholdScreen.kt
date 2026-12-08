@@ -60,6 +60,8 @@ import app.hearth.ui.common.MessageEffect
 import app.hearth.ui.common.Session
 import app.hearth.ui.common.hearthViewModel
 import app.hearth.ui.common.shareText
+import app.hearth.ui.common.sticker
+import androidx.compose.ui.draw.rotate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -113,17 +115,21 @@ fun HouseholdScreen() {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             val h = household
-            Card {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().sticker(MaterialTheme.colorScheme.surfaceContainerLowest, offset = 3.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Invite someone", style = MaterialTheme.typography.titleMedium)
                     Text("They sign up in Hearth, choose \"Join household\" and enter this code.", style = MaterialTheme.typography.bodyMedium)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            h?.inviteCode.orEmpty(),
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontFamily = FontFamily.Monospace,
-                            modifier = Modifier.weight(1f),
-                        )
+                        androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+                            Text(
+                                h?.inviteCode.orEmpty(),
+                                style = MaterialTheme.typography.headlineMedium,
+                                letterSpacing = androidx.compose.ui.unit.TextUnit(3f, androidx.compose.ui.unit.TextUnitType.Sp),
+                                modifier = Modifier.rotate(-2f)
+                                    .sticker(app.hearth.ui.common.Magnet.Butter.strong, androidx.compose.foundation.shape.RoundedCornerShape(4.dp), offset = 3.dp)
+                                    .padding(16.dp, 8.dp),
+                            )
+                        }
                         IconButton(onClick = { clipboard.setText(AnnotatedString(h?.inviteCode.orEmpty())) }) {
                             Icon(Icons.Outlined.ContentCopy, "Copy code")
                         }
@@ -138,19 +144,20 @@ fun HouseholdScreen() {
                 }
             }
 
-            Card {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().sticker(MaterialTheme.colorScheme.surfaceContainerLowest, offset = 3.dp)) {
                 Column(Modifier.padding(vertical = 8.dp)) {
-                    Text("Members", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp, 8.dp))
+                    Text("People", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp, 8.dp))
                     h?.members?.entries?.sortedBy { it.value.lowercase() }?.forEach { (uid, name) ->
                         ListItem(
                             headlineContent = { Text(name.ifBlank { "Member" } + if (uid == session.uid) " (you)" else "") },
-                            leadingContent = { Icon(Icons.Outlined.Person, null) },
+                            leadingContent = { app.hearth.ui.common.Avatar(name.ifBlank { "?" }, uid) },
+                            colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                         )
                     }
                 }
             }
 
-            Card {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().sticker(MaterialTheme.colorScheme.surfaceContainerLowest, offset = 3.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Recipe scanning", style = MaterialTheme.typography.titleMedium)
                     Text(

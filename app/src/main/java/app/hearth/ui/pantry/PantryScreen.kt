@@ -98,7 +98,7 @@ fun PantryScreen() {
                         val submit = { if (text.isNotBlank()) { vm.flag(text.trim()); text = "" } }
                         OutlinedTextField(
                             value = text, onValueChange = { text = it },
-                            placeholder = { Text("What ran out?") },
+                            placeholder = { Text("Uh oh, what ran out?") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(
                                 capitalization = KeyboardCapitalization.Sentences,
@@ -115,18 +115,28 @@ fun PantryScreen() {
                     ) { Text("Just add it as a staple we keep at home") }
                 }
             }
-            if (ranOut.isNotEmpty()) {
-                item { Header("Needs buying (${ranOut.size})") }
-                items(ranOut, key = { "out-" + it.id }) { item ->
-                    val who = item.flaggedBy?.let { household?.members?.get(it) }
-                    ListItem(
-                        headlineContent = { Text(item.name) },
-                        supportingContent = {
-                            Text(listOfNotNull(who?.let { "Flagged by $it" }, relativeTime(item.flaggedAt)).joinToString(", "))
-                        },
-                        leadingContent = { Icon(Icons.Outlined.ProductionQuantityLimits, null, tint = MaterialTheme.colorScheme.tertiary) },
-                        trailingContent = { TextButton(onClick = { vm.restock(item) }) { Text("Got it") } },
-                    )
+            item {
+                app.hearth.ui.common.StickyNote(MaterialTheme.colorScheme.tertiaryContainer, Modifier.padding(18.dp, 8.dp), tilt = -1f) {
+                    Text("Needs buying", style = MaterialTheme.typography.titleLarge)
+                    if (ranOut.isEmpty()) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            app.hearth.ui.common.Doodle(app.hearth.R.drawable.doodle_egg, 48.dp)
+                            Text("Nothing has run out. The cupboards are suspiciously well stocked.")
+                        }
+                    }
+                    ranOut.forEach { item ->
+                        val who = item.flaggedBy?.let { if (it == session.uid) "you" else household?.members?.get(it) }
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(item.name, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    listOfNotNull(who?.let { "Flagged by $it" }, relativeTime(item.flaggedAt)).joinToString(" "),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                            app.hearth.ui.common.StickerButton("Got it", null, onClick = { vm.restock(item) }, color = androidx.compose.ui.graphics.Color.White)
+                        }
+                    }
                 }
             }
             item { Header("Staples at home") }
@@ -142,10 +152,9 @@ fun PantryScreen() {
             items(inStock, key = { "in-" + it.id }) { item ->
                 ListItem(
                     headlineContent = { Text(item.name) },
-                    leadingContent = { Icon(Icons.Outlined.Kitchen, null) },
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            AssistChip(onClick = { vm.flag(item) }, label = { Text("Ran out") })
+                            app.hearth.ui.common.MagnetChip("Ran out", onClick = { vm.flag(item) })
                             IconButton(onClick = { vm.delete(item) }) { Icon(Icons.Outlined.Delete, "Forget ${item.name}") }
                         }
                     },
@@ -159,8 +168,7 @@ fun PantryScreen() {
 private fun Header(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.fillMaxWidth().padding(16.dp, 16.dp, 16.dp, 4.dp),
+        style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.fillMaxWidth().padding(18.dp, 20.dp, 16.dp, 4.dp),
     )
 }

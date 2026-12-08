@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -85,15 +85,15 @@ fun NotesScreen(onOpen: (String?) -> Unit) {
     Scaffold(
         topBar = { TopAppBar(title = { Text("Notes") }) },
         floatingActionButton = {
-            FloatingActionButton(onClick = { onOpen(null) }) { Icon(Icons.Outlined.Add, "New note") }
+            app.hearth.ui.common.StickerButton("New note", Icons.Outlined.Add, onClick = { onOpen(null) })
         },
     ) { padding ->
         val current = notes
         if (current != null && current.isEmpty()) {
-            EmptyState(
-                Icons.AutoMirrored.Outlined.StickyNote2,
-                "No notes yet",
-                "Jot down meal plans, the plumber's number or what to cook for the party.",
+            app.hearth.ui.common.PlayfulEmpty(
+                app.hearth.R.drawable.doodle_notepad,
+                "The fridge door is bare",
+                "Stick up a meal plan, the plumber's number, or what the kids refuse to eat this week.",
                 Modifier.padding(padding),
             )
             return@Scaffold
@@ -101,13 +101,17 @@ fun NotesScreen(onOpen: (String?) -> Unit) {
         LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Adaptive(160.dp),
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 96.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalItemSpacing = 8.dp,
+            contentPadding = PaddingValues(16.dp, 8.dp, 18.dp, 112.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalItemSpacing = 18.dp,
         ) {
-            items(current.orEmpty(), key = { it.id }) { note ->
-                Card(onClick = { onOpen(note.id) }) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            itemsIndexed(current.orEmpty(), key = { _, n -> n.id }) { index, note ->
+                app.hearth.ui.common.StickyNote(
+                    app.hearth.ui.common.Magnet.of(note.id).soft,
+                    tilt = listOf(-1.5f, 1.2f, -0.5f, 1.8f)[index % 4],
+                    onClick = { onOpen(note.id) },
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 note.title.ifBlank { "Untitled" },
@@ -120,7 +124,7 @@ fun NotesScreen(onOpen: (String?) -> Unit) {
                             if (!note.shared) Icon(Icons.Outlined.Lock, "Private", Modifier.size(16.dp))
                         }
                         if (note.body.isNotBlank()) {
-                            Text(note.body, style = MaterialTheme.typography.bodyMedium, maxLines = 8, overflow = TextOverflow.Ellipsis)
+                            Text(note.body, style = MaterialTheme.typography.bodyLarge, maxLines = 8, overflow = TextOverflow.Ellipsis)
                         }
                         Text(
                             relativeTime(note.updatedAt),

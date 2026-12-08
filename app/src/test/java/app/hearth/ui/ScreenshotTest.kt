@@ -1,0 +1,89 @@
+package app.hearth.ui
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import app.hearth.HearthApp
+import app.hearth.ui.theme.HearthTheme
+import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
+import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Renders the real app against a running Hearth server filled with demo data
+ * and saves a screenshot of each main screen to app/build/screenshots.
+ * Skipped unless HEARTH_TEST_URL is set (see ServerIntegrationTest).
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = RobolectricDeviceQualifiers.Pixel7)
+class ScreenshotTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private val url = System.getenv("HEARTH_TEST_URL").orEmpty()
+
+    private fun waitFor(text: String, substring: Boolean = false) = compose.waitUntil(15_000) {
+        compose.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun shot(name: String) {
+        compose.mainClock.advanceTimeBy(600)
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
+    }
+
+    private fun tab(label: String) = compose.onNode(hasText(label) and isSelectable()).performClick()
+
+    private fun back() = compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+
+    @Test
+    fun mainScreens() {
+        assumeTrue("HEARTH_TEST_URL not set", url.isNotBlank())
+        val app = RuntimeEnvironment.getApplication() as HearthApp
+        compose.setContent { HearthTheme { HearthRoot(app) } }
+        waitFor("Sign in")
+        shot("01-sign-in")
+
+        runBlocking { app.container.auth.signIn(url, "dario@example.com", "password123") }
+        waitFor("Weekly shop")
+        shot("02-lists")
+        compose.onNode(hasText("Weekly shop")).performClick()
+        waitFor("spaghetti")
+        shot("03-shopping-list")
+        back()
+
+        tab("Recipes")
+        waitFor("Banana pancakes")
+        shot("04-recipes")
+        compose.onNode(hasTestTag("recipe-list")).performScrollToNode(hasText("Spaghetti aglio e olio"))
+        compose.onNode(hasText("Spaghetti aglio e olio")).performClick()
+        waitFor("Method")
+        shot("05-recipe")
+        back()
+
+        tab("Ran out")
+        waitFor("toilet paper")
+        shot("06-ran-out")
+
+        tab("Notes")
+        waitFor("Meal plan")
+        shot("07-notes")
+
+        tab("Household")
+        waitFor("Lou")
+        shot("08-household")
+    }
+}
+

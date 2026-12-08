@@ -39,7 +39,23 @@ import androidx.lifecycle.viewModelScope
 import app.hearth.AppContainer
 import app.hearth.data.model.PantryItem
 import app.hearth.data.model.ShoppingList
-import app.hearth.ui.common.EmptyState
+import app.hearth.R
+import app.hearth.ui.common.Magnet
+import app.hearth.ui.common.PlayfulEmpty
+import app.hearth.ui.common.StickerButton
+import app.hearth.ui.common.StickyNote
+import app.hearth.ui.common.sticker
+import app.hearth.ui.theme.Ink
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import app.hearth.ui.common.HearthViewModel
 import app.hearth.ui.common.LocalSession
 import app.hearth.ui.common.MessageEffect
@@ -77,60 +93,57 @@ fun ListsScreen(onOpenList: (String) -> Unit, onOpenPantry: () -> Unit) {
         topBar = { TopAppBar(title = { Text("Shopping lists") }) },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { creating = true },
-                icon = { Icon(Icons.Outlined.Add, null) },
-                text = { Text("New list") },
-            )
+            StickerButton("New list", Icons.Outlined.Add, onClick = { creating = true })
         },
     ) { padding ->
         val current = lists
         if (current != null && current.isEmpty() && ranOut.isEmpty()) {
-            EmptyState(
-                Icons.AutoMirrored.Outlined.ListAlt,
+            PlayfulEmpty(
+                R.drawable.doodle_basket,
                 "No lists yet",
-                "Make a list for the weekly shop. Lists you share are visible to everyone in your household.",
+                "Start one for the weekly shop. Shared lists show up for everyone in the household, so whoever's at the shop can tick things off.",
                 Modifier.padding(padding),
             )
         } else {
             LazyColumn(
                 Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(18.dp, 8.dp, 20.dp, 112.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (ranOut.isNotEmpty()) {
                     item {
-                        Card(
-                            onClick = onOpenPantry,
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-                        ) {
-                            ListItem(
-                                headlineContent = { Text("${ranOut.size} ran out at home") },
-                                supportingContent = {
-                                    Text(ranOut.joinToString { it.name } + " — these show up on every list until bought.")
-                                },
-                                leadingContent = { Icon(Icons.Outlined.ProductionQuantityLimits, null) },
-                                colors = androidx.compose.material3.ListItemDefaults.colors(
-                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                ),
-                            )
+                        StickyNote(MaterialTheme.colorScheme.tertiaryContainer, tilt = -1.2f, onClick = onOpenPantry) {
+                            Text("${ranOut.size} ran out at home", style = MaterialTheme.typography.titleLarge)
+                            Text(ranOut.joinToString { it.name }, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                            Text("These go on every list until someone buys them.", style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
                 items(current.orEmpty(), key = { it.id }) { list ->
-                    Card(Modifier.fillMaxWidth().clickable { onOpenList(list.id) }) {
-                        ListItem(
-                            headlineContent = { Text(list.name, style = MaterialTheme.typography.titleMedium) },
-                            supportingContent = {
-                                Text((if (list.shared) "Shared" else "Private") + ", updated ${relativeTime(list.updatedAt)}")
-                            },
-                            leadingContent = {
-                                Icon(
-                                    if (list.shared) Icons.Outlined.Group else Icons.Outlined.Lock,
-                                    contentDescription = if (list.shared) "Shared" else "Private",
-                                )
-                            },
-                        )
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .sticker(MaterialTheme.colorScheme.surfaceContainerLowest, offset = 3.dp)
+                            .clickable { onOpenList(list.id) }
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Box(
+                            Modifier.size(42.dp).clip(CircleShape).background(Magnet.of(list.id).strong).border(2.dp, Ink, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                if (list.shared) Icons.Outlined.Group else Icons.Outlined.Lock,
+                                contentDescription = if (list.shared) "Shared" else "Private", tint = Ink,
+                            )
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(list.name, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                (if (list.shared) "Shared" else "Private") + ", updated ${relativeTime(list.updatedAt)}",
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }

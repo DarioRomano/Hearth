@@ -29,6 +29,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
         isCoreLibraryDesugaringEnabled = true
     }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all { test ->
+            // Screenshots (ScreenshotTest) are written to app/build/screenshots when this is set.
+            test.systemProperty("roborazzi.test.record", "true")
+            System.getenv("HEARTH_TEST_URL")?.let { test.environment("HEARTH_TEST_URL", it) }
+        }
+    }
     buildFeatures {
         compose = true
     }
@@ -77,6 +85,13 @@ dependencies {
     implementation(libs.okhttp.sse)
     implementation(libs.mlkit.text.recognition)
 
+    debugImplementation(libs.compose.ui.test.manifest)
+
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.kotlinx.coroutines.test)
 }

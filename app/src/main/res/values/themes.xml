@@ -3,6 +3,6 @@
     <style name="Theme.Hearth" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/hearth_background</item>
     </style>
-    <color name="hearth_background">#F7F8F3</color>
-    <color name="hearth_primary">#2E4A3B</color>
+    <color name="hearth_background">#FFF6EE</color>
+    <color name="hearth_primary">#4B2142</color>
 </resources>
