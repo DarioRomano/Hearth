@@ -8,6 +8,8 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -108,12 +110,88 @@ private val Dark = darkColorScheme(
     onErrorContainer = Color(0xFFFBD3C8),
 )
 
+// Ledger: neutral and calm, for people who like their numbers plain.
+private val Ledger = lightColorScheme(
+    primary = Color(0xFF2F3437),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFE6E8EB),
+    onPrimaryContainer = Color(0xFF1C1D1F),
+    secondary = Color(0xFF686B70),
+    secondaryContainer = Color(0xFFEEEEEB),
+    onSecondaryContainer = Color(0xFF1C1D1F),
+    tertiary = Color(0xFF8A6A12),
+    tertiaryContainer = Color(0xFFF6ECD2),
+    onTertiaryContainer = Color(0xFF1C1D1F),
+    background = Color(0xFFF6F6F4),
+    onBackground = Color(0xFF1C1D1F),
+    surface = Color(0xFFF6F6F4),
+    onSurface = Color(0xFF1C1D1F),
+    onSurfaceVariant = Color(0xFF686B70),
+    surfaceVariant = Color(0xFFE2E2DF),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF1F1EF),
+    surfaceContainer = Color(0xFFEDEDEA),
+    surfaceContainerHigh = Color(0xFFE8E8E5),
+    surfaceContainerHighest = Color(0xFFE2E2DF),
+    outline = Color(0xFF9A9CA0),
+    outlineVariant = Color(0xFFE2E2DF),
+    error = Color(0xFFB3261E),
+)
+
+// Strawberry milkshake: pink, bubbly and sweet.
+private val Strawberry = lightColorScheme(
+    primary = Color(0xFFD93A68),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFFFE0EC),
+    onPrimaryContainer = Color(0xFF4A1F33),
+    secondary = Color(0xFF8C5C72),
+    secondaryContainer = Color(0xFFFFE0EC),
+    onSecondaryContainer = Color(0xFF4A1F33),
+    tertiary = Color(0xFFB0306A),
+    tertiaryContainer = Color(0xFFFFD0E4),
+    onTertiaryContainer = Color(0xFF4A1F33),
+    background = Color(0xFFFFF0F5),
+    onBackground = Color(0xFF4A1F33),
+    surface = Color(0xFFFFF0F5),
+    onSurface = Color(0xFF4A1F33),
+    onSurfaceVariant = Color(0xFF8C5C72),
+    surfaceVariant = Color(0xFFF6CFDE),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFFFE9F1),
+    surfaceContainer = Color(0xFFFFE3EE),
+    surfaceContainerHigh = Color(0xFFFFDCE9),
+    surfaceContainerHighest = Color(0xFFFFD4E4),
+    outline = Color(0xFFC995AD),
+    outlineVariant = Color(0xFFF6CFDE),
+    error = Color(0xFFC22A2A),
+)
+
+/** What sets the themes apart beyond colour. */
+data class HearthStyle(
+    /** Tilted sticky notes, tape and hard sticker shadows. */
+    val playful: Boolean = true,
+    /** The colour of sticker shadows. */
+    val shadow: Color = Ink,
+    /** Outline colour and width for cards and stickers. */
+    val outline: Color = Ink,
+    val outlineWidth: Float = 2f,
+)
+
+val LocalHearthStyle = staticCompositionLocalOf { HearthStyle() }
+
 @Composable
-fun HearthTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) Dark else Light,
-        typography = HearthTypography,
-        shapes = HearthShapes,
-        content = content,
-    )
+fun HearthTheme(theme: String? = null, content: @Composable () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    val (scheme, typography, style) = when (theme) {
+        "ledger" -> Triple(
+            Ledger,
+            base.copy(titleLarge = base.titleLarge.copy(fontWeight = FontWeight.Bold), titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold)),
+            HearthStyle(playful = false, shadow = Color.Transparent, outline = Color(0xFFE2E2DF), outlineWidth = 1f),
+        )
+        "strawberry" -> Triple(Strawberry, HearthTypography, HearthStyle(shadow = Color(0xFFF7A8C8), outline = Color(0xFF4A1F33)))
+        else -> Triple(if (dark) Dark else Light, HearthTypography, HearthStyle())
+    }
+    CompositionLocalProvider(LocalHearthStyle provides style) {
+        MaterialTheme(colorScheme = scheme, typography = typography, shapes = HearthShapes, content = content)
+    }
 }

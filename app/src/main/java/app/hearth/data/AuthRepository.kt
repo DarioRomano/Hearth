@@ -30,6 +30,15 @@ class AuthRepository(private val pb: PocketBase) {
         pb.refreshAuth()
     }
 
+    /** The look (theme) and whether the cats roam, saved on the account. */
+    suspend fun setLook(uid: String, theme: String? = null, hidePets: Boolean? = null) {
+        pb.update("users", uid, kotlinx.serialization.json.buildJsonObject {
+            theme?.let { put("theme", kotlinx.serialization.json.JsonPrimitive(it)) }
+            hidePets?.let { put("hide_pets", kotlinx.serialization.json.JsonPrimitive(it)) }
+        })
+        pb.refreshAuth()
+    }
+
     /** What the server offers: recipe scanning with Claude, and open sign-up. */
     suspend fun serverConfig(): ServerConfig {
         val o = pb.send("GET", "api/hearth/config")!!.jsonObject

@@ -26,6 +26,7 @@ class SessionViewModel(private val auth: AuthRepository) : ViewModel() {
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SessionState.SignedOut)
 
     val online: StateFlow<Boolean> = auth.online
+    val user = auth.user
 
     init {
         // Pick up changes made elsewhere (renamed, left the household) and

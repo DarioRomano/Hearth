@@ -52,6 +52,12 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import kotlinx.coroutines.flow.map
 import app.hearth.AppContainer
 import app.hearth.data.model.Household
 import app.hearth.ui.common.HearthViewModel
@@ -82,12 +88,21 @@ class HouseholdViewModel(private val c: AppContainer, private val s: Session) : 
     fun renameMe(name: String) = launchSafely { c.auth.rename(s.uid, name); say("Name changed") }
     fun newCode() = launchSafely { c.households.regenerateInviteCode(); say("New invite code made; the old one no longer works") }
     fun leave() = launchSafely { c.households.leave() }
+    val user = c.auth.user
+    fun setTheme(theme: String) = launchSafely { c.auth.setLook(s.uid, theme = theme) }
+    fun setPets(show: Boolean) = launchSafely { c.auth.setLook(s.uid, hidePets = !show) }
+    val tvConnected: StateFlow<Boolean?> = c.game.game().map { it?.tv }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val tvKey = MutableStateFlow<String?>(null)
+    val serverUrl2: String get() = c.game.serverUrl
+    fun connectTv() = launchSafely { tvKey.value = c.game.dashboardToken() }
+    fun disconnectTv() = launchSafely { c.game.dashboardToken(off = true); tvKey.value = null; say("TV disconnected") }
     fun signOut() = c.auth.signOut()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HouseholdScreen() {
+fun HouseholdScreen(onBack: () -> Unit = {}) {
     val session = LocalSession.current
     val vm = hearthViewModel { HouseholdViewModel(it, session) }
     val household by vm.household.collectAsStateWithLifecycle()
@@ -105,6 +120,7 @@ fun HouseholdScreen() {
         topBar = {
             TopAppBar(
                 title = { Text(household?.name ?: "Household") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") } },
                 actions = { IconButton(onClick = { renaming = true }) { Icon(Icons.Outlined.Edit, "Rename household") } },
             )
         },
@@ -156,6 +172,9 @@ fun HouseholdScreen() {
                     }
                 }
             }
+
+            LookCard(vm)
+            TvCard(vm)
 
             androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().sticker(MaterialTheme.colorScheme.surfaceContainerLowest, offset = 3.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -216,5 +235,67 @@ fun HouseholdScreen() {
             confirmButton = { TextButton(onClick = { confirmLeave = false; vm.leave() }) { Text("Leave") } },
             dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text("Cancel") } },
         )
+    }
+}
+
+private val themes = listOf(
+    Triple("fridge", "Fridge door", "Warm and playful, with sticky notes"),
+    Triple("ledger", "Ledger", "Calm and neutral, numbers first"),
+    Triple("strawberry", "Strawberry milkshake", "Pink, bubbly and sweet"),
+)
+
+@Composable
+private fun LookCard(vm: HouseholdViewModel) {
+    val user by vm.user.collectAsStateWithLifecycle()
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().sticker(MaterialTheme.colorScheme.surfaceContainerLowest, offset = 3.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Look", style = MaterialTheme.typography.titleMedium)
+            val current = user?.theme?.ifBlank { null } ?: "fridge"
+            themes.forEach { (id, name, desc) ->
+                Row(
+                    Modifier.fillMaxWidth().selectable(selected = current == id, onClick = { vm.setTheme(id) }, role = Role.RadioButton)
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = current == id, onClick = null)
+                    Column(Modifier.padding(start = 8.dp)) {
+                        Text(name, style = MaterialTheme.typography.bodyLarge)
+                        Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Let Haku and Milo roam around", Modifier.weight(1f))
+                Switch(checked = user?.hidePets != true, onCheckedChange = vm::setPets)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TvCard(vm: HouseholdViewModel) {
+    val connected by vm.tvConnected.collectAsStateWithLifecycle()
+    val key by vm.tvKey.collectAsStateWithLifecycle()
+    val clipboard = LocalClipboardManager.current
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().sticker(MaterialTheme.colorScheme.surfaceContainerLowest, offset = 3.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Show it on the TV", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "PiDash can show your quests and how Haku and Milo are doing on the TV, and photo-quiz answers there count towards your quests.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            val k = key
+            if (k != null) {
+                Text("In PiDash's settings, under Hearth, enter the address ${vm.serverUrl2} and this key:", style = MaterialTheme.typography.bodyMedium)
+                Text(k, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                OutlinedButton(onClick = { clipboard.setText(AnnotatedString(k)) }) { Text("Copy key") }
+                Text("The key is only shown now. Making a new one disconnects the old TV.", style = MaterialTheme.typography.bodySmall)
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = vm::connectTv) { Text(if (connected == true) "Make a new key" else "Connect a TV") }
+                    if (connected == true) TextButton(onClick = vm::disconnectTv) { Text("Disconnect") }
+                }
+            }
+        }
     }
 }

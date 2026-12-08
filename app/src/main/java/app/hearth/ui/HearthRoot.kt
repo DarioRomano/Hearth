@@ -1,13 +1,15 @@
 package app.hearth.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
-import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Pets
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.ProductionQuantityLimits
 import androidx.compose.material3.Icon
@@ -35,6 +37,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.hearth.HearthApp
 import app.hearth.ui.auth.AuthScreen
+import app.hearth.ui.cats.CatsScreen
+import app.hearth.ui.cats.Pets
+import app.hearth.ui.theme.HearthTheme
+import androidx.compose.runtime.remember
 import app.hearth.ui.common.LocalSession
 import app.hearth.ui.common.Session
 import app.hearth.ui.common.hearthViewModel
@@ -55,12 +61,15 @@ fun HearthRoot(app: HearthApp) {
     val vm = hearthViewModel { SessionViewModel(it.auth) }
     val state by vm.state.collectAsStateWithLifecycle()
     val online by vm.online.collectAsStateWithLifecycle()
+    val user by vm.user.collectAsStateWithLifecycle()
+    HearthTheme(user?.theme) {
     when (val s = state) {
         SessionState.SignedOut -> AuthScreen()
         is SessionState.NeedsHousehold -> HouseholdSetupScreen(s.uid, s.displayName)
         is SessionState.Ready -> CompositionLocalProvider(LocalSession provides s.session) {
-            MainScaffold(s.session, online)
+            MainScaffold(s.session, online, showPets = user?.hidePets != true)
         }
+    }
     }
 }
 
@@ -69,11 +78,14 @@ private enum class Tab(val route: String, val label: String, val icon: ImageVect
     Recipes("recipes", "Recipes", Icons.AutoMirrored.Outlined.MenuBook),
     RanOut("pantry", "Ran out", Icons.Outlined.ProductionQuantityLimits),
     Notes("notes", "Notes", Icons.AutoMirrored.Outlined.StickyNote2),
-    Household("household", "Household", Icons.Outlined.Home),
+    Cats("cats", "Cats", Icons.Outlined.Pets),
 }
 
 @Composable
-private fun MainScaffold(session: Session, online: Boolean) {
+private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
+    val container = (androidx.compose.ui.platform.LocalContext.current.applicationContext as HearthApp).container
+    val game by remember { container.game.game() }.collectAsStateWithLifecycle(null)
+    val toys = game?.toys?.filter { it.unlocked }?.map { it.id }?.toSet().orEmpty()
     // A fresh navigation graph per household, so leaving one never shows another's screens.
     val nav = androidx.compose.runtime.key(session.householdId) { rememberNavController() }
     val backStack by nav.currentBackStackEntryAsState()
@@ -98,7 +110,8 @@ private fun MainScaffold(session: Session, online: Boolean) {
     ) { padding ->
       Column(Modifier.padding(bottom = padding.calculateBottomPadding())) {
         if (!online) OfflineBanner()
-        NavHost(nav, startDestination = Tab.Lists.route, modifier = Modifier.weight(1f)) {
+        Box(Modifier.weight(1f)) {
+        NavHost(nav, startDestination = Tab.Lists.route, modifier = Modifier.fillMaxSize()) {
             composable(Tab.Lists.route) {
                 ListsScreen(onOpenList = { nav.navigate("list/$it") }, onOpenPantry = { nav.switchTab(Tab.RanOut.route) })
             }
@@ -153,7 +166,16 @@ private fun MainScaffold(session: Session, online: Boolean) {
             ) { entry ->
                 NoteEditorScreen(entry.arguments?.getString("id"), onBack = { nav.popBackStack() })
             }
-            composable(Tab.Household.route) { HouseholdScreen() }
+            composable(Tab.Cats.route) { CatsScreen(onOpenHousehold = { nav.navigate("household") }) }
+            composable("household") { HouseholdScreen(onBack = { nav.popBackStack() }) }
+        }
+        if (showPets && onTabRoot) {
+            Pets(
+                onPet = { cat -> container.runDetached { container.game.pet(cat) } },
+                toys = toys,
+                modifier = Modifier.padding(bottom = 2.dp),
+            )
+        }
         }
       }
     }

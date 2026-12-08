@@ -35,6 +35,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.hearth.ui.theme.Ink
+import app.hearth.ui.theme.LocalHearthStyle
+import androidx.compose.ui.composed
 
 /** Fridge-magnet colours, the same set (and the same choice per id) as the web app. */
 enum class Magnet(val strong: Color, val soft: Color) {
@@ -57,20 +59,28 @@ enum class Magnet(val strong: Color, val soft: Color) {
     }
 }
 
-/** A thick ink outline with a hard offset shadow, like a sticker. */
+/**
+ * A thick ink outline with a hard offset shadow, like a sticker. The theme
+ * decides the outline and shadow (Ledger: a thin line and no shadow).
+ */
 fun Modifier.sticker(
     color: Color,
     shape: Shape = RoundedCornerShape(16.dp),
-    shadow: Color = Ink,
+    shadow: Color? = null,
     offset: Dp = 4.dp,
-): Modifier = this
-    .drawBehind {
-        val o = offset.toPx()
-        translate(o, o) { drawOutline(shape.createOutline(size, layoutDirection, this), shadow) }
+): Modifier = composed {
+    val style = LocalHearthStyle.current
+    val shadowColor = if (!style.playful) Color.Transparent else shadow ?: style.shadow
+    drawBehind {
+        if (shadowColor.alpha > 0f) {
+            val o = offset.toPx()
+            translate(o, o) { drawOutline(shape.createOutline(size, layoutDirection, this), shadowColor) }
+        }
     }
-    .border(2.dp, Ink, shape)
-    .clip(shape)
-    .background(color)
+        .border(style.outlineWidth.dp, style.outline, shape)
+        .clip(shape)
+        .background(color)
+}
 
 /** A sticky note held on with a strip of tape. */
 @Composable
@@ -81,20 +91,23 @@ fun StickyNote(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Box(modifier.rotate(tilt).padding(top = 9.dp)) {
+    val playful = LocalHearthStyle.current.playful
+    Box(modifier.rotate(if (playful) tilt else 0f).padding(top = 9.dp)) {
         Column(
             Modifier.fillMaxWidth()
-                .sticker(color, RoundedCornerShape(4.dp), Ink.copy(alpha = 0.16f), 4.dp)
+                .sticker(color, RoundedCornerShape(if (playful) 4.dp else 10.dp), Ink.copy(alpha = 0.16f), 4.dp)
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
                 .padding(18.dp, 20.dp, 18.dp, 14.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
             content = content,
         )
-        Box(
-            Modifier.align(Alignment.TopCenter).offset(y = (-9).dp).rotate(-3f).size(70.dp, 20.dp)
-                .background(Color.White.copy(alpha = 0.6f))
-                .border(1.dp, Ink.copy(alpha = 0.15f)),
-        )
+        if (playful) {
+            Box(
+                Modifier.align(Alignment.TopCenter).offset(y = (-9).dp).rotate(-3f).size(70.dp, 20.dp)
+                    .background(Color.White.copy(alpha = 0.6f))
+                    .border(1.dp, Ink.copy(alpha = 0.15f)),
+            )
+        }
     }
 }
 

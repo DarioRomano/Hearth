@@ -60,7 +60,15 @@ class InMemorySessionStore : SessionStore {
 class ApiException(val status: Int, message: String) : IOException(message)
 
 /** The signed-in account, as the server last described it. */
-data class AuthUser(val id: String, val name: String, val email: String, val household: String?)
+data class AuthUser(
+    val id: String,
+    val name: String,
+    val email: String,
+    val household: String?,
+    /** "fridge", "ledger" or "strawberry"; empty for the default. */
+    val theme: String = "",
+    val hidePets: Boolean = false,
+)
 
 /**
  * A small client for the Hearth server (PocketBase plus the /api/hearth
@@ -242,6 +250,7 @@ class PocketBase(
 
     private fun parseUser(o: JsonObject) = AuthUser(
         id = o.str("id"), name = o.str("name"), email = o.str("email"), household = o.str("household").ifBlank { null },
+        theme = o.str("theme"), hidePets = o.bool("hide_pets"),
     )
 
     // ---- Realtime ----
@@ -340,7 +349,7 @@ class PocketBase(
     companion object {
         /** Not a collection: tells observers to fetch everything again. */
         const val ALL = "*"
-        val TOPICS = listOf("users", "households", "lists", "items", "notes", "recipes", "pantry")
+        val TOPICS = listOf("users", "households", "lists", "items", "notes", "recipes", "pantry", "activity")
         private val JSON = "application/json".toMediaType()
         private val EMPTY_JSON = "{}".toRequestBody(JSON)
 

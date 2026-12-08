@@ -81,6 +81,11 @@ class RecipeDetailViewModel(private val c: AppContainer, private val s: Session,
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Adds the chosen ingredients to [listId], or to a new list named [newListName]. */
+    fun cooked() = launchSafely {
+        val points = c.game.cooked(recipeId)
+        say(if (points == null) "Already counted today. Enjoy it!" else "Cooked! +$points points, and Haku is eyeing the leftovers.")
+    }
+
     fun addToList(recipe: Recipe, indices: Set<Int>, listId: String?, newListName: String?) = launchSafely {
         val chosen = recipe.ingredients.filterIndexed { i, _ -> i in indices }
         val target = listId ?: c.shopping.createList(s.householdId, s.uid, newListName ?: "Shopping", shared = true)
@@ -178,6 +183,7 @@ fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit)
                             r.tags.forEach { app.hearth.ui.common.MagnetChip(it) }
                         }
                     }
+                    androidx.compose.material3.OutlinedButton(onClick = vm::cooked) { Text("I cooked this") }
                 }
             }
             item {

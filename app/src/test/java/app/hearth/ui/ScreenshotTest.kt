@@ -1,6 +1,7 @@
 package app.hearth.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -81,9 +82,25 @@ class ScreenshotTest {
         waitFor("Meal plan")
         shot("07-notes")
 
-        tab("Household")
+        tab("Cats")
+        waitFor("This week's quests")
+        shot("08-cats")
+        compose.onNode(hasContentDescription("Household")).performClick()
         waitFor("Lou")
-        shot("08-household")
+        shot("09-household")
+        back()
+
+        // The other themes.
+        for (theme in listOf("ledger", "strawberry")) {
+            runBlocking { app.container.auth.setLook(app.container.auth.user.value!!.id, theme = theme) }
+            tab("Lists")
+            waitFor("Weekly shop")
+            shot("10-$theme-lists")
+            tab("Cats")
+            waitFor("This week's quests")
+            shot("11-$theme-cats")
+        }
+        runBlocking { app.container.auth.setLook(app.container.auth.user.value!!.id, theme = "fridge") }
     }
 }
 
