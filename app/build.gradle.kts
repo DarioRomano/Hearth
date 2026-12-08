@@ -90,6 +90,8 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.okhttp.sse)
     implementation(libs.mlkit.text.recognition)
+    // Scans the code PiDash shows on the TV; Google Play services shows the camera, so no permission is needed.
+    implementation(libs.play.services.code.scanner)
 
     debugImplementation(libs.compose.ui.test.manifest)
 

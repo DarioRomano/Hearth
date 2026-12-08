@@ -10,7 +10,9 @@ import app.hearth.data.PantryRepository
 import app.hearth.data.RecipeRepository
 import app.hearth.data.SessionPrefs
 import app.hearth.data.ShoppingRepository
+import app.hearth.data.BrowserQuickConnect
 import app.hearth.data.remote.PocketBase
+import app.hearth.data.remote.QuickConnect
 import app.hearth.recognition.RecipeScanner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +32,11 @@ class HearthApp : Application() {
 
 /** Manual dependency injection: one instance of each repository for the app. */
 class AppContainer(app: Application) {
-    val pb = PocketBase(SessionPrefs(app), log = { msg, e -> Log.w("Hearth", msg, e) })
+    val pb = PocketBase(
+        SessionPrefs(app),
+        log = { msg, e -> Log.w("Hearth", msg, e) },
+        quickConnect = { http -> QuickConnect(http, viaBrowser = BrowserQuickConnect(app)::resolve) },
+    )
     val auth = AuthRepository(pb)
     val households = HouseholdRepository(pb)
     val shopping = ShoppingRepository(pb)

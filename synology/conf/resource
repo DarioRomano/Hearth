@@ -1,5 +1,41 @@
 {
     "port-config": {
         "protocol-file": "hearth.sc"
+    },
+    "webservice": {
+        "services": [
+            {
+                "service": "hearth",
+                "display_name": "Hearth",
+                "support_alias": true,
+                "support_server": false,
+                "type": "reverse_proxy",
+                "icon": "ui/images/hearth-{0}.png",
+                "proxy_target": "http://127.0.0.1:8090",
+                "proxy_headers": [
+                    {
+                        "name": "Upgrade",
+                        "value": "$http_upgrade"
+                    },
+                    {
+                        "name": "Connection",
+                        "value": "$connection_upgrade"
+                    }
+                ],
+                "connect_timeout": 60,
+                "read_timeout": 3600,
+                "send_timeout": 300
+            }
+        ],
+        "portals": [
+            {
+                "service": "hearth",
+                "name": "hearth",
+                "display_name": "Hearth",
+                "type": "alias",
+                "alias": "hearth"
+            }
+        ],
+        "pkg_dir_prepare": []
     }
 }

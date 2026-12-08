@@ -1,6 +1,7 @@
 package="hearth"
 version="@VERSION@"
 os_min_ver="7.0-40000"
+install_dep_packages="WebStation"
 displayname="Hearth"
 description="Shopping lists, recipes and notes for your household. Scan recipes from photos, flag what ran out, and share everything with the people you live with. Open it in a browser or use the Android app."
 maintainer="Hearth"

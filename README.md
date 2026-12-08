@@ -34,9 +34,9 @@ stays at home.
   the phone), or drop a photo onto the web page. Hearth reads the title,
   ingredients, steps and servings, suggests tags, and opens it in the editor
   for you to check. The photo is kept with the recipe.
-  - With an **Anthropic API key** on the server, photos are read by Claude,
-    which handles handwriting and messy layouts and reuses the tags your
-    household already has.
+  - With an **Anthropic or a Gemini API key** on the server, photos are read
+    by Claude or Gemini, which handle handwriting and messy layouts and reuse
+    the tags your household already has.
   - Without one, the Android app reads the photo **on the phone** (ML Kit
     text recognition and a heuristic parser). Free and offline, but less
     accurate. The web app needs the key to scan.
@@ -73,8 +73,11 @@ list" or "a private note", never by name.
 ### On the TV (PiDash)
 
 [PiDash](https://github.com/DarioRomano/PiDash) can show the game on the
-TV: in Hearth, go to **Household → Show it on the TV → Connect a TV**, and enter
-the address and key in PiDash's settings under **Hearth**. The TV gets a
+TV. In PiDash's settings on the TV, under **Hearth**, choose **Connect with the
+Hearth app**: a code appears. In the Android app, go to **Household → Scan the
+code on the TV** and point the phone at it; that's all (the phone needs to be
+on the same Wi-Fi as the TV). Without the app, make a key under **Household →
+Show it on the TV** and type the address and key into PiDash's settings. The TV gets a
 "Haku & Milo" page, the cats wander across the dashboard now and then and parade
 across when the household finishes a quest, and right answers in PiDash's
 photo quiz count towards the quests (some weeks there's a "Couch quiz" quest
@@ -103,8 +106,13 @@ website (GitHub Pages, built from `site/`) has the same steps with pictures.
 4. The installer asks for:
    - an **admin email and password** for Hearth's admin page (see below).
      They're separate from your Synology account;
-   - optionally an **Anthropic API key**, for reading recipe photos with Claude
-     (see [Recipe scanning](#recipe-scanning-with-claude)). You can add it later.
+   - optionally an **Anthropic or a Gemini API key**, for reading recipe photos
+     (see [Recipe scanning](#recipe-scanning)). You can add one later.
+
+   Package Center also installs **Web Station** if it isn't there yet: Hearth
+   registers itself with it, so it's also reachable on DSM's own address at
+   `/hearth` (for example `https://192.168.1.20:5001/hearth`), and with that
+   through QuickConnect.
 5. Click **Open** in Package Center, or go to `http://<your-nas>:8090`, for
    example `http://192.168.1.20:8090`. Create your account, start a household,
    and share the invite code (Household page) with everyone else.
@@ -119,9 +127,10 @@ admin page at `http://<your-nas>:8090/_/`. Sign in with the admin email and
 password from the installer. There you can:
 
 - **reset someone's password:** Collections → users;
-- **change settings:** Collections → settings. `anthropic_api_key` turns on
-  recipe scanning with Claude; tick `signup_closed` once everyone has an
-  account, so nobody else can sign up;
+- **change settings:** Collections → settings. `anthropic_api_key` or
+  `gemini_api_key` turns on recipe scanning (with both, `scan_with` picks;
+  Claude if it's empty); tick `signup_closed` once everyone has an account, so
+  nobody else can sign up;
 - **make backups:** Settings → Backups, now or on a schedule. Download them to
   keep them with your other backups.
 
@@ -145,9 +154,19 @@ on the admin page win over `hearth.env`.
 
 ## Using Hearth away from home
 
-**QuickConnect doesn't work for Hearth.** QuickConnect only carries Synology's
-own apps (DSM, Photos, Drive, ...); Synology doesn't let other packages use it.
-Two ways that do work:
+**With QuickConnect.** If your NAS has QuickConnect turned on (**Control Panel
+→ External Access → QuickConnect**), enter its **QuickConnect ID** as the
+server in the Android app, instead of an address. The app asks QuickConnect
+where the NAS is: at home it talks to Hearth directly, away from home through
+Synology's relay, and it finds the way again when you leave or come home. In a
+browser, open `https://quickconnect.to/<your ID>` and add `/hearth` to the
+address it ends up at. This works because the package registers Hearth with
+Web Station (see the install steps), so DSM itself serves it at `/hearth`.
+Sign-in passwords travel encrypted (HTTPS) whenever the phone isn't on the
+home network.
+
+The relay is slower than a direct connection, and Synology may limit its
+speed; if you use Hearth away from home a lot, one of these is quicker:
 
 **Your own synology.me address (HTTPS, set up in DSM).** Needs one port
 forwarded on your router.
@@ -171,26 +190,33 @@ to the internet.
 
 Don't forward port 8090 itself: it's plain HTTP.
 
-## Recipe scanning with Claude
+## Recipe scanning
 
-Get an API key at <https://console.anthropic.com> and enter it in the installer
-or on the admin page (Collections → settings → `anthropic_api_key`). The key
-stays on the NAS; phones and browsers never see it. Scanned photos are sent
-from the NAS to Anthropic's API and billed to that key (a scan typically costs
-a few cents).
+Hearth reads recipe photos with **Claude** (Anthropic) or **Gemini** (Google);
+one API key is enough:
 
-The Household page on the web and in the app shows whether scanning with Claude
-is on. Without a key, the Android app reads photos on the phone instead.
+- **Claude:** get a key at <https://console.anthropic.com>.
+- **Gemini:** get a key at <https://aistudio.google.com> (Get API key). Hearth
+  uses Google's current Flash model; set `HEARTH_GEMINI_MODEL` to pick another.
+
+Enter it in the installer or on the admin page (Collections → settings →
+`anthropic_api_key` or `gemini_api_key`). The key stays on the NAS; phones and
+browsers never see it. Scanned photos are sent from the NAS to that service
+and billed to the key (a scan typically costs a cent or a few).
+
+The Household page on the web and in the app shows whether scanning is on, and
+with which. Without a key, the Android app reads photos on the phone instead.
 
 ## The Android app
 
 Download `hearth.apk` from the website on the phone and open it; Android asks
 you to allow installing apps from your browser. It needs Android 9 or later.
 
-On the sign-in screen, enter the **Hearth server** address, the same one you
-use in the browser without `http://`, for example `192.168.1.20:8090` (or your
-synology.me or Tailscale address). Then sign in with the account you made on
-the web, or create one.
+On the sign-in screen, enter the **Hearth server**: the address you use in the
+browser without `http://`, for example `192.168.1.20:8090` (or your synology.me
+or Tailscale address), or your NAS's **QuickConnect ID**, which works at home
+and away (see [Using Hearth away from home](#using-hearth-away-from-home)).
+Then sign in with the account you made on the web, or create one.
 
 The app needs to reach the server to save changes. When it can't, it shows a
 banner and keeps showing what it last loaded.
@@ -213,6 +239,8 @@ and `docker compose up -d --build`. The settings in `.env`:
 | Variable | Default | What it does |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | *(empty)* | Turns on recipe scanning with Claude. |
+| `GEMINI_API_KEY` | *(empty)* | Or with Gemini (`GOOGLE_API_KEY` works too). |
+| `HEARTH_GEMINI_MODEL` | `gemini-flash-latest` | The Gemini model to read photos with. |
 | `HEARTH_ALLOW_SIGNUP` | `true` | `false` stops new accounts from being created. |
 
 The admin page's settings collection works here too and wins over `.env`.
@@ -283,7 +311,7 @@ items        list, name, quantity, checked, added_by, recipe_title
 notes        household, owner, title, body, shared, pinned
 recipes      household, title, description, servings, ingredients[], steps[], tags[], source, photo, created_by
 pantry       household, name, key, out_of_stock, flagged_by, flagged_at   (key: normalised name, unique per household)
-settings     anthropic_api_key, signup_closed   (one record; admin only)
+settings     anthropic_api_key, gemini_api_key, scan_with, signup_closed   (one record; admin only)
 activity     household, user, kind, points, label   (written by the server; the game is worked out from it)
 users        + theme, hide_pets
 ```

@@ -79,6 +79,7 @@
     .card + .card { margin-top: 28px; }
     .card.lilac-shadow { box-shadow: 6px 6px 0 var(--lilac); }
     .card.radish-shadow { box-shadow: 6px 6px 0 var(--radish); }
+    .card.butter-shadow { box-shadow: 6px 6px 0 var(--butter); }
     ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 18px 0 0; display: flex; flex-direction: column; gap: 18px; }
     ol.steps > li { counter-increment: step; display: grid; grid-template-columns: 48px 1fr; }
     ol.steps > li::before {
@@ -149,7 +150,7 @@
           </figure>
           <figure>
             <img src="tv.png" alt="The same on a TV, as a page in PiDash" loading="lazy" />
-            <figcaption>On the TV with PiDash: right answers in its photo quiz count towards the quests, and the cats wander across the screen.</figcaption>
+            <figcaption>On the TV with PiDash: right answers in its photo quiz count towards the quests, and the cats wander across the screen. To connect it, scan the code PiDash shows with the Hearth app.</figcaption>
           </figure>
         </div>
       </div>
@@ -180,7 +181,8 @@
             <li><div>In DSM, open <span class="path">Package Center</span>, then <span class="path">Settings</span>. Under <span class="path">Trust Level</span>, choose <span class="path">Any publisher</span> and click OK. Hearth isn't signed by Synology, so DSM asks for this once.</div></li>
             <li><div>Click <span class="path">Manual Install</span> (top right), choose <code>hearth.spk</code> and click Next. Confirm the warning about third-party packages.</div></li>
             <li><div>The installer asks for an <strong>admin email and password</strong>. They're for Hearth's admin page, where you reset passwords, change settings and make backups. Pick something you'll remember; it's separate from your Synology login.</div></li>
-            <li><div>Optionally paste an <strong>Anthropic API key</strong> to read recipe photos with Claude (get one at <a href="https://console.anthropic.com">console.anthropic.com</a>; a scan costs a few cents). You can skip this and add it later.</div></li>
+            <li><div>Optionally paste an <strong>Anthropic API key</strong> (from <a href="https://console.anthropic.com">console.anthropic.com</a>) or a <strong>Gemini API key</strong> (from <a href="https://aistudio.google.com">aistudio.google.com</a>) to read recipe photos with Claude or Gemini; a scan costs a cent or a few. You can skip this and add one later.</div></li>
+            <li><div>Package Center also installs <strong>Web Station</strong> if it isn't there yet. Hearth registers itself with it, so DSM serves it at <code>/hearth</code> too, which is what makes QuickConnect work.</div></li>
             <li><div>When it's done, click <span class="path">Open</span> in Package Center, or go to <code>http://&lt;your-nas&gt;:8090</code> on your PC, for example <code>http://192.168.1.20:8090</code>. Create your account, start a household, and share the invite code on the Household page with the others.</div></li>
           </ol>
           <p class="tip">If DSM's firewall is on, allow <strong>Hearth</strong> (port 8090) under <span class="path">Control Panel, Security, Firewall</span>.</p>
@@ -191,7 +193,7 @@
             <h3>On your phone</h3>
             <ol class="steps">
               <li><div>Download <a href="download/hearth.apk" download>hearth.apk</a> on the phone and open it. Android asks you to allow installing apps from your browser; allow it.</div></li>
-              <li><div>Open Hearth and enter the server address, like in the browser but without <code>http://</code>: for example <code>192.168.1.20:8090</code>.</div></li>
+              <li><div>Open Hearth and enter the server address, like in the browser but without <code>http://</code>: for example <code>192.168.1.20:8090</code>. Or enter your NAS's <strong>QuickConnect ID</strong>, which works at home and away.</div></li>
               <li><div>Sign in with the account you made, or create one.</div></li>
             </ol>
           </div>
@@ -200,7 +202,7 @@
             <p>Go to <code>http://&lt;your-nas&gt;:8090/_/</code> and sign in with the admin email and password from the installer. There you can:</p>
             <ul>
               <li><strong>Reset a password:</strong> Collections, users, pick the person.</li>
-              <li><strong>Add or change the Anthropic key,</strong> or <strong>stop new sign-ups</strong> once everyone has joined: Collections, settings.</li>
+              <li><strong>Add or change the Anthropic or Gemini key,</strong> or <strong>stop new sign-ups</strong> once everyone has joined: Collections, settings.</li>
               <li><strong>Back up:</strong> Settings, Backups. Download the backup to keep it safe.</li>
             </ul>
           </div>
@@ -211,7 +213,11 @@
     <section id="away">
       <div class="wrap narrow">
         <h2>Using it away from home</h2>
-        <p><strong>Can I use QuickConnect?</strong> Unfortunately not. QuickConnect only carries Synology's own apps (DSM, Photos, Drive and so on), and Synology doesn't let other packages use it. There are two good ways to reach Hearth from the supermarket instead:</p>
+        <div class="card butter-shadow">
+          <h3>With QuickConnect</h3>
+          <p>If QuickConnect is on for your NAS (<span class="path">Control Panel, External Access, QuickConnect</span>), enter its <strong>QuickConnect ID</strong> as the server in the Android app. The app asks QuickConnect where the NAS is and connects directly at home and through Synology's relay when you're out, finding the way again as you come and go. In a browser, open <code>https://quickconnect.to/&lt;your ID&gt;</code> and add <code>/hearth</code> to the address it ends up at.</p>
+          <p class="tip">The relay can be slow. If you use Hearth away from home a lot, one of the two ways below is quicker.</p>
+        </div>
 
         <div class="card">
           <h3>Option 1: your own synology.me address</h3>
@@ -249,7 +255,7 @@
         </details>
         <details>
           <summary>Where is my data?</summary>
-          <p>On your NAS, in Hearth's own package folder. Hearth doesn't send anything anywhere, except recipe photos you scan when you've added an Anthropic API key: those go to Anthropic to be read.</p>
+          <p>On your NAS, in Hearth's own package folder. Hearth doesn't send anything anywhere, except recipe photos you scan when you've added an Anthropic or Gemini API key: those go to Anthropic or Google to be read.</p>
         </details>
         <details>
           <summary>Something doesn't work</summary>

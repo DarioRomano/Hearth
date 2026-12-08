@@ -49,7 +49,7 @@ export function ScanPage() {
         <div className="notice stack" style={{ maxWidth: '68ch' }}>
           <p><strong>Recipe scanning isn't set up on this server.</strong></p>
           <p>
-            Scanning sends the photo to Claude, which needs an Anthropic API key. Whoever runs Hearth can add one on its admin page (<code>/_/</code>, Collections, settings).
+            Scanning sends the photo to Claude or Gemini, which needs an Anthropic or a Gemini API key. Whoever runs Hearth can add one on its admin page (<code>/_/</code>, Collections, settings).
           </p>
           <p>Until then you can type recipes in, or scan with the Android app, which reads text on the phone.</p>
         </div>

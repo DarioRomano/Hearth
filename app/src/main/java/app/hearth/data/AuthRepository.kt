@@ -11,6 +11,11 @@ class AuthRepository(private val pb: PocketBase) {
     val user: StateFlow<AuthUser?> = pb.user
     val online: StateFlow<Boolean> = pb.online
     val serverUrl: String get() = pb.serverUrl
+    /** The QuickConnect ID the app connects with, or "". */
+    val quickConnectId: String get() = pb.quickConnectId
+
+    /** The server as people know it: the QuickConnect ID, or the address. */
+    val serverLabel: String get() = quickConnectId.ifBlank { serverUrl.removePrefix("http://") }
 
     suspend fun signIn(server: String, email: String, password: String) {
         pb.setServer(server)
@@ -39,11 +44,12 @@ class AuthRepository(private val pb: PocketBase) {
         pb.refreshAuth()
     }
 
-    /** What the server offers: recipe scanning with Claude, and open sign-up. */
+    /** What the server offers: recipe scanning (with Claude or Gemini), and open sign-up. */
     suspend fun serverConfig(): ServerConfig {
         val o = pb.send("GET", "api/hearth/config")!!.jsonObject
         return ServerConfig(
             scanEnabled = o["scanEnabled"]?.jsonPrimitive?.content == "true",
+            scanWith = o["scanWith"]?.jsonPrimitive?.content.orEmpty().ifBlank { "Claude" },
             signupEnabled = o["signupEnabled"]?.jsonPrimitive?.content == "true",
         )
     }
@@ -51,4 +57,5 @@ class AuthRepository(private val pb: PocketBase) {
     fun signOut() = pb.signOut()
 }
 
-data class ServerConfig(val scanEnabled: Boolean, val signupEnabled: Boolean)
+/** [scanWith] names the service that reads photos on the server: "Claude" or "Gemini". */
+data class ServerConfig(val scanEnabled: Boolean, val signupEnabled: Boolean, val scanWith: String = "Claude")

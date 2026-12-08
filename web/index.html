@@ -4,7 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#4B2142" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- Hearth also runs under /hearth/ behind the NAS's own web server (and so through
+         QuickConnect); everything below is relative to this base. -->
+    <script>document.write('<base href="' + (/^\/hearth(\/|$)/.test(location.pathname) ? '/hearth/' : '/') + '">');</script>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <title>Hearth</title>
   </head>
   <body>

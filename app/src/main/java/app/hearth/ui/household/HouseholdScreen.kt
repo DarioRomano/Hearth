@@ -45,6 +45,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -78,10 +81,16 @@ class HouseholdViewModel(private val c: AppContainer, private val s: Session) : 
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     /** Null until the server has answered. */
     val scanOnServer = MutableStateFlow<Boolean?>(null)
-    val serverUrl: String = c.auth.serverUrl
+    /** "Claude" or "Gemini": what reads photos on the server. */
+    val scanWith = MutableStateFlow("Claude")
+    val serverLabel: String = c.auth.serverLabel
 
     init {
-        launchSafely { scanOnServer.value = c.auth.serverConfig().scanEnabled }
+        launchSafely {
+            val cfg = c.auth.serverConfig()
+            scanWith.value = cfg.scanWith
+            scanOnServer.value = cfg.scanEnabled
+        }
     }
 
     fun rename(name: String) = launchSafely { c.households.rename(s.householdId, name) }
@@ -96,6 +105,23 @@ class HouseholdViewModel(private val c: AppContainer, private val s: Session) : 
     val tvKey = MutableStateFlow<String?>(null)
     val serverUrl2: String get() = c.game.serverUrl
     fun connectTv() = launchSafely { tvKey.value = c.game.dashboardToken() }
+    /** True while the phone talks to the TV after scanning its code. */
+    val pairing = MutableStateFlow(false)
+    fun pairTv(scanned: String) = launchSafely {
+        val link = app.hearth.data.TvLink.parse(scanned)
+        if (link == null) {
+            say("That isn't PiDash's code. In PiDash's settings on the TV, under Hearth, choose Connect with the Hearth app.")
+            return@launchSafely
+        }
+        pairing.value = true
+        try {
+            val household = c.game.pairTv(link)
+            say("The TV is connected to ${household.ifBlank { "your household" }}. Haku and Milo are on their way.")
+        } finally {
+            pairing.value = false
+        }
+    }
+    fun scannerFailed(why: String?) = say("Couldn't open the scanner${why?.let { ": $it" } ?: ""}.")
     fun disconnectTv() = launchSafely { c.game.dashboardToken(off = true); tvKey.value = null; say("TV disconnected") }
     fun signOut() = c.auth.signOut()
 }
@@ -107,6 +133,7 @@ fun HouseholdScreen(onBack: () -> Unit = {}) {
     val vm = hearthViewModel { HouseholdViewModel(it, session) }
     val household by vm.household.collectAsStateWithLifecycle()
     val scanOnServer by vm.scanOnServer.collectAsStateWithLifecycle()
+    val scanWith by vm.scanWith.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     MessageEffect(vm, snackbar)
     val context = LocalContext.current
@@ -181,9 +208,9 @@ fun HouseholdScreen(onBack: () -> Unit = {}) {
                     Text("Recipe scanning", style = MaterialTheme.typography.titleMedium)
                     Text(
                         when (scanOnServer) {
-                            true -> "Photos are read by Claude on your Hearth server, which handles handwriting and messy layouts well."
+                            true -> "Photos are read by $scanWith on your Hearth server, which handles handwriting and messy layouts well."
                             false -> "Photos are read on this phone. For more accurate reading and tagging, whoever runs the NAS " +
-                                "can add an Anthropic API key on Hearth's admin page (Collections, settings)."
+                                "can add an Anthropic or Gemini API key on Hearth's admin page (Collections, settings)."
                             null -> "Checking the server…"
                         },
                         style = MaterialTheme.typography.bodyMedium,
@@ -194,7 +221,7 @@ fun HouseholdScreen(onBack: () -> Unit = {}) {
             HorizontalDivider()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Signed in as ${session.displayName} on ${vm.serverUrl.removePrefix("http://")}",
+                    "Signed in as ${session.displayName} on ${vm.serverLabel}",
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f),
                 )
@@ -284,6 +311,22 @@ private fun TvCard(vm: HouseholdViewModel) {
                 "PiDash can show your quests and how Haku and Milo are doing on the TV, and photo-quiz answers there count towards your quests.",
                 style = MaterialTheme.typography.bodyMedium,
             )
+            val context = LocalContext.current
+            val pairing by vm.pairing.collectAsStateWithLifecycle()
+            Button(
+                enabled = !pairing,
+                onClick = {
+                    val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
+                    GmsBarcodeScanning.getClient(context, options).startScan()
+                        .addOnSuccessListener { code -> vm.pairTv(code.rawValue.orEmpty()) }
+                        .addOnFailureListener { e -> vm.scannerFailed(e.message) }
+                },
+            ) { Text(if (pairing) "Connecting the TV…" else "Scan the code on the TV") }
+            Text(
+                "In PiDash's settings on the TV, under Hearth, choose Connect with the Hearth app, then scan the code it shows. " +
+                    "The phone needs to be on the same Wi-Fi as the TV.",
+                style = MaterialTheme.typography.bodySmall,
+            )
             val k = key
             if (k != null) {
                 Text("In PiDash's settings, under Hearth, enter the address ${vm.serverUrl2} and this key:", style = MaterialTheme.typography.bodyMedium)
@@ -292,7 +335,7 @@ private fun TvCard(vm: HouseholdViewModel) {
                 Text("The key is only shown now. Making a new one disconnects the old TV.", style = MaterialTheme.typography.bodySmall)
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = vm::connectTv) { Text(if (connected == true) "Make a new key" else "Connect a TV") }
+                    OutlinedButton(onClick = vm::connectTv) { Text(if (connected == true) "Make a new key" else "Show a key to type in") }
                     if (connected == true) TextButton(onClick = vm::disconnectTv) { Text("Disconnect") }
                 }
             }

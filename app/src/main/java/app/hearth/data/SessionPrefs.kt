@@ -17,6 +17,9 @@ class SessionPrefs(context: Context) : SessionStore {
     override var token: String
         get() = prefs.getString("token", "").orEmpty()
         set(value) = prefs.edit { putString("token", value) }
+    override var quickConnectId: String
+        get() = prefs.getString("quickconnect_id", "").orEmpty()
+        set(value) = prefs.edit { putString("quickconnect_id", value) }
     override var userJson: String
         get() = prefs.getString("user", "").orEmpty()
         set(value) = prefs.edit { putString("user", value) }

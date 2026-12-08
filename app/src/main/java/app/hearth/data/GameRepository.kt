@@ -1,5 +1,16 @@
 package app.hearth.data
 
+import app.hearth.data.remote.ApiException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+import java.net.URLDecoder
+import java.util.concurrent.TimeUnit
 import app.hearth.data.remote.PocketBase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
@@ -31,6 +42,51 @@ class GameRepository(private val pb: PocketBase) {
             ?.ifBlank { null }
 
     val serverUrl: String get() = pb.serverUrl
+
+    /**
+     * Connects the TV whose code was scanned: makes a key for it here and
+     * hands PiDash this Hearth's address and that key, with the code from
+     * the screen. Returns the household's name, as PiDash saw it.
+     */
+    suspend fun pairTv(link: TvLink): String {
+        val key = dashboardToken() ?: throw ApiException(0, "Hearth didn't make a key for the TV. Try again.")
+        val body = buildJsonObject { put("code", link.code); put("url", pb.serverUrl); put("key", key) }.toString()
+        val request = Request.Builder().url(link.at.trimEnd('/') + "/api/hearth/pair")
+            .post(body.toRequestBody("application/json".toMediaType())).build()
+        return withContext(Dispatchers.IO) {
+            try {
+                tvHttp.newCall(request).execute().use { r ->
+                    val text = r.body.string()
+                    if (!r.isSuccessful) throw ApiException(r.code, text.trim().ifBlank { "The TV said no (${r.code})." })
+                    (pb.json.parseToJsonElement(text) as? JsonObject)?.get("household")?.jsonPrimitive?.content.orEmpty()
+                }
+            } catch (e: ApiException) {
+                throw e
+            } catch (e: IOException) {
+                throw ApiException(0, "Can't reach the TV at ${link.at}. Check that the phone is on the same Wi-Fi as the TV.")
+            }
+        }
+    }
+
+    private val tvHttp = OkHttpClient.Builder().connectTimeout(5, TimeUnit.SECONDS).readTimeout(40, TimeUnit.SECONDS).build()
+}
+
+/** What the code on the TV holds: where PiDash is on the home network, and a one-time code. */
+data class TvLink(val at: String, val code: String) {
+    companion object {
+        /** Reads "hearth://pair-tv?at=http://192.168.1.50:8080&code=ABCDEFGHJK"; null for anything else. */
+        fun parse(text: String): TvLink? {
+            val t = text.trim()
+            if (!t.startsWith("hearth://pair-tv?")) return null
+            val query = t.substringAfter('?').split('&').associate {
+                URLDecoder.decode(it.substringBefore('='), "UTF-8") to URLDecoder.decode(it.substringAfter('=', ""), "UTF-8")
+            }
+            val at = query["at"].orEmpty()
+            val code = query["code"].orEmpty()
+            if (!Regex("^https?://[^/?#\\s]+$").matches(at) || !Regex("^[A-Za-z0-9]{6,16}$").matches(code)) return null
+            return TvLink(at, code)
+        }
+    }
 }
 
 @Serializable

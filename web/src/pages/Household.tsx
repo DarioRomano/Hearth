@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SERVER_URL } from '../lib/base';
 import { Copy, RefreshCw } from 'lucide-react';
 import { hearth, pb, type Household, type User } from '../lib/pb';
 import { useRecord, useRecords, useUser } from '../lib/hooks';
@@ -87,8 +88,8 @@ export function HouseholdPage() {
         <section className="sheet stack">
           <h2>Recipe scanning</h2>
           {config?.scanEnabled
-            ? <p>On. Photos are read by Claude using the API key set on the server.</p>
-            : <p className="muted">Off. Whoever runs Hearth can add an Anthropic API key on its admin page (<code>/_/</code>, Collections, settings). The Android app can still read recipes on the phone.</p>}
+            ? <p>On. Photos are read by {config.scanWith || 'Claude'} using the API key set on the server.</p>
+            : <p className="muted">Off. Whoever runs Hearth can add an Anthropic or Gemini API key on its admin page (<code>/_/</code>, Collections, settings). The Android app can still read recipes on the phone.</p>}
         </section>
 
         <div className="row">
@@ -110,12 +111,16 @@ function TVSection() {
   const act = useAction();
   const { game, reload } = useGame();
   const [token, setToken] = useState<string | null>(null);
-  const server = window.location.origin;
+  const server = SERVER_URL;
   return (
     <section className="sheet stack">
       <h2>Show it on the TV</h2>
       <p className="muted">
         PiDash can show your quests, points and how Haku and Milo are doing on the TV, and photo-quiz answers on the TV count towards your quests.
+      </p>
+      <p>
+        The easy way: in PiDash's settings on the TV, under <strong>Hearth</strong>, choose <strong>Connect with the Hearth app</strong>, and
+        scan the code it shows with the Hearth app on your phone (Household, Scan the code on the TV). Or make a key here and type it in:
       </p>
       {token ? (
         <>
@@ -134,7 +139,7 @@ function TVSection() {
             const r = await hearth<{ token: string }>('/dashboard-token');
             setToken(r.token);
             reload();
-          })}>{game?.tv ? 'Make a new key' : 'Connect a TV'}</button>
+          })}>{game?.tv ? 'Make a new key' : 'Make a key to type in'}</button>
           {game?.tv && (
             <button className="btn bare" onClick={() => act(async () => { await hearth('/dashboard-token', { off: true }); reload(); }, 'TV disconnected')}>
               Disconnect the TV

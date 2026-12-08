@@ -17,7 +17,7 @@ import java.io.ByteArrayOutputStream
 import kotlin.math.max
 
 /**
- * Reads a photographed recipe. When the Hearth server has Claude set up, the
+ * Reads a photographed recipe. When the Hearth server has Claude or Gemini set up, the
  * photo is sent there; otherwise, or when the server can't be reached, it is
  * read on the phone with ML Kit.
  */
@@ -34,8 +34,8 @@ class RecipeScanner(
         val jpeg = withContext(Dispatchers.Default) {
             ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }.toByteArray()
         }
-        val onServer = runCatching { auth.serverConfig().scanEnabled }.getOrDefault(false)
-        if (onServer) {
+        val config = runCatching { auth.serverConfig() }.getOrNull()
+        if (config?.scanEnabled == true) {
             try {
                 val body = MultipartBody.Builder().setType(MultipartBody.FORM)
                     .addFormDataPart("photo", "photo.jpg", jpeg.toRequestBody("image/jpeg".toMediaType()))
@@ -43,16 +43,16 @@ class RecipeScanner(
                 val json = pb.hearth("scan", body).toString()
                 return Result(RecognizedRecipe.fromJson(json).toRecipe(), null, jpeg)
             } catch (e: ApiException) {
-                // 422: Claude read it and found no recipe; say so rather than guessing on the phone.
+                // 422: the server read it and found no recipe; say so rather than guessing on the phone.
                 if (e.status != 0 && e.status != 502 && e.status != 503) throw RecognitionException(e.message ?: "Couldn't read that photo", e)
             }
             val recipe = OnDeviceRecipeRecognizer().recognize(bitmap)
-            return Result(recipe.toRecipe(), "Couldn't reach Claude through the Hearth server, so this was read on the phone. Check it carefully.", jpeg)
+            return Result(recipe.toRecipe(), "Couldn't reach ${config.scanWith} through the Hearth server, so this was read on the phone. Check it carefully.", jpeg)
         }
         val recipe = OnDeviceRecipeRecognizer().recognize(bitmap)
         return Result(
             recipe.toRecipe(),
-            "Read on the phone. For more accurate reading and tagging, add an Anthropic API key on Hearth's admin page.",
+            "Read on the phone. For more accurate reading and tagging, add an Anthropic or Gemini API key on Hearth's admin page.",
             jpeg,
         )
     }

@@ -14,5 +14,7 @@ services:
     environment:
       # Optional: lets the server read recipe photos with Claude.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Or Google's Gemini instead.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       # Set to false once everyone has an account.
       HEARTH_ALLOW_SIGNUP: ${HEARTH_ALLOW_SIGNUP:-true}

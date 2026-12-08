@@ -13,6 +13,9 @@ if [ ! -f "$ENVFILE" ]; then
         if [ -n "$wizard_anthropic_key" ]; then
             printf 'ANTHROPIC_API_KEY=%s\n' "$(echo "$wizard_anthropic_key" | tr -d '[:space:]')"
         fi
+        if [ -n "$wizard_gemini_key" ]; then
+            printf 'GEMINI_API_KEY=%s\n' "$(echo "$wizard_gemini_key" | tr -d '[:space:]')"
+        fi
     } > "$ENVFILE"
 fi
 

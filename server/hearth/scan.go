@@ -33,16 +33,36 @@ type RecognizedRecipe struct {
 	Tags        []string     `json:"tags"`
 }
 
-// recognizer is an interface so tests can stand in for Claude.
+// recognizer is an interface so tests can stand in for Claude or Gemini.
 type recognizer interface {
 	Recognize(ctx context.Context, jpeg []byte, knownTags []string) (*RecognizedRecipe, error)
 }
 
-func newScanner(apiKey string) recognizer {
-	if apiKey == "" {
+// The services that can read recipe photos.
+const (
+	scanClaude = "claude"
+	scanGemini = "gemini"
+)
+
+// scanKey says which service reads photos, with which key.
+type scanKey struct {
+	Service string // scanClaude or scanGemini
+	Key     string
+	Model   string // Gemini only; empty for the default
+}
+
+func newScanner(k scanKey) recognizer {
+	switch {
+	case k.Key == "":
 		return nil
+	case k.Service == scanGemini:
+		s, err := newGeminiScanner(k.Key, k.Model, "")
+		if err != nil {
+			return nil
+		}
+		return s
 	}
-	return &claudeScanner{client: anthropic.NewClient(option.WithAPIKey(apiKey))}
+	return &claudeScanner{client: anthropic.NewClient(option.WithAPIKey(k.Key))}
 }
 
 type claudeScanner struct{ client anthropic.Client }
@@ -91,7 +111,8 @@ var scanSchema = map[string]any{
 	},
 }
 
-func (s *claudeScanner) Recognize(ctx context.Context, img []byte, knownTags []string) (*RecognizedRecipe, error) {
+// scanPrompt is the request that goes with the photo.
+func scanPrompt(knownTags []string) string {
 	prompt := "Transcribe the recipe in this photo."
 	if len(knownTags) > 0 {
 		if len(knownTags) > 60 {
@@ -99,6 +120,11 @@ func (s *claudeScanner) Recognize(ctx context.Context, img []byte, knownTags []s
 		}
 		prompt += "\n\nTags this household already uses (reuse these where they fit): " + strings.Join(knownTags, ", ")
 	}
+	return prompt
+}
+
+func (s *claudeScanner) Recognize(ctx context.Context, img []byte, knownTags []string) (*RecognizedRecipe, error) {
+	prompt := scanPrompt(knownTags)
 	resp, err := s.client.Beta.Messages.New(ctx, anthropic.BetaMessageNewParams{
 		Model:     scanModel,
 		MaxTokens: 16000,
@@ -125,7 +151,7 @@ func (s *claudeScanner) Recognize(ctx context.Context, img []byte, knownTags []s
 		if errors.As(err, &apiErr) {
 			switch apiErr.StatusCode {
 			case http.StatusUnauthorized:
-				return nil, userError("The server's Claude API key was rejected. Check ANTHROPIC_API_KEY on the NAS.")
+				return nil, userError("The server's Anthropic API key was rejected. Check it on Hearth's admin page.")
 			case http.StatusTooManyRequests:
 				return nil, userError("Claude is busy right now. Try again in a minute.")
 			}
@@ -159,7 +185,7 @@ func (u userError) Error() string { return string(u) }
 const maxEdge = 1568
 
 // prepareImage decodes an uploaded photo, turns it upright and scales it
-// down to what Claude reads best, re-encoded as JPEG.
+// down to what Claude and Gemini read best, re-encoded as JPEG.
 func prepareImage(r io.Reader) ([]byte, error) {
 	img, err := imaging.Decode(r, imaging.AutoOrientation(true))
 	if err != nil {
@@ -186,7 +212,7 @@ func scanRecipe(e *core.RequestEvent, scanner recognizer) error {
 		return err
 	}
 	if scanner == nil {
-		return e.Error(http.StatusServiceUnavailable, "Recipe scanning isn't set up on this server. Add an Anthropic API key on the admin page.", nil)
+		return e.Error(http.StatusServiceUnavailable, "Recipe scanning isn't set up on this server. Add an Anthropic or Gemini API key on the admin page.", nil)
 	}
 	files, err := e.FindUploadedFiles("photo")
 	if err != nil || len(files) == 0 {

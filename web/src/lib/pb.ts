@@ -1,7 +1,8 @@
 import PocketBase, { ClientResponseError, type RecordModel } from 'pocketbase';
+import { SERVER_URL } from './base';
 
-/** The API is served from the same origin as this page (the NAS). */
-export const pb = new PocketBase(window.location.origin);
+/** The API is served from where this page is (the NAS), under /hearth behind DSM. */
+export const pb = new PocketBase(SERVER_URL);
 pb.autoCancellation(false);
 
 export type Theme = 'fridge' | 'ledger' | 'strawberry';
@@ -25,7 +26,8 @@ export type Recipe = RecordModel & {
 export type PantryItem = RecordModel & {
   household: string; name: string; key: string; out_of_stock: boolean; flagged_by: string; flagged_at: string;
 };
-export type ServerConfig = { scanEnabled: boolean; signupEnabled: boolean };
+/** scanWith names what reads recipe photos on the server: "Claude" or "Gemini" ("" when off). */
+export type ServerConfig = { scanEnabled: boolean; signupEnabled: boolean; scanWith?: string };
 
 export function currentUser(): User | null {
   return pb.authStore.record as User | null;

@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
@@ -33,12 +34,12 @@ func server(t *testing.T, scanner recognizer, cfg Config) *httptest.Server {
 	if scanner != nil && cfg.AnthropicAPIKey == "" {
 		cfg.AnthropicAPIKey = "from-env"
 	}
-	_, srv := serverWithApp(t, func(string) recognizer { return scanner }, cfg)
+	_, srv := serverWithApp(t, func(scanKey) recognizer { return scanner }, cfg)
 	return srv
 }
 
 // serverWithApp also returns the app, for changing settings as the admin would.
-func serverWithApp(t *testing.T, scanners func(string) recognizer, cfg Config) (core.App, *httptest.Server) {
+func serverWithApp(t *testing.T, scanners func(scanKey) recognizer, cfg Config) (core.App, *httptest.Server) {
 	t.Helper()
 	app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{DataDir: t.TempDir()})
 	if err != nil {
@@ -59,7 +60,7 @@ func serverWithApp(t *testing.T, scanners func(string) recognizer, cfg Config) (
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(handler)
+	srv := httptest.NewServer(withBasePath(handler)) // as the server runs it
 	t.Cleanup(srv.Close)
 	return app, srv
 }
@@ -266,8 +267,8 @@ func TestScanDisabledAndSignupOff(t *testing.T) {
 
 // The owner can change settings on the admin page; they win over the environment.
 func TestSettingsCollection(t *testing.T) {
-	var gotKey string
-	app, srv := serverWithApp(t, func(key string) recognizer { gotKey = key; return &fakeScanner{} }, Config{AllowSignup: true})
+	var got scanKey
+	app, srv := serverWithApp(t, func(k scanKey) recognizer { got = k; return &fakeScanner{} }, Config{AllowSignup: true})
 	anon := &client{t: t, base: srv.URL}
 	if cfg := anon.must(200, "GET", "/api/hearth/config", nil); cfg["scanEnabled"] != false || cfg["signupEnabled"] != true {
 		t.Fatalf("defaults: %v", cfg)
@@ -286,15 +287,57 @@ func TestSettingsCollection(t *testing.T) {
 	if err := app.Save(rec); err != nil {
 		t.Fatal(err)
 	}
-	if cfg := anon.must(200, "GET", "/api/hearth/config", nil); cfg["scanEnabled"] != true || cfg["signupEnabled"] != false {
+	if cfg := anon.must(200, "GET", "/api/hearth/config", nil); cfg["scanEnabled"] != true || cfg["scanWith"] != "Claude" || cfg["signupEnabled"] != false {
 		t.Errorf("after settings: %v", cfg)
 	}
-	if gotKey != "sk-test" {
-		t.Errorf("scanner built with key %q", gotKey)
+	if got != (scanKey{Service: scanClaude, Key: "sk-test"}) {
+		t.Errorf("scanner built with %+v", got)
 	}
 	anon.must(403, "POST", "/api/collections/users/records", map[string]any{
 		"email": "y@example.com", "password": "secret123", "passwordConfirm": "secret123",
 	})
+
+	// A Gemini key too: Claude still reads, until the owner picks Gemini.
+	rec.Set("gemini_api_key", "AIza-test")
+	if err := app.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	if cfg := anon.must(200, "GET", "/api/hearth/config", nil); cfg["scanWith"] != "Claude" {
+		t.Errorf("both keys: %v", cfg)
+	}
+	rec.Set("scan_with", "gemini")
+	if err := app.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	if cfg := anon.must(200, "GET", "/api/hearth/config", nil); cfg["scanWith"] != "Gemini" {
+		t.Errorf("gemini chosen: %v", cfg)
+	}
+	if got.Service != scanGemini || got.Key != "AIza-test" {
+		t.Errorf("scanner built with %+v", got)
+	}
+	// Only a Gemini key: Gemini, whatever scan_with says.
+	rec.Set("anthropic_api_key", "")
+	rec.Set("scan_with", "claude")
+	if err := app.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	if cfg := anon.must(200, "GET", "/api/hearth/config", nil); cfg["scanWith"] != "Gemini" {
+		t.Errorf("gemini only: %v", cfg)
+	}
+}
+
+// A Gemini key in the environment is enough on its own.
+func TestGeminiFromEnvironment(t *testing.T) {
+	var got scanKey
+	_, srv := serverWithApp(t, func(k scanKey) recognizer { got = k; return &fakeScanner{} },
+		Config{AllowSignup: true, GeminiAPIKey: "AIza-env", GeminiModel: "gemini-test"})
+	cfg := (&client{t: t, base: srv.URL}).must(200, "GET", "/api/hearth/config", nil)
+	if cfg["scanEnabled"] != true || cfg["scanWith"] != "Gemini" {
+		t.Errorf("config: %v", cfg)
+	}
+	if got != (scanKey{Service: scanGemini, Key: "AIza-env", Model: "gemini-test"}) {
+		t.Errorf("scanner built with %+v", got)
+	}
 }
 
 func urlq(s string) string { return strings.NewReplacer(`"`, "%22", " ", "%20", "=", "%3D").Replace(s) }
@@ -318,4 +361,37 @@ func upload(t *testing.T, c *client, path string) map[string]any {
 		t.Fatalf("upload: %d %v", got, out)
 	}
 	return out
+}
+
+// Behind DSM's web server Hearth is reached under /hearth/ (see basepath.go).
+func TestBasePath(t *testing.T) {
+	srv := server(t, nil, Config{AllowSignup: true})
+	anon := &client{t: t, base: srv.URL + "/hearth"}
+	if cfg := anon.must(200, "GET", "/api/hearth/config", nil); cfg["signupEnabled"] != true {
+		t.Errorf("config under /hearth: %v", cfg)
+	}
+	alice := signUp(t, srv.URL+"/hearth", "Alice")
+	alice.must(200, "POST", "/api/hearth/household", map[string]any{"name": "Maple Street"})
+
+	noFollow := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, err := noFollow.Get(srv.URL + "/hearth")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusMovedPermanently || res.Header.Get("Location") != "/hearth/" {
+		t.Errorf("/hearth: %d %s", res.StatusCode, res.Header.Get("Location"))
+	}
+	// Live updates aren't held back by the proxy.
+	req, _ := http.NewRequest("GET", srv.URL+"/hearth/api/realtime", nil)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	res, err = http.DefaultClient.Do(req.WithContext(ctx))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.Header.Get("X-Accel-Buffering") != "no" {
+		t.Errorf("realtime headers: %v", res.Header)
+	}
 }

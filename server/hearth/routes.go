@@ -18,12 +18,20 @@ import (
 // the admin page can override it (see settings.go).
 type Config struct {
 	AnthropicAPIKey string
+	GeminiAPIKey    string
+	GeminiModel     string // empty for the default
 	AllowSignup     bool
 }
 
 func ConfigFromEnv() Config {
+	gemini := strings.TrimSpace(os.Getenv("GEMINI_API_KEY"))
+	if gemini == "" {
+		gemini = strings.TrimSpace(os.Getenv("GOOGLE_API_KEY"))
+	}
 	return Config{
 		AnthropicAPIKey: strings.TrimSpace(os.Getenv("ANTHROPIC_API_KEY")),
+		GeminiAPIKey:    gemini,
+		GeminiModel:     strings.TrimSpace(os.Getenv("HEARTH_GEMINI_MODEL")),
 		AllowSignup:     os.Getenv("HEARTH_ALLOW_SIGNUP") != "false",
 	}
 }
@@ -33,8 +41,9 @@ func Register(app core.App, cfg Config) {
 	register(app, cfg, newScanner)
 }
 
-func register(app core.App, cfg Config, scanners func(apiKey string) recognizer) {
+func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 	settings := &settingsState{cfg: cfg, newScanner: scanners}
+	registerBasePath(app)
 	registerGameHooks(app)
 	app.OnRecordCreateRequest("users").BindFunc(func(e *core.RecordRequestEvent) error {
 		if !settings.signupOpen(e.App) && !e.HasSuperuserAuth() {
@@ -47,8 +56,10 @@ func register(app core.App, cfg Config, scanners func(apiKey string) recognizer)
 		g := se.Router.Group("/api/hearth")
 
 		g.GET("/config", func(e *core.RequestEvent) error {
+			scanner, service := settings.scannerFor(e.App)
 			return e.JSON(http.StatusOK, map[string]any{
-				"scanEnabled":   settings.scannerFor(e.App) != nil,
+				"scanEnabled":   scanner != nil,
+				"scanWith":      map[string]string{scanClaude: "Claude", scanGemini: "Gemini"}[service], // "" when off
 				"signupEnabled": settings.signupOpen(e.App),
 			})
 		})
@@ -63,7 +74,10 @@ func register(app core.App, cfg Config, scanners func(apiKey string) recognizer)
 		auth.POST("/pantry/flag", flagRanOut)
 		auth.POST("/pantry/bought", markBought)
 		auth.POST("/pantry/staple", addStaple)
-		auth.POST("/scan", func(e *core.RequestEvent) error { return scanRecipe(e, settings.scannerFor(e.App)) })
+		auth.POST("/scan", func(e *core.RequestEvent) error {
+			scanner, _ := settings.scannerFor(e.App)
+			return scanRecipe(e, scanner)
+		})
 		registerGame(g, auth)
 		return se.Next()
 	})

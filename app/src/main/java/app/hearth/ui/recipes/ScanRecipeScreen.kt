@@ -58,10 +58,13 @@ sealed interface ScanState {
 
 class ScanViewModel(private val c: AppContainer, private val s: Session) : HearthViewModel() {
     val state = MutableStateFlow<ScanState>(ScanState.Idle)
-    val usesClaude = MutableStateFlow(false)
+    /** "Claude" or "Gemini" when the server reads photos; null when the phone does. */
+    val reader = MutableStateFlow<String?>(null)
 
     init {
-        viewModelScope.launch { usesClaude.value = runCatching { c.auth.serverConfig().scanEnabled }.getOrDefault(false) }
+        viewModelScope.launch {
+            reader.value = runCatching { c.auth.serverConfig() }.getOrNull()?.takeIf { it.scanEnabled }?.scanWith
+        }
     }
 
     fun scan(uri: Uri, onRecognised: () -> Unit) {
@@ -92,7 +95,7 @@ fun ScanRecipeScreen(onBack: () -> Unit, onRecognised: () -> Unit) {
     val session = LocalSession.current
     val vm = hearthViewModel { ScanViewModel(it, session) }
     val state by vm.state.collectAsStateWithLifecycle()
-    val usesClaude by vm.usesClaude.collectAsStateWithLifecycle()
+    val reader by vm.reader.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     var pendingUri by rememberSaveable { mutableStateOf<Uri?>(null) }
@@ -121,7 +124,7 @@ fun ScanRecipeScreen(onBack: () -> Unit, onRecognised: () -> Unit) {
             if (working) {
                 CircularProgressIndicator(Modifier.size(56.dp))
                 Text(
-                    if (usesClaude) "Claude is reading your recipe…" else "Reading your recipe…",
+                    reader?.let { "$it is reading your recipe…" } ?: "Reading your recipe…",
                     style = MaterialTheme.typography.titleMedium,
                 )
                 return@Column
@@ -133,7 +136,8 @@ fun ScanRecipeScreen(onBack: () -> Unit, onRecognised: () -> Unit) {
                 textAlign = TextAlign.Center,
             )
             Text(
-                if (usesClaude) "Read by Claude on your Hearth server." else "Read on this phone. For better results, set up Claude on the Hearth server (see the Household tab).",
+                reader?.let { "Read by $it on your Hearth server." }
+                    ?: "Read on this phone. For better results, set up Claude or Gemini on the Hearth server (see the Household tab).",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

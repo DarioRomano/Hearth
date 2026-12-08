@@ -33,12 +33,18 @@
         "items": [
             {
                 "type": "textfield",
-                "desc": "With an Anthropic API key, Hearth reads photographed recipes with Claude, including handwriting. Photos you scan are sent to Anthropic and billed to the key, usually a few cents each. Leave this empty to skip it; the Android app can still read recipes on the phone. You can add or change the key later on the admin page, under Collections, settings.",
+                "desc": "With an Anthropic API key (for Claude) or a Gemini API key (from Google AI Studio), Hearth reads photographed recipes, including handwriting. Photos you scan are sent to that service and billed to the key, usually a cent or a few each. Fill in one, or leave both empty to skip it; the Android app can still read recipes on the phone. You can add or change keys later on the admin page, under Collections, settings.",
                 "subitems": [
                     {
                         "key": "wizard_anthropic_key",
                         "desc": "Anthropic API key",
                         "emptyText": "sk-ant-...",
+                        "validator": { "allowBlank": true }
+                    },
+                    {
+                        "key": "wizard_gemini_key",
+                        "desc": "Or a Gemini API key",
+                        "emptyText": "AIza...",
                         "validator": { "allowBlank": true }
                     }
                 ]

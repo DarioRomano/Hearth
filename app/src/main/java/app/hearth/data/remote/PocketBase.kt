@@ -6,6 +6,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,15 +46,19 @@ import java.util.concurrent.TimeUnit
 
 /** Where the session lives between launches: the server address, token and signed-in user. */
 interface SessionStore {
+    /** Where Hearth answered last; with a QuickConnect ID, found from it. */
     var serverUrl: String
     var token: String
     var userJson: String
+    /** The NAS's QuickConnect ID, when the server was given as one; else empty. */
+    var quickConnectId: String
 }
 
 class InMemorySessionStore : SessionStore {
     override var serverUrl = ""
     override var token = ""
     override var userJson = ""
+    override var quickConnectId = ""
 }
 
 /** A failure reported by the Hearth server, with a message a person can act on. */
@@ -79,11 +84,16 @@ class PocketBase(
     private val store: SessionStore,
     http: OkHttpClient = OkHttpClient(),
     private val log: (String, Throwable?) -> Unit = { _, _ -> },
+    /** Finds the server from a QuickConnect ID; tests pass their own. */
+    quickConnect: ((OkHttpClient) -> QuickConnect)? = { QuickConnect(it) },
 ) {
     val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
     private val http = http.newBuilder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).build()
     private val streamHttp = this.http.newBuilder().readTimeout(0, TimeUnit.SECONDS).build()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val quickConnect = quickConnect?.invoke(this.http)
+    private val resolving = kotlinx.coroutines.sync.Mutex()
+    @Volatile private var resolvedAt = 0L
 
     private val _user = MutableStateFlow(store.userJson.takeIf { it.isNotBlank() }?.let { parseUser(json.parseToJsonElement(it).jsonObject) })
     /** Null when signed out. */
@@ -94,6 +104,8 @@ class PocketBase(
     val online: StateFlow<Boolean> = _online.asStateFlow()
 
     val serverUrl: String get() = store.serverUrl
+    /** The QuickConnect ID the app connects with, or "". */
+    val quickConnectId: String get() = store.quickConnectId
 
     // ---- HTTP ----
 
@@ -108,17 +120,43 @@ class PocketBase(
     }
 
     suspend fun send(method: String, path: String, body: RequestBody? = null, query: Map<String, String> = emptyMap()): JsonElement? {
-        val request = Request.Builder().url(url(path, query)).method(method, body ?: if (method == "GET" || method == "DELETE") null else EMPTY_JSON)
+        fun request() = Request.Builder().url(url(path, query)).method(method, body ?: if (method == "GET" || method == "DELETE") null else EMPTY_JSON)
             .apply { if (store.token.isNotBlank()) header("Authorization", store.token) }
             .build()
         val response = try {
-            withContext(Dispatchers.IO) { http.newCall(request).execute() }
+            withContext(Dispatchers.IO) { http.newCall(request()).execute() }
         } catch (e: IOException) {
-            _online.value = false
-            throw ApiException(0, "Can't reach the Hearth server at ${store.serverUrl}. Check that you're on the home network and the NAS is on.")
+            // With QuickConnect the way to the NAS changes, e.g. on leaving home: find it again, once.
+            val retried = if (store.quickConnectId.isNotBlank() && reresolve()) {
+                runCatching { withContext(Dispatchers.IO) { http.newCall(request()).execute() } }.getOrNull()
+            } else null
+            if (retried == null) {
+                _online.value = false
+                throw ApiException(0, if (store.quickConnectId.isNotBlank())
+                    "Can't reach your NAS through QuickConnect (${store.quickConnectId}). Check the phone's connection and that the NAS is on."
+                else "Can't reach the Hearth server at ${store.serverUrl}. Check that you're on the home network and the NAS is on.")
+            }
+            retried
         }
         _online.value = true
         return response.use { handle(it) }
+    }
+
+    /** Looks up the QuickConnect ID again; true if that found a different way to the server. */
+    private suspend fun reresolve(): Boolean {
+        val qc = quickConnect ?: return false
+        val before = store.serverUrl
+        resolving.withLock {
+            if (store.serverUrl != before) return true // another call just did it
+            if (System.currentTimeMillis() - resolvedAt < 20_000) return false
+            resolvedAt = System.currentTimeMillis()
+            val found = runCatching { qc.resolve(store.quickConnectId) }.onFailure { log("QuickConnect lookup failed", it) }.getOrNull()
+                ?: return false
+            if (found == before) return false
+            store.serverUrl = found
+            restartRealtime()
+            return true
+        }
     }
 
     suspend fun sendJson(method: String, path: String, body: JsonElement): JsonElement? =
@@ -205,11 +243,26 @@ class PocketBase(
 
     // ---- Auth ----
 
-    /** Points the app at a server, e.g. "192.168.1.20:8090" or "http://nas.local:8090". */
-    fun setServer(address: String) {
-        val normalized = normalizeServerUrl(address)
-        if (normalized != store.serverUrl) {
+    /**
+     * Points the app at a server: an address such as "192.168.1.20:8090" or
+     * "https://nas.example.com:5001/hearth", or a QuickConnect ID, which is
+     * looked up here.
+     */
+    suspend fun setServer(address: String) {
+        val id = QuickConnect.idFrom(address)
+        if (id != null) {
+            val qc = quickConnect ?: throw ApiException(0, "QuickConnect isn't available in this build.")
+            if (id == store.quickConnectId && store.serverUrl.isNotBlank()) return
+            val found = qc.resolve(id)
             signOut()
+            store.quickConnectId = id
+            store.serverUrl = found
+            return
+        }
+        val normalized = normalizeServerUrl(address)
+        if (normalized != store.serverUrl || store.quickConnectId.isNotBlank()) {
+            signOut()
+            store.quickConnectId = ""
             store.serverUrl = normalized
         }
     }

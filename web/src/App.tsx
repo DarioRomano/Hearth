@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { BASE } from './lib/base';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider } from 'react-router';
 import { BookOpen, Cat as CatIcon, House, ListChecks, NotebookPen, PackageOpen } from 'lucide-react';
 import { Pot, Strawberry } from './doodles';
@@ -111,7 +112,7 @@ const router = createBrowserRouter([
       { path: '*', element: <Navigate to="/lists" replace /> },
     ],
   },
-]);
+], { basename: BASE || undefined });
 
 export function App() {
   return (

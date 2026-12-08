@@ -53,7 +53,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 class AuthViewModel(private val auth: AuthRepository) : HearthViewModel() {
     val busy = MutableStateFlow(false)
-    val savedServer: String = auth.serverUrl.removePrefix("http://")
+    val savedServer: String = auth.serverLabel
 
     fun signIn(server: String, email: String, password: String) = run { auth.signIn(server, email, password) }
     fun register(server: String, name: String, email: String, password: String) =
@@ -107,9 +107,11 @@ fun AuthScreen() {
             }
             OutlinedTextField(
                 value = server, onValueChange = { server = it },
-                label = { Text("Hearth server") }, singleLine = true,
-                placeholder = { Text("192.168.1.20:8090") },
-                supportingText = { Text("The address of Hearth on your NAS, as you'd type it in a browser") },
+                label = { Text("Hearth server or QuickConnect ID") }, singleLine = true,
+                placeholder = { Text("192.168.1.20:8090 or your QuickConnect ID") },
+                supportingText = {
+                    Text("Hearth's address on your NAS, or the NAS's QuickConnect ID, which works at home and away")
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth(),
             )
