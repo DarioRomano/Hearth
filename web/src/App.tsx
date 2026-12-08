@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider } from 'react-router';
 import { BookOpen, House, ListChecks, NotebookPen, PackageOpen } from 'lucide-react';
+import { Pot } from './doodles';
 import { pb, type Household, type PantryItem, type ServerConfig } from './lib/pb';
 import { useRecord, useRecords, useUser } from './lib/hooks';
 import { ToastProvider } from './ui';
@@ -38,24 +39,25 @@ function Shell() {
   const ranOut = pantry?.length ?? 0;
 
   const links = [
-    { to: '/lists', label: 'Lists', icon: ListChecks },
-    { to: '/recipes', label: 'Recipes', icon: BookOpen },
-    { to: '/ran-out', label: 'Ran out', icon: PackageOpen, count: ranOut },
-    { to: '/notes', label: 'Notes', icon: NotebookPen },
-    { to: '/household', label: 'Household', icon: House },
+    { to: '/lists', label: 'Lists', icon: ListChecks, color: 'butter' },
+    { to: '/recipes', label: 'Recipes', icon: BookOpen, color: 'tomato' },
+    { to: '/ran-out', label: 'Ran out', icon: PackageOpen, color: 'orange', count: ranOut },
+    { to: '/notes', label: 'Notes', icon: NotebookPen, color: 'radish' },
+    { to: '/household', label: 'Household', icon: House, color: 'sky' },
   ];
   return (
     <div className="shell">
       <nav className="sidebar" aria-label="Main">
         <div className="brand">
+          <Pot size={44} />
           <div>
             <div className="word">hearth</div>
             <div className="house">{household?.name ?? ''}</div>
           </div>
         </div>
-        {links.map(({ to, label, icon: Icon, count }) => (
+        {links.map(({ to, label, icon: Icon, color, count }) => (
           <NavLink key={to} to={to} className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}>
-            <Icon size={19} aria-hidden />
+            <span className={`chip ${color}`}><Icon size={18} aria-hidden /></span>
             {label}
             {!!count && <span className="nav-count" aria-label={`${count} ran out`}>{count}</span>}
           </NavLink>

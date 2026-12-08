@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react';
 import { hearth, pb, relativeTime, type PantryItem, type User } from '../lib/pb';
 import { useRecords, useUser } from '../lib/hooks';
 import { useAction } from '../ui';
+import { Egg } from '../doodles';
 
 export function RanOutPage() {
   const user = useUser()!;
@@ -26,15 +27,17 @@ export function RanOutPage() {
   return (
     <>
       <div className="page-head"><h1>Ran out</h1></div>
-      <form className="row" onSubmit={flag} style={{ maxWidth: 560, marginBottom: 24 }}>
-        <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="What ran out? e.g. olive oil" aria-label="What ran out?" />
+      <form className="row flag-form" onSubmit={flag}>
+        <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Uh oh, what ran out? e.g. olive oil" aria-label="What ran out?" />
         <button className="btn" disabled={!name.trim()}>Flag it</button>
       </form>
       <div className="pantry-cols">
         <section className="ran-out" aria-label="Needs buying">
           <h2>Needs buying</h2>
           <p className="small">These show at the top of every shopping list until someone buys them.</p>
-          {pantry && out.length === 0 && <p>Nothing has run out.</p>}
+          {pantry && out.length === 0 && (
+            <div className="row" style={{ gap: 14 }}><Egg size={56} /><p>Nothing has run out. The cupboards are suspiciously well stocked.</p></div>
+          )}
           {out.map((p) => (
             <div key={p.id} className="row" style={{ padding: '6px 0' }}>
               <div className="grow">

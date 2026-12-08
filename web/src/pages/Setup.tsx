@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { errorMessage, hearth, pb } from '../lib/pb';
 import { useUser } from '../lib/hooks';
+import { Basket, Carrot, Egg, Lemon, Pot } from '../doodles';
 
 export function SetupPage() {
   const user = useUser();
@@ -26,6 +27,13 @@ export function SetupPage() {
   return (
     <div className="auth">
       <div className="side">
+        <div className="magnets">
+          <Lemon size={110} style={{ top: '9%', left: '10%', transform: 'rotate(-12deg)' }} />
+          <Carrot size={130} style={{ top: '14%', right: '12%', transform: 'rotate(18deg)' }} />
+          <Pot size={120} style={{ top: '38%', left: '38%', transform: 'rotate(6deg)' }} />
+          <Egg size={70} style={{ top: '6%', left: '48%', transform: 'rotate(20deg)' }} />
+          <Basket size={100} style={{ top: '44%', right: '6%', transform: 'rotate(-8deg)' }} />
+        </div>
         <div className="word">hearth</div>
         <p>Everything in Hearth belongs to a household: the people you cook and shop with.</p>
       </div>

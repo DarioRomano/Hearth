@@ -4,6 +4,7 @@ import { hearth, pb, type Household, type User } from '../lib/pb';
 import { useRecord, useRecords, useUser } from '../lib/hooks';
 import { useServerConfig } from '../App';
 import { copyText, useAction } from '../ui';
+import { magnet } from '../doodles';
 
 export function HouseholdPage() {
   const user = useUser()!;
@@ -36,8 +37,9 @@ export function HouseholdPage() {
         <section className="sheet stack">
           <h2>People</h2>
           {members?.map((m) => (
-            <div key={m.id} className="item">
-              <span className="grow">{m.name || m.email}{m.id === user.id && <span className="muted"> (you)</span>}</span>
+            <div key={m.id} className="member">
+              <span className={`avatar ${magnet(m.id)}`} aria-hidden>{(m.name || m.email).charAt(0).toUpperCase()}</span>
+              <span className="grow"><strong>{m.name || m.email}</strong>{m.id === user.id && <span className="muted"> (you)</span>}</span>
               <span className="small muted">{m.email}</span>
             </div>
           ))}

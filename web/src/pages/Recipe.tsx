@@ -7,6 +7,7 @@ import { formatIngredient } from '../lib/ingredients';
 import { nameKey } from '../lib/names';
 import { recipeTags } from '../lib/search';
 import { copyText, Dialog, useAction } from '../ui';
+import { magnet } from '../doodles';
 
 export function recipeAsText(r: Recipe): string {
   return [
@@ -64,7 +65,7 @@ export function RecipePage() {
           <p className="small muted">
             {recipe.servings && <>Serves {recipe.servings}. </>}
             {tags.map((t) => (
-              <Link key={t} to={`/recipes?tag=${encodeURIComponent(t)}`} className="tag" style={{ marginRight: 6 }}>{t}</Link>
+              <Link key={t} to={`/recipes?tag=${encodeURIComponent(t)}`} className={`tag ${magnet(t)}`} style={{ marginRight: 6 }}>{t}</Link>
             ))}
           </p>
         </div>
@@ -81,7 +82,7 @@ export function RecipePage() {
                 setTicked(next);
               }} />
               <span className="qty">{ing.quantity}</span>
-              <span>{ing.name}{inStock.has(nameKey(ing.name)) && <span className="small muted"> (at home)</span>}</span>
+              <span>{ing.name}{inStock.has(nameKey(ing.name)) && <span className="small muted"> (got it at home)</span>}</span>
             </label>
           ))}
           {ingredients.length > 0 && (

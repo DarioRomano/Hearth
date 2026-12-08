@@ -4,6 +4,7 @@ import { Camera, PenLine, Search } from 'lucide-react';
 import { photoUrl, type Recipe } from '../lib/pb';
 import { useRecords, useUser } from '../lib/hooks';
 import { allTags, filterRecipes, recipeTags } from '../lib/search';
+import { Empty, magnet, Pot } from '../doodles';
 
 export function RecipesPage() {
   const user = useUser()!;
@@ -34,10 +35,9 @@ export function RecipesPage() {
         <Link className="btn" to="/recipes/scan"><Camera size={18} aria-hidden />Scan a recipe</Link>
       </div>
       {recipes && recipes.length === 0 ? (
-        <div className="stack" style={{ maxWidth: 520 }}>
-          <h2>Your recipe book is empty</h2>
-          <p className="muted">Photograph a cookbook page or a handwritten card and Hearth reads it for you, or type one in.</p>
-        </div>
+        <Empty art={<Pot />} title="Your recipe book is empty">
+          Snap a cookbook page or grandma's handwritten card and Hearth copies it out for you. Or type one in.
+        </Empty>
       ) : (
         <>
           <div className="search-wrap">
@@ -48,13 +48,13 @@ export function RecipesPage() {
           {tags.length > 0 && (
             <div className="tag-row" aria-label="Filter by tag">
               {tags.map((t) => (
-                <button key={t} className="tag" aria-pressed={selected.has(t)} onClick={() => toggleTag(t)}>{t}</button>
+                <button key={t} className={`tag ${magnet(t)}`} aria-pressed={selected.has(t)} onClick={() => toggleTag(t)}>{t}</button>
               ))}
             </div>
           )}
           {recipes && shown.length === 0 && (
             <p className="muted">
-              No recipe matches.{' '}
+              Nothing matches that. Maybe it's time to invent it?{' '}
               <button className="btn bare" style={{ padding: 0 }} onClick={() => update('', new Set())}>Clear the search</button>
             </p>
           )}
@@ -72,14 +72,18 @@ function RecipeCard({ recipe }: { recipe: Recipe }) {
   const tags = recipeTags(recipe);
   return (
     <Link to={`/recipes/${recipe.id}`} className="recipe-card">
-      <div className="cover">
+      <div className={'cover' + (photo ? '' : ` ${magnet(recipe.id)}`)}>
         {photo ? <img src={photo} alt="" loading="lazy" /> : <span className="initial" aria-hidden>{recipe.title.trim().charAt(0) || '?'}</span>}
       </div>
       <h3>{recipe.title || 'Untitled recipe'}</h3>
       <p className="small muted">
         {(recipe.ingredients?.length ?? 0)} ingredients{recipe.servings ? `, serves ${recipe.servings}` : ''}
       </p>
-      {tags.length > 0 && <p className="small">{tags.slice(0, 4).map((t) => `#${t}`).join('  ')}</p>}
+      {tags.length > 0 && (
+        <div className="row" style={{ flexWrap: 'wrap', gap: 5 }}>
+          {tags.slice(0, 3).map((t) => <span key={t} className={`tag ${magnet(t)}`} style={{ cursor: 'inherit' }}>{t}</span>)}
+        </div>
+      )}
     </Link>
   );
 }

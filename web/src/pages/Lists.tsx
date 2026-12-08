@@ -5,6 +5,7 @@ import { hearth, pb, relativeTime, type Item, type PantryItem, type ShoppingList
 import { useRecord, useRecords, useUser } from '../lib/hooks';
 import { parseIngredient } from '../lib/ingredients';
 import { copyText, Dialog, SharedToggle, useAction } from '../ui';
+import { Basket, Empty } from '../doodles';
 
 export function ListsPage() {
   const user = useUser()!;
@@ -32,10 +33,10 @@ export function ListsPage() {
         <button className="btn" onClick={() => setCreating(true)}><Plus size={18} aria-hidden />New list</button>
       </div>
       {lists && lists.length === 0 ? (
-        <div className="stack" style={{ maxWidth: 480 }}>
-          <h2>No lists yet</h2>
-          <p className="muted">Make a list for the weekly shop. Lists you share are visible to everyone in your household.</p>
-        </div>
+        <Empty art={<Basket />} title="No lists yet">
+          Start one for the weekly shop. Shared lists show up for everyone in the household, so whoever's
+          at the shop can tick things off.
+        </Empty>
       ) : (
         <div className="two-pane">
           <nav className="list-index" aria-label="Lists">
@@ -172,6 +173,7 @@ function ListView({ id }: { id: string }) {
       {!!ranOut?.length && (
         <div className="ran-out">
           <h3>Ran out at home</h3>
+          <p className="small" style={{ marginBottom: 4 }}>Tick when it's in the basket.</p>
           {ranOut.map((p) => (
             <label key={p.id} className="row" style={{ padding: '3px 0', cursor: 'pointer' }}>
               <input type="checkbox" className="check" checked={false}
@@ -185,7 +187,7 @@ function ListView({ id }: { id: string }) {
       {toBuy.length > 0 && <div className="section-title">To buy</div>}
       {toBuy.map(row)}
       {items && toBuy.length === 0 && !ranOut?.length && (
-        <p className="muted" style={{ padding: '16px 0' }}>{inCart.length ? 'All done.' : 'Nothing on this list yet.'}</p>
+        <p className="muted" style={{ padding: '16px 0' }}>{inCart.length ? 'All done. Off you go!' : 'Nothing on here yet. Add the first thing above.'}</p>
       )}
       {inCart.length > 0 && (
         <>

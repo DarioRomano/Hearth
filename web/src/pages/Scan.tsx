@@ -1,6 +1,6 @@
 import { useState, type DragEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { Camera } from 'lucide-react';
+import { Lemon } from '../doodles';
 import { errorMessage, hearth, type Ingredient } from '../lib/pb';
 import { useServerConfig } from '../App';
 import { setScanDraft } from './RecipeEditor';
@@ -63,9 +63,9 @@ export function ScanPage() {
       <div className="page-head"><h1>Scan a recipe</h1></div>
       <label className={'dropzone' + (over ? ' over' : '')} onDragOver={(e) => { e.preventDefault(); setOver(true); }}
         onDragLeave={() => setOver(false)} onDrop={drop} aria-busy={busy}>
-        <Camera size={40} aria-hidden />
+        <Lemon size={80} />
         {busy ? (
-          <p><strong>Reading the recipe…</strong><br /><span className="muted small">This usually takes 10 to 30 seconds.</span></p>
+          <p><strong>Reading the recipe… squinting at the handwriting…</strong><br /><span className="muted small">This usually takes 10 to 30 seconds.</span></p>
         ) : (
           <p>
             <strong>Drop a photo of a recipe here, or click to choose one.</strong><br />

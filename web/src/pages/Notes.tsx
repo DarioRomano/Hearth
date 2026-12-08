@@ -4,6 +4,7 @@ import { Copy, Lock, Pin, PinOff, Plus, Trash2 } from 'lucide-react';
 import { pb, relativeTime, type Note } from '../lib/pb';
 import { useRecord, useRecords, useUser } from '../lib/hooks';
 import { copyText, SharedToggle, useAction } from '../ui';
+import { Empty, magnet, Notepad } from '../doodles';
 
 export function NotesPage() {
   const user = useUser()!;
@@ -15,14 +16,13 @@ export function NotesPage() {
         <Link className="btn" to="/notes/new"><Plus size={18} aria-hidden />New note</Link>
       </div>
       {notes && notes.length === 0 && (
-        <div className="stack" style={{ maxWidth: 480 }}>
-          <h2>No notes yet</h2>
-          <p className="muted">Meal plans, the plumber's number, what the kids won't eat this week.</p>
-        </div>
+        <Empty art={<Notepad />} title="The fridge door is bare">
+          Stick up a meal plan, the plumber's number, or what the kids refuse to eat this week.
+        </Empty>
       )}
       <div className="notes-grid">
         {notes?.map((n) => (
-          <Link key={n.id} to={`/notes/${n.id}`} className="note-card">
+          <Link key={n.id} to={`/notes/${n.id}`} className={`note-card ${magnet(n.id)}`}>
             <div className="row">
               <h3 className="grow">{n.title || 'Untitled'}</h3>
               {n.pinned && <Pin size={16} aria-label="Pinned" />}
@@ -79,7 +79,7 @@ function NoteEditor({ note }: { note?: Note }) {
           }}><Trash2 size={18} /></button>
         )}
       </div>
-      <div className="stack">
+      <div className={`stack note-sheet ${note ? magnet(note.id) : 'butter'}`}>
         <input className="note-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" aria-label="Title" autoFocus={!note} />
         <textarea className="note-body" value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write something" aria-label="Note" />
         <SharedToggle shared={shared} onChange={setShared} disabled={!isOwner} />
