@@ -48,6 +48,7 @@ import app.hearth.data.model.Recipe
 import app.hearth.domain.RecipeSearch
 import app.hearth.R
 import app.hearth.ui.common.Magnet
+import app.hearth.ui.common.magnetFill
 import app.hearth.ui.common.MagnetChip
 import app.hearth.ui.common.PlayfulEmpty
 import app.hearth.ui.common.StickerButton
@@ -168,7 +169,7 @@ fun RecipesScreen(onOpen: (String) -> Unit, onWrite: () -> Unit, onScan: () -> U
                         .clickable { onOpen(recipe.id) },
                 ) {
                     Box(
-                        Modifier.width(104.dp).heightIn(min = 120.dp).fillMaxHeight().background(Magnet.of(recipe.id).strong),
+                        Modifier.width(104.dp).heightIn(min = 120.dp).fillMaxHeight().background(magnetFill(Magnet.of(recipe.id))),
                         contentAlignment = Alignment.Center,
                     ) {
                         val url = recipe.photoUrl

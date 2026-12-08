@@ -1,7 +1,6 @@
 package app.hearth.ui.cats
 
 import android.provider.Settings
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -34,7 +33,10 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -49,39 +51,31 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.random.Random
 
-/** Poses the cats have drawings for (res/drawable-nodpi/cat_<name>_<pose>[_1|_2].png). */
-enum class Pose(val frames: Int) { Walk(2), Run(2), Sit(1), Eat(1), Loaf(1), Sleep(1), Bongo(2) }
-
-@DrawableRes
-fun catDrawable(cat: String, pose: Pose, frame: Int): Int {
-    val haku = cat == "haku"
-    return when (pose) {
-        Pose.Walk -> if (haku) (if (frame == 0) R.drawable.cat_haku_walk_1 else R.drawable.cat_haku_walk_2)
-        else (if (frame == 0) R.drawable.cat_milo_walk_1 else R.drawable.cat_milo_walk_2)
-        Pose.Run -> if (haku) (if (frame == 0) R.drawable.cat_haku_run_1 else R.drawable.cat_haku_run_2)
-        else (if (frame == 0) R.drawable.cat_milo_run_1 else R.drawable.cat_milo_run_2)
-        Pose.Bongo -> if (frame == 0) R.drawable.cat_haku_bongo_1 else R.drawable.cat_haku_bongo_2
-        Pose.Sit -> if (haku) R.drawable.cat_haku_sit else R.drawable.cat_milo_sit
-        Pose.Eat -> if (haku) R.drawable.cat_haku_eat else R.drawable.cat_milo_eat
-        Pose.Loaf -> if (haku) R.drawable.cat_haku_loaf else R.drawable.cat_milo_loaf
-        Pose.Sleep -> if (haku) R.drawable.cat_haku_sleep else R.drawable.cat_milo_sleep
-    }
+/** Poses the cats have pixel-art frames for (CatFrames.kt), and how long each frame shows. */
+enum class Pose(val key: String, val frameMs: Long) {
+    Walk("walk", 150), Run("run", 80), Sit("sit", 0), Eat("eat", 320), Loaf("loaf", 0), Sleep("sleep", 1400), Bongo("bongo", 140),
 }
 
-/** One cat, drawn (and animated, for poses with two frames). */
+private fun frames(cat: String, pose: Pose): IntArray =
+    catFrames["${cat}_${pose.key}"] ?: catFrames["${cat}_sit"]!!
+
+/** One cat, in pixel art, animated for poses with several frames. */
 @Composable
 fun CatImage(cat: String, pose: Pose, width: Dp, modifier: Modifier = Modifier, facingLeft: Boolean = false) {
+    val ids = frames(cat, pose)
     var frame by remember { mutableStateOf(0) }
-    LaunchedEffect(pose) {
+    LaunchedEffect(pose, cat) {
         frame = 0
-        if (pose.frames > 1) while (true) {
-            delay(if (pose == Pose.Run || pose == Pose.Bongo) 160 else 300)
-            frame = 1 - frame
+        if (ids.size > 1) while (true) {
+            delay(pose.frameMs)
+            frame = (frame + 1) % ids.size
         }
     }
     Image(
-        painterResource(catDrawable(cat, pose, frame)),
+        bitmap = ImageBitmap.imageResource(ids[frame % ids.size]),
         contentDescription = if (cat == "haku") "Haku" else "Milo",
+        filterQuality = FilterQuality.None,
+        contentScale = ContentScale.FillWidth,
         modifier = modifier.width(width).graphicsLayer { scaleX = if (facingLeft) -1f else 1f },
     )
 }

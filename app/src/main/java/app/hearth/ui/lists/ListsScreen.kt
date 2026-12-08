@@ -41,6 +41,7 @@ import app.hearth.data.model.PantryItem
 import app.hearth.data.model.ShoppingList
 import app.hearth.R
 import app.hearth.ui.common.Magnet
+import app.hearth.ui.common.magnetFill
 import app.hearth.ui.common.PlayfulEmpty
 import app.hearth.ui.common.StickerButton
 import app.hearth.ui.common.StickyNote
@@ -129,7 +130,7 @@ fun ListsScreen(onOpenList: (String) -> Unit, onOpenPantry: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         Box(
-                            Modifier.size(42.dp).clip(CircleShape).background(Magnet.of(list.id).strong).border(2.dp, Ink, CircleShape),
+                            Modifier.size(42.dp).clip(CircleShape).background(magnetFill(Magnet.of(list.id))).border(2.dp, Ink, CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(

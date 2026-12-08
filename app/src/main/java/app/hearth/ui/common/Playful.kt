@@ -37,6 +37,13 @@ import androidx.compose.ui.unit.dp
 import app.hearth.ui.theme.Ink
 import app.hearth.ui.theme.LocalHearthStyle
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** Fridge-magnet colours, the same set (and the same choice per id) as the web app. */
 enum class Magnet(val strong: Color, val soft: Color) {
@@ -59,6 +66,10 @@ enum class Magnet(val strong: Color, val soft: Color) {
     }
 }
 
+/** A magnet colour as the theme wants it: bright, or pastel in Strawberry. */
+@Composable
+fun magnetFill(m: Magnet): Color = if (LocalHearthStyle.current.flowers) m.soft else m.strong
+
 /**
  * A thick ink outline with a hard offset shadow, like a sticker. The theme
  * decides the outline and shadow (Ledger: a thin line and no shadow).
@@ -70,16 +81,40 @@ fun Modifier.sticker(
     offset: Dp = 4.dp,
 ): Modifier = composed {
     val style = LocalHearthStyle.current
-    val shadowColor = if (!style.playful) Color.Transparent else shadow ?: style.shadow
-    drawBehind {
+    val shadowColor = if (!style.playful || style.flowers) Color.Transparent else shadow ?: style.shadow
+    val base = drawBehind {
         if (shadowColor.alpha > 0f) {
             val o = offset.toPx()
             translate(o, o) { drawOutline(shape.createOutline(size, layoutDirection, this), shadowColor) }
         }
     }
-        .border(style.outlineWidth.dp, style.outline, shape)
-        .clip(shape)
-        .background(color)
+    if (style.flowers) {
+        base.clip(shape).background(color)
+            .drawWithContent {
+                drawContent()
+                // A little bunch of flowers peeking in from the corner, and a stitched edge.
+                if (size.width > 120.dp.toPx() && size.height > 60.dp.toPx()) {
+                    val r = 11.dp.toPx()
+                    flower(Offset(size.width - r * 1.1f, size.height - r * 1.2f), r, Color(0xFFF7B6CC))
+                    flower(Offset(size.width - r * 2.9f, size.height - r * 0.4f), r * 0.65f, Color(0xFFE3D5F5))
+                }
+                drawOutline(
+                    shape.createOutline(size, layoutDirection, this), style.outline,
+                    style = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 5.dp.toPx()))),
+                )
+            }
+    } else {
+        base.border(style.outlineWidth.dp, style.outline, shape).clip(shape).background(color)
+    }
+}
+
+/** A five-petal flower with a butter-yellow middle. */
+fun DrawScope.flower(center: Offset, radius: Float, petals: Color) {
+    for (i in 0 until 5) {
+        val a = Math.toRadians(-90.0 + 72 * i)
+        drawCircle(petals, radius * 0.5f, center + Offset((cos(a) * radius * 0.55f).toFloat(), (sin(a) * radius * 0.55f).toFloat()))
+    }
+    drawCircle(Color(0xFFFFE08A), radius * 0.32f, center)
 }
 
 /** A sticky note held on with a strip of tape. */
@@ -95,13 +130,16 @@ fun StickyNote(
     Box(modifier.rotate(if (playful) tilt else 0f).padding(top = 9.dp)) {
         Column(
             Modifier.fillMaxWidth()
-                .sticker(color, RoundedCornerShape(if (playful) 4.dp else 10.dp), Ink.copy(alpha = 0.16f), 4.dp)
+                .sticker(color, RoundedCornerShape(if (LocalHearthStyle.current.flowers) 22.dp else if (playful) 4.dp else 10.dp), Ink.copy(alpha = 0.16f), 4.dp)
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
                 .padding(18.dp, 20.dp, 18.dp, 14.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
             content = content,
         )
-        if (playful) {
+        val flowers = LocalHearthStyle.current.flowers
+        if (flowers) {
+            Box(Modifier.align(Alignment.TopCenter).offset(y = (-6).dp).size(26.dp).drawBehind { flower(center, size.minDimension / 2, Color(0xFFF7B6CC)) })
+        } else if (playful) {
             Box(
                 Modifier.align(Alignment.TopCenter).offset(y = (-9).dp).rotate(-3f).size(70.dp, 20.dp)
                     .background(Color.White.copy(alpha = 0.6f))
@@ -144,7 +182,7 @@ fun MagnetChip(text: String, selected: Boolean = false, onClick: (() -> Unit)? =
 @Composable
 fun Avatar(name: String, key: String, size: Dp = 40.dp) {
     Box(
-        Modifier.size(size).clip(CircleShape).background(Magnet.of(key).strong).border(2.dp, Ink, CircleShape),
+        Modifier.size(size).clip(CircleShape).background(magnetFill(Magnet.of(key))).border(2.dp, Ink, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Text(name.take(1).uppercase(), style = MaterialTheme.typography.titleMedium, color = Ink)

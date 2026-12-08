@@ -138,32 +138,32 @@ private val Ledger = lightColorScheme(
     error = Color(0xFFB3261E),
 )
 
-// Strawberry milkshake: pink, bubbly and sweet.
+// Strawberry milkshake: soft pastels and flowers, no bold lines or shadows.
 private val Strawberry = lightColorScheme(
-    primary = Color(0xFFD93A68),
+    primary = Color(0xFFE889A9),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFE0EC),
-    onPrimaryContainer = Color(0xFF4A1F33),
-    secondary = Color(0xFF8C5C72),
-    secondaryContainer = Color(0xFFFFE0EC),
-    onSecondaryContainer = Color(0xFF4A1F33),
-    tertiary = Color(0xFFB0306A),
-    tertiaryContainer = Color(0xFFFFD0E4),
-    onTertiaryContainer = Color(0xFF4A1F33),
-    background = Color(0xFFFFF0F5),
-    onBackground = Color(0xFF4A1F33),
-    surface = Color(0xFFFFF0F5),
-    onSurface = Color(0xFF4A1F33),
-    onSurfaceVariant = Color(0xFF8C5C72),
-    surfaceVariant = Color(0xFFF6CFDE),
+    primaryContainer = Color(0xFFFDE4EE),
+    onPrimaryContainer = Color(0xFF6B3A52),
+    secondary = Color(0xFFA27A8C),
+    secondaryContainer = Color(0xFFFDEBF1),
+    onSecondaryContainer = Color(0xFF6B3A52),
+    tertiary = Color(0xFFB98A1E),
+    tertiaryContainer = Color(0xFFFFF1C1),
+    onTertiaryContainer = Color(0xFF6B3A52),
+    background = Color(0xFFFFF6F9),
+    onBackground = Color(0xFF6B3A52),
+    surface = Color(0xFFFFF6F9),
+    onSurface = Color(0xFF6B3A52),
+    onSurfaceVariant = Color(0xFFA27A8C),
+    surfaceVariant = Color(0xFFF6D6E1),
     surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFFFE9F1),
-    surfaceContainer = Color(0xFFFFE3EE),
-    surfaceContainerHigh = Color(0xFFFFDCE9),
-    surfaceContainerHighest = Color(0xFFFFD4E4),
-    outline = Color(0xFFC995AD),
-    outlineVariant = Color(0xFFF6CFDE),
-    error = Color(0xFFC22A2A),
+    surfaceContainerLow = Color(0xFFFFF0F5),
+    surfaceContainer = Color(0xFFFDEBF1),
+    surfaceContainerHigh = Color(0xFFFCE4EC),
+    surfaceContainerHighest = Color(0xFFFADDE7),
+    outline = Color(0xFFE9A3BD),
+    outlineVariant = Color(0xFFF6D6E1),
+    error = Color(0xFFC94D6A),
 )
 
 /** What sets the themes apart beyond colour. */
@@ -175,6 +175,8 @@ data class HearthStyle(
     /** Outline colour and width for cards and stickers. */
     val outline: Color = Ink,
     val outlineWidth: Float = 2f,
+    /** Dashed, stitched edges and little flowers in the corners (Strawberry). */
+    val flowers: Boolean = false,
 )
 
 val LocalHearthStyle = staticCompositionLocalOf { HearthStyle() }
@@ -188,7 +190,15 @@ fun HearthTheme(theme: String? = null, content: @Composable () -> Unit) {
             base.copy(titleLarge = base.titleLarge.copy(fontWeight = FontWeight.Bold), titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold)),
             HearthStyle(playful = false, shadow = Color.Transparent, outline = Color(0xFFE2E2DF), outlineWidth = 1f),
         )
-        "strawberry" -> Triple(Strawberry, HearthTypography, HearthStyle(shadow = Color(0xFFF7A8C8), outline = Color(0xFF4A1F33)))
+        "strawberry" -> Triple(
+            Strawberry,
+            HearthTypography.copy(
+                headlineSmall = HearthTypography.headlineSmall.copy(fontWeight = FontWeight.Bold, color = Color(0xFFB9577F)),
+                titleLarge = HearthTypography.titleLarge.copy(fontWeight = FontWeight.Bold, color = Color(0xFFB9577F)),
+                titleMedium = HearthTypography.titleMedium.copy(color = Color(0xFF9A4A6C)),
+            ),
+            HearthStyle(shadow = Color.Transparent, outline = Color(0xFFF2C2D3), outlineWidth = 1.5f, flowers = true),
+        )
         else -> Triple(if (dark) Dark else Light, HearthTypography, HearthStyle())
     }
     CompositionLocalProvider(LocalHearthStyle provides style) {

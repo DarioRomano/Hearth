@@ -358,29 +358,7 @@ dialog::backdrop { background: rgba(43, 27, 36, 0.4); }
 }
 @keyframes float-up { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -60px); } }
 .pet-prop { position: absolute; bottom: 0; pointer-events: none; }
-.cat .leg { transform-box: fill-box; transform-origin: 50% 10%; }
-.cat-walk .leg-a { animation: leg 0.5s ease-in-out infinite alternate; }
-.cat-walk .leg-b { animation: leg 0.5s ease-in-out infinite alternate-reverse; }
-.cat-run .leg-a { animation: leg 0.2s linear infinite alternate; }
-.cat-run .leg-b { animation: leg 0.2s linear infinite alternate-reverse; }
-.cat-run { animation: bob 0.2s ease-in-out infinite alternate; }
-@keyframes leg { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
-@keyframes bob { from { transform: translateY(0); } to { transform: translateY(-3px); } }
-.cat-tail { transform-box: fill-box; transform-origin: 100% 100%; animation: wag 2.4s ease-in-out infinite; }
-@keyframes wag { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-8deg); } }
-.cat-breathe { transform-box: fill-box; transform-origin: 50% 100%; animation: breathe 3.6s ease-in-out infinite; }
-@keyframes breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.04); } }
-.cat-eyes { transform-box: fill-box; transform-origin: center; animation: blink 5s infinite; }
-@keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
-.cat-bongo .hand { transform-box: fill-box; transform-origin: center; }
-.cat-bongo .hand-a { animation: tap 0.22s ease-in-out infinite alternate; }
-.cat-bongo .hand-b { animation: tap 0.22s ease-in-out infinite alternate-reverse; }
-.cat-bongo { animation: bob 0.22s ease-in-out infinite alternate; }
-@keyframes tap { from { transform: translateY(-5px); } to { transform: translateY(3px); } }
-.cat-nom { animation: nom 0.6s ease-in-out infinite alternate; }
-@keyframes nom { from { transform: translate(12px, 18px) rotate(18deg); } to { transform: translate(12px, 21px) rotate(22deg); } }
-.zzz { animation: zzz 3s ease-in-out infinite; }
-@keyframes zzz { 0%, 100% { opacity: 0.3; transform: translateY(2px); } 50% { opacity: 1; transform: translateY(-3px); } }
+.cat.pixel { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
 
 /* ---- Haku & Milo page ---- */
 .pet-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 26px; margin-bottom: 36px; }
@@ -490,42 +468,93 @@ dialog::backdrop { background: rgba(43, 27, 36, 0.4); }
 [data-theme='ledger'] .pet .bubble { font-family: var(--body); border-width: 1px; }
 [data-theme='ledger'] .invite-code { background: var(--blush); font-family: var(--body); }
 
-/* ============ Theme: Strawberry milkshake ============ */
+/* ============ Theme: Strawberry milkshake ============
+ * Soft and girly: pastel strawberry milk, rose, lavender and mint; flowers
+ * in the corners, stitched pastel edges, no bold outlines and no hard shadows. */
 [data-theme='strawberry'] {
-  --plum: #d93a68; --plum-deep: #b82a55; --paper: #fff0f5; --surface: #ffffff; --ink: #4a1f33; --muted: #8c5c72;
-  --line: #f6cfde; --blush: #ffe0ec; --danger: #c22a2a; --leaf: #6dbe6d;
-  --butter: #ffe08a; --butter-soft: #fff3c9; --tomato: #ff6b81; --tomato-soft: #ffd9df; --radish: #ff8dc7; --radish-soft: #ffe0f0;
-  --orange: #ffb38a; --orange-soft: #ffe6d8; --lilac: #cdb4f0; --lilac-soft: #f0e6fc; --peach: #ffc4d6; --peach-soft: #ffeef4;
-  --radius-s: 14px; --radius-m: 22px; --radius-l: 30px; --pop: 3px 4px 0 #f7a8c8;
-  --cat-ink: #4a1f33;
+  --plum: #e889a9; --plum-deep: #d9739a; --paper: #fff6f9; --surface: #ffffff; --ink: #6b3a52; --muted: #a27a8c;
+  --line: #f6d6e1; --blush: #fdebf1; --danger: #c94d6a; --leaf: #a9d8b8;
+  --butter: #fff1c1; --butter-soft: #fff8dd; --tomato: #f9c2cf; --tomato-soft: #fde4ea; --radish: #f7b6cc; --radish-soft: #fde6ee;
+  --orange: #ffd9c7; --orange-soft: #ffeee6; --lilac: #e3d5f5; --lilac-soft: #f3ecfb; --peach: #d4f0e4; --peach-soft: #eaf8f1;
+  --chart-1: #e889a9;
+  --radius-s: 18px; --radius-m: 24px; --radius-l: 30px; --pop: none;
+  --cat-ink: #6b3a52;
+  --flowers: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Cpath d='M18 74 C26 58 40 52 56 54' stroke='%23a9d8b8' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3Cellipse cx='30' cy='62' rx='7' ry='3.5' fill='%23a9d8b8' transform='rotate(-35 30 62)'/%3E%3Cellipse cx='44' cy='56' rx='6' ry='3' fill='%23bfe5ca' transform='rotate(20 44 56)'/%3E%3Cg fill='%23f7b6cc'%3E%3Ccircle cx='56' cy='18' r='8'/%3E%3Ccircle cx='68' cy='26' r='8'/%3E%3Ccircle cx='64' cy='40' r='8'/%3E%3Ccircle cx='48' cy='40' r='8'/%3E%3Ccircle cx='44' cy='26' r='8'/%3E%3C/g%3E%3Ccircle cx='56' cy='30' r='6' fill='%23ffe08a'/%3E%3Cg fill='%23e3d5f5'%3E%3Ccircle cx='22' cy='40' r='5'/%3E%3Ccircle cx='30' cy='45' r='5'/%3E%3Ccircle cx='27' cy='54' r='5'/%3E%3Ccircle cx='17' cy='54' r='5'/%3E%3Ccircle cx='14' cy='45' r='5'/%3E%3C/g%3E%3Ccircle cx='22' cy='48' r='3.5' fill='%23fff6c2'/%3E%3C/svg%3E");
+  --flower: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='%23f7b6cc'%3E%3Ccircle cx='20' cy='9' r='7'/%3E%3Ccircle cx='31' cy='17' r='7'/%3E%3Ccircle cx='27' cy='30' r='7'/%3E%3Ccircle cx='13' cy='30' r='7'/%3E%3Ccircle cx='9' cy='17' r='7'/%3E%3C/g%3E%3Ccircle cx='20' cy='20' r='6' fill='%23ffe08a'/%3E%3C/svg%3E");
 }
-[data-theme='strawberry'] body {
-  background-color: var(--paper);
-  background-image: radial-gradient(#ffd0e2 1.6px, transparent 1.6px);
-  background-size: 26px 26px;
-}
-[data-theme='strawberry'] .sidebar { background: #e8456f; }
-[data-theme='strawberry'] .brand .word { color: #fff; }
+[data-theme='strawberry'] body { background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 90'%3E%3Cg fill='%23fbd3e0' opacity='0.45'%3E%3Ccircle cx='20' cy='16' r='3'/%3E%3Ccircle cx='25' cy='20' r='3'/%3E%3Ccircle cx='23' cy='26' r='3'/%3E%3Ccircle cx='17' cy='26' r='3'/%3E%3Ccircle cx='15' cy='20' r='3'/%3E%3C/g%3E%3Ccircle cx='20' cy='21' r='2' fill='%23fff1c1'/%3E%3Cg fill='%23ebdff8' opacity='0.5'%3E%3Ccircle cx='65' cy='60' r='2.5'/%3E%3Ccircle cx='69' cy='63' r='2.5'/%3E%3Ccircle cx='68' cy='68' r='2.5'/%3E%3Ccircle cx='62' cy='68' r='2.5'/%3E%3Ccircle cx='61' cy='63' r='2.5'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 90px 90px; }
+[data-theme='strawberry'] h1 { font-weight: 700; color: #b9577f; font-variation-settings: 'INFM' 90, 'BNCE' 30; }
+[data-theme='strawberry'] h2, [data-theme='strawberry'] h3 { font-weight: 650; color: #9a4a6c; }
+[data-theme='strawberry'] .sidebar { background: #fde0ea url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 90'%3E%3Cg fill='%23fbd3e0' opacity='0.45'%3E%3Ccircle cx='20' cy='16' r='3'/%3E%3Ccircle cx='25' cy='20' r='3'/%3E%3Ccircle cx='23' cy='26' r='3'/%3E%3Ccircle cx='17' cy='26' r='3'/%3E%3Ccircle cx='15' cy='20' r='3'/%3E%3C/g%3E%3Ccircle cx='20' cy='21' r='2' fill='%23fff1c1'/%3E%3Cg fill='%23ebdff8' opacity='0.5'%3E%3Ccircle cx='65' cy='60' r='2.5'/%3E%3Ccircle cx='69' cy='63' r='2.5'/%3E%3Ccircle cx='68' cy='68' r='2.5'/%3E%3Ccircle cx='62' cy='68' r='2.5'/%3E%3Ccircle cx='61' cy='63' r='2.5'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 90px 90px; color: var(--ink); border-right: 2px dashed #f6c3d4; }
+[data-theme='strawberry'] .brand .word { color: #e07a9e; }
+[data-theme='strawberry'] .brand .house { color: var(--muted); opacity: 1; }
+[data-theme='strawberry'] .brand svg { --ink: #6b3a52; }
+[data-theme='strawberry'] .nav-link:hover { background: rgba(255, 255, 255, 0.6); }
+[data-theme='strawberry'] .nav-link .chip { background: rgba(255, 255, 255, 0.7); color: #c0668c; }
 [data-theme='strawberry'] .nav-link.active { background: #fff; color: var(--ink); }
-[data-theme='strawberry'] .btn:not(.bare) { border-radius: 999px; box-shadow: 3px 4px 0 var(--ink); }
-[data-theme='strawberry'] .btn.quiet:hover { background: var(--radish-soft); }
-[data-theme='strawberry'] .field { border-radius: 999px; border-color: var(--line); }
-[data-theme='strawberry'] textarea.field { border-radius: 18px; }
-[data-theme='strawberry'] .check { border-radius: 50%; }
-[data-theme='strawberry'] .check:checked { background: var(--plum); }
-[data-theme='strawberry'] .sheet { box-shadow: 7px 7px 0 var(--radish-soft); }
-[data-theme='strawberry'] .spread .ingredients { box-shadow: 7px 7px 0 var(--radish); }
-[data-theme='strawberry'] .ran-out { background: var(--radish-soft); border-radius: 18px; }
-[data-theme='strawberry'] .note-card { border-radius: 18px; }
-[data-theme='strawberry'] .item { border-bottom-style: dotted; }
-[data-theme='strawberry'] .item.done .name { text-decoration-color: var(--plum); }
-[data-theme='strawberry'] .recipe-card .cover { border-radius: 26px; box-shadow: 5px 6px 0 #f7a8c8; }
-[data-theme='strawberry'] .auth .side { background: #e8456f; }
-[data-theme='strawberry'] .auth .side .word { color: #fff; }
-[data-theme='strawberry'] .meter > span { background: var(--radish); }
-[data-theme='strawberry'] .invite-code { background: var(--radish-soft); }
-[data-theme='strawberry'] .steps li::before { background: var(--radish) !important; }
-[data-theme='strawberry'] .steps li:nth-child(3n + 2)::before { background: var(--butter) !important; }
-[data-theme='strawberry'] .steps li:nth-child(3n)::before { background: var(--lilac) !important; }
-[data-theme='strawberry'] .dropzone:hover { background: var(--radish-soft); }
+[data-theme='strawberry'] .nav-link.active .chip { border: 0; }
+[data-theme='strawberry'] .nav-count { border: 0; background: #f7b6cc; color: var(--ink); }
+[data-theme='strawberry'] .btn { border: 0; box-shadow: none; border-radius: 999px; background: #f7b6cc; color: #5e2c45; }
+[data-theme='strawberry'] .btn:hover { background: #f3a3bf; }
+[data-theme='strawberry'] .btn:active:not(:disabled) { transform: scale(0.97); box-shadow: none; }
+[data-theme='strawberry'] .btn.quiet { background: #fff; color: #9a4a6c; border: 1.5px solid #f6c9d8; }
+[data-theme='strawberry'] .btn.quiet:hover { background: var(--blush); }
+[data-theme='strawberry'] .btn.bare { background: transparent; color: var(--muted); }
+[data-theme='strawberry'] .btn.bare:hover { background: var(--blush); color: var(--ink); }
+[data-theme='strawberry'] .btn.danger { background: #fff; color: var(--danger); border: 1.5px solid #f3b5c4; }
+[data-theme='strawberry'] .field { border: 1.5px solid #f6d0dd; border-radius: 999px; }
+[data-theme='strawberry'] textarea.field { border-radius: 20px; }
+[data-theme='strawberry'] .field:focus { border-color: #eaa1bb; box-shadow: 0 0 0 4px #fde4ee; }
+[data-theme='strawberry'] .check { border: 1.5px solid #e9a3bd; border-radius: 50%; }
+[data-theme='strawberry'] .check:checked { background: #f29bb8; }
+[data-theme='strawberry'] .tag { border: 0; }
+[data-theme='strawberry'] .tag:hover { border: 0; filter: saturate(1.4); }
+[data-theme='strawberry'] .tag[aria-pressed='true'] { background: #e889a9; color: #fff; }
+[data-theme='strawberry'] .sheet, [data-theme='strawberry'] .spread .ingredients, [data-theme='strawberry'] .toy,
+[data-theme='strawberry'] .achievement, [data-theme='strawberry'] dialog {
+  border: 2px dashed #f6c9d8; box-shadow: none;
+  background: var(--flowers) bottom -12px right -12px / 78px no-repeat, #fff;
+}
+[data-theme='strawberry'] .toy.locked, [data-theme='strawberry'] .achievement.locked { background: rgba(255, 255, 255, 0.5); }
+[data-theme='strawberry'] .list-link.active { border: 2px dashed #f6c9d8; box-shadow: none; background: #fff; }
+[data-theme='strawberry'] .item { border-bottom: 1.5px dotted #f6d0dd; }
+[data-theme='strawberry'] .item.done .name { text-decoration-color: #f29bb8; text-decoration-thickness: 2px; }
+[data-theme='strawberry'] .section-title { color: #c0668c; }
+[data-theme='strawberry'] .ran-out, [data-theme='strawberry'] .note-card, [data-theme='strawberry'] .invite-code {
+  border: 2px dashed rgba(107, 58, 82, 0.18); box-shadow: none; border-radius: 22px;
+}
+[data-theme='strawberry'] .ran-out { background: var(--flowers) bottom -14px right -8px / 70px no-repeat, var(--butter); }
+[data-theme='strawberry'] .ran-out::before, [data-theme='strawberry'] .note-card::before, [data-theme='strawberry'] .invite-code::before {
+  background: var(--flower) center / contain no-repeat; border: 0; width: 30px; height: 30px; margin-left: -15px; top: -14px; transform: none;
+}
+[data-theme='strawberry'] .note-sheet { border: 2px dashed rgba(107, 58, 82, 0.18); box-shadow: none; border-radius: 22px; }
+[data-theme='strawberry'] .recipe-card .cover { border: 0; border-radius: 26px; box-shadow: none; }
+[data-theme='strawberry'] .recipe-card .initial { color: #fff; text-shadow: 0 2px 0 rgba(107, 58, 82, 0.15); }
+[data-theme='strawberry'] .cover.tomato { background: #f9c2cf; } [data-theme='strawberry'] .cover.radish { background: #f7b6cc; }
+[data-theme='strawberry'] .cover.butter { background: #fde49a; } [data-theme='strawberry'] .cover.orange { background: #ffc9b0; }
+[data-theme='strawberry'] .cover.lilac { background: #d9c6f2; } [data-theme='strawberry'] .cover.peach { background: #bfe8d6; }
+[data-theme='strawberry'] .hero-photo { border: 0; }
+[data-theme='strawberry'] .steps li::before { border: 0; background: #fbd3e0 !important; color: #9a4a6c; }
+[data-theme='strawberry'] .steps li:nth-child(3n + 2)::before { background: #e9dcf8 !important; }
+[data-theme='strawberry'] .steps li:nth-child(3n)::before { background: #d4f0e4 !important; }
+[data-theme='strawberry'] .meter { border: 0; background: #fde4ee; }
+[data-theme='strawberry'] .meter > span { background: #f29bb8; }
+[data-theme='strawberry'] .meter.butter > span { background: #f7cf6b; } [data-theme='strawberry'] .meter.lilac > span { background: #c7aef0; }
+[data-theme='strawberry'] .avatar { border: 0; color: #6b3a52; }
+[data-theme='strawberry'] .avatar.tomato { background: #f9c2cf; } [data-theme='strawberry'] .avatar.radish { background: #f7b6cc; }
+[data-theme='strawberry'] .avatar.butter { background: #fde49a; } [data-theme='strawberry'] .avatar.orange { background: #ffc9b0; }
+[data-theme='strawberry'] .avatar.lilac { background: #d9c6f2; } [data-theme='strawberry'] .avatar.peach { background: #bfe8d6; }
+[data-theme='strawberry'] .invite-code { background: var(--radish-soft); color: #9a4a6c; }
+[data-theme='strawberry'] .notice { border: 0; background: var(--lilac-soft); }
+[data-theme='strawberry'] .dropzone { border: 3px dashed #f6c9d8; }
+[data-theme='strawberry'] .dropzone:hover { background: var(--blush); }
+[data-theme='strawberry'] .auth .side { background: #fde0ea url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 90'%3E%3Cg fill='%23fbd3e0' opacity='0.45'%3E%3Ccircle cx='20' cy='16' r='3'/%3E%3Ccircle cx='25' cy='20' r='3'/%3E%3Ccircle cx='23' cy='26' r='3'/%3E%3Ccircle cx='17' cy='26' r='3'/%3E%3Ccircle cx='15' cy='20' r='3'/%3E%3C/g%3E%3Ccircle cx='20' cy='21' r='2' fill='%23fff1c1'/%3E%3Cg fill='%23ebdff8' opacity='0.5'%3E%3Ccircle cx='65' cy='60' r='2.5'/%3E%3Ccircle cx='69' cy='63' r='2.5'/%3E%3Ccircle cx='68' cy='68' r='2.5'/%3E%3Ccircle cx='62' cy='68' r='2.5'/%3E%3Ccircle cx='61' cy='63' r='2.5'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 90px 90px; color: var(--ink); }
+[data-theme='strawberry'] .auth .side .word { color: #e07a9e; }
+[data-theme='strawberry'] .tabs { background: var(--blush); }
+[data-theme='strawberry'] .tabs button[aria-selected='true'] { border-color: transparent; }
+[data-theme='strawberry'] .pet .bubble { border: 1.5px solid #f6c9d8; color: var(--ink); }
+[data-theme='strawberry'] .pet .hearts { color: #f29bb8; }
+[data-theme='strawberry'] .theme-option[aria-pressed='true'] { box-shadow: none; border-color: #e889a9; }
+[data-theme='strawberry'] .empty-art svg { --ink: #9a4a6c; }
+
 .pet-milo .bubble { margin-bottom: 30px; }
