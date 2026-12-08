@@ -28,6 +28,7 @@ fun ListSettingsDialog(
     confirmLabel: String,
     onConfirm: (name: String, shared: Boolean) -> Unit,
     onDismiss: () -> Unit,
+    canChangeSharing: Boolean = true,
 ) {
     var name by rememberSaveable { mutableStateOf(initialName) }
     var shared by rememberSaveable { mutableStateOf(initialShared) }
@@ -40,7 +41,7 @@ fun ListSettingsDialog(
                     value = name, onValueChange = { name = it },
                     label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
-                SharedSwitch(shared) { shared = it }
+                SharedSwitch(shared, enabled = canChangeSharing) { shared = it }
             }
         },
         confirmButton = {
@@ -51,17 +52,21 @@ fun ListSettingsDialog(
 }
 
 @Composable
-fun SharedSwitch(shared: Boolean, onChange: (Boolean) -> Unit) {
+fun SharedSwitch(shared: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
             Text("Share with household", style = MaterialTheme.typography.bodyLarge)
             Text(
-                if (shared) "Everyone in the household can see and edit it" else "Only you can see it",
+                when {
+                    !enabled -> "Only the person who made it can change this"
+                    shared -> "Everyone in the household can see and edit it"
+                    else -> "Only you can see it"
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(checked = shared, onCheckedChange = onChange)
+        Switch(checked = shared, onCheckedChange = onChange, enabled = enabled)
     }
 }
 

@@ -163,10 +163,11 @@ fun NoteEditorScreen(noteId: String?, onBack: () -> Unit) {
     var body by rememberSaveable { mutableStateOf("") }
     var shared by rememberSaveable { mutableStateOf(true) }
     var pinned by rememberSaveable { mutableStateOf(false) }
+    var isOwner by rememberSaveable { mutableStateOf(true) }
 
     LaunchedEffect(noteId) {
         if (!loaded) {
-            vm.load()?.let { title = it.title; body = it.body; shared = it.shared; pinned = it.pinned }
+            vm.load()?.let { title = it.title; body = it.body; shared = it.shared; pinned = it.pinned; isOwner = it.ownerId == session.uid }
             loaded = true
         }
     }
@@ -205,7 +206,7 @@ fun NoteEditorScreen(noteId: String?, onBack: () -> Unit) {
         Column(
             Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()),
         ) {
-            Column(Modifier.padding(horizontal = 16.dp)) { SharedSwitch(shared) { shared = it } }
+            Column(Modifier.padding(horizontal = 16.dp)) { SharedSwitch(shared, enabled = isOwner) { shared = it } }
             TextField(
                 value = title, onValueChange = { title = it },
                 placeholder = { Text("Title") },

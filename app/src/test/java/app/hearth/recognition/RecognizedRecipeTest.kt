@@ -13,11 +13,10 @@ class RecognizedRecipeTest {
              "steps": ["Fry the onions.", " ", "Crack in the eggs."],
              "tags": ["breakfast", "vegetarian", "one-pot"]}
         """.trimIndent()
-        val recipe = RecognizedRecipe.fromJson(json).toRecipe("photo-claude")
+        val recipe = RecognizedRecipe.fromJson(json).toRecipe()
         assertEquals("Shakshuka", recipe.title)
         assertEquals(1, recipe.ingredients.size)
         assertEquals(listOf("Fry the onions.", "Crack in the eggs."), recipe.steps)
-        assertEquals("photo-claude", recipe.source)
         assertEquals(3, recipe.tags.size)
     }
 

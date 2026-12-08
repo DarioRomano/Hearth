@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -151,6 +152,12 @@ fun RecipesScreen(onOpen: (String) -> Unit, onWrite: () -> Unit, onScan: () -> U
                     onClick = { onOpen(recipe.id) },
                     modifier = Modifier.fillMaxWidth().padding(16.dp, 6.dp),
                 ) {
+                    recipe.photoUrl?.let { url ->
+                        app.hearth.ui.common.RemoteImage(
+                            "$url?thumb=600x0", null,
+                            Modifier.fillMaxWidth().height(140.dp),
+                        )
+                    }
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(recipe.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleMedium)
                         if (recipe.description.isNotBlank()) {
@@ -166,7 +173,7 @@ fun RecipesScreen(onOpen: (String) -> Unit, onWrite: () -> Unit, onScan: () -> U
                             listOfNotNull(
                                 "${recipe.ingredients.size} ingredients",
                                 recipe.servings.ifBlank { null }?.let { "serves $it" },
-                            ).joinToString(" · "),
+                            ).joinToString(", "),
                             style = MaterialTheme.typography.labelMedium,
                         )
                         if (recipe.tags.isNotEmpty()) {

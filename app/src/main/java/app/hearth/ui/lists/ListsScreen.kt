@@ -122,7 +122,7 @@ fun ListsScreen(onOpenList: (String) -> Unit, onOpenPantry: () -> Unit) {
                         ListItem(
                             headlineContent = { Text(list.name, style = MaterialTheme.typography.titleMedium) },
                             supportingContent = {
-                                Text((if (list.shared) "Shared" else "Private") + " · updated ${relativeTime(list.updatedAt)}")
+                                Text((if (list.shared) "Shared" else "Private") + ", updated ${relativeTime(list.updatedAt)}")
                             },
                             leadingContent = {
                                 Icon(

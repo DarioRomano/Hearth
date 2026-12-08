@@ -6,7 +6,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** The JSON shape Claude is asked to return (see [ClaudeRecipeRecognizer.SCHEMA]). */
+/** A recipe read from a photo; the same shape the server's /api/hearth/scan returns. */
 @Serializable
 data class RecognizedRecipe(
     @SerialName("is_recipe") val isRecipe: Boolean = true,
@@ -17,14 +17,13 @@ data class RecognizedRecipe(
     val steps: List<String> = emptyList(),
     val tags: List<String> = emptyList(),
 ) {
-    fun toRecipe(source: String) = Recipe(
+    fun toRecipe() = Recipe(
         title = title.trim(),
         description = description.trim(),
         servings = servings.trim(),
         ingredients = ingredients.map { Ingredient(it.quantity.trim(), it.name.trim()) }.filter { it.name.isNotEmpty() },
         steps = steps.map { it.trim() }.filter { it.isNotEmpty() },
         tags = tags,
-        source = source,
     )
 
     companion object {

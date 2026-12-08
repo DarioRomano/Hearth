@@ -73,6 +73,9 @@ class RecipeEditorViewModel(
     var title by mutableStateOf("")
     var description by mutableStateOf("")
     var servings by mutableStateOf("")
+    var source by mutableStateOf("")
+    /** The scanned photo, saved with a new recipe. */
+    private var photo: ByteArray? = null
     val ingredients = mutableStateListOf<Ingredient>()
     val steps = mutableStateListOf<String>()
     val tags = mutableStateListOf<String>()
@@ -85,7 +88,7 @@ class RecipeEditorViewModel(
     init {
         viewModelScope.launch {
             val start = when {
-                fromScan -> c.scanDraft.value?.also { c.scanDraft.value = null }?.let { notice = it.notice; it.recipe }
+                fromScan -> c.scanDraft.value?.also { c.scanDraft.value = null }?.let { notice = it.notice; photo = it.photo; it.recipe }
                 recipeId != null -> c.recipes.recipe(s.householdId, recipeId).first()
                 else -> null
             } ?: Recipe(ingredients = listOf(Ingredient("", "")), steps = listOf(""))
@@ -93,12 +96,12 @@ class RecipeEditorViewModel(
             title = start.title
             description = start.description
             servings = start.servings
+            source = start.source
             ingredients += start.ingredients.ifEmpty { listOf(Ingredient("", "")) }
             steps += start.steps.ifEmpty { listOf("") }
             tags += start.tags.map(Names::tag).distinct()
-            if (fromScan && start.source.startsWith("photo")) {
-                notice = notice ?: "Recognised from your photo. Check it, then save."
-            }
+            if (fromScan) notice = notice ?: "Read from your photo. Check it, then save."
+
             loaded = true
         }
     }
@@ -117,10 +120,12 @@ class RecipeEditorViewModel(
                 title = title,
                 description = description,
                 servings = servings,
+                source = source,
                 ingredients = ingredients.toList(),
                 steps = steps.toList(),
                 tags = tags.toList(),
             ),
+            photo,
         )
         onSaved(id)
     }
@@ -169,7 +174,13 @@ fun RecipeEditorScreen(recipeId: String?, fromScan: Boolean, onClose: () -> Unit
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(), minLines = 2,
             )
-            OutlinedTextField(vm.servings, { vm.servings = it }, label = { Text("Serves") }, singleLine = true)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(vm.servings, { vm.servings = it }, label = { Text("Serves") }, singleLine = true, modifier = Modifier.weight(0.35f))
+                OutlinedTextField(
+                    vm.source, { vm.source = it }, label = { Text("Source") }, singleLine = true,
+                    placeholder = { Text("Book, website or person") }, modifier = Modifier.weight(0.65f),
+                )
+            }
 
             Section("Tags")
             if (vm.tags.isNotEmpty()) {

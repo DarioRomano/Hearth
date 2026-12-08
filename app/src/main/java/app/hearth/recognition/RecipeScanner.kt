@@ -4,42 +4,56 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
-import app.hearth.data.SettingsStore
+import app.hearth.data.AuthRepository
 import app.hearth.data.model.Recipe
+import app.hearth.data.remote.ApiException
+import app.hearth.data.remote.PocketBase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.ByteArrayOutputStream
 import kotlin.math.max
 
 /**
- * Picks the recognizer: Claude when the user has set an API key, otherwise
- * on-device OCR. If Claude can't be reached, falls back to on-device too.
+ * Reads a photographed recipe. When the Hearth server has Claude set up, the
+ * photo is sent there; otherwise, or when the server can't be reached, it is
+ * read on the phone with ML Kit.
  */
 class RecipeScanner(
     private val context: Context,
-    private val settings: SettingsStore,
+    private val pb: PocketBase,
+    private val auth: AuthRepository,
 ) {
-    data class Result(val recipe: Recipe, val notice: String?)
+    /** [photo] is the scaled JPEG, saved with the recipe so it shows in the recipe book. */
+    data class Result(val recipe: Recipe, val notice: String?, val photo: ByteArray?)
 
-    suspend fun scan(uri: Uri, knownTags: List<String>): Result {
+    suspend fun scan(uri: Uri): Result {
         val bitmap = loadBitmap(uri)
-        val key = settings.currentClaudeApiKey()
-        if (key.isNotBlank()) {
+        val jpeg = withContext(Dispatchers.Default) {
+            ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }.toByteArray()
+        }
+        val onServer = runCatching { auth.serverConfig().scanEnabled }.getOrDefault(false)
+        if (onServer) {
             try {
-                val recipe = ClaudeRecipeRecognizer(key).recognize(bitmap, knownTags)
-                return Result(recipe.toRecipe(SOURCE_CLAUDE), null)
-            } catch (e: RecognitionException) {
-                if (e.cause !is com.anthropic.errors.AnthropicIoException) throw e
-                val recipe = OnDeviceRecipeRecognizer().recognize(bitmap)
-                return Result(
-                    recipe.toRecipe(SOURCE_ON_DEVICE),
-                    "Couldn't reach Claude, so this was read on the device. Check it carefully.",
-                )
+                val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+                    .addFormDataPart("photo", "photo.jpg", jpeg.toRequestBody("image/jpeg".toMediaType()))
+                    .build()
+                val json = pb.hearth("scan", body).toString()
+                return Result(RecognizedRecipe.fromJson(json).toRecipe(), null, jpeg)
+            } catch (e: ApiException) {
+                // 422: Claude read it and found no recipe; say so rather than guessing on the phone.
+                if (e.status != 0 && e.status != 502 && e.status != 503) throw RecognitionException(e.message ?: "Couldn't read that photo", e)
             }
+            val recipe = OnDeviceRecipeRecognizer().recognize(bitmap)
+            return Result(recipe.toRecipe(), "Couldn't reach Claude through the Hearth server, so this was read on the phone. Check it carefully.", jpeg)
         }
         val recipe = OnDeviceRecipeRecognizer().recognize(bitmap)
         return Result(
-            recipe.toRecipe(SOURCE_ON_DEVICE),
-            "Read on the device. Add a Claude API key on the Household tab for more accurate reading and tagging.",
+            recipe.toRecipe(),
+            "Read on the phone. Set up Claude on the Hearth server for more accurate reading and tagging.",
+            jpeg,
         )
     }
 
@@ -57,8 +71,6 @@ class RecipeScanner(
     }
 
     companion object {
-        const val SOURCE_CLAUDE = "photo-claude"
-        const val SOURCE_ON_DEVICE = "photo-ondevice"
         private const val MAX_EDGE = 1568
     }
 }

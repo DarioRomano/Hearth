@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
@@ -154,10 +155,21 @@ fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit)
     ) { padding ->
         val r = recipe ?: return@Scaffold
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 96.dp)) {
+            r.photoUrl?.let { url ->
+                item {
+                    app.hearth.ui.common.RemoteImage(
+                        url, "Photo of ${r.title}",
+                        Modifier.fillMaxWidth().height(220.dp),
+                    )
+                }
+            }
             item {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(r.title, style = MaterialTheme.typography.headlineMedium)
                     if (r.description.isNotBlank()) Text(r.description, style = MaterialTheme.typography.bodyLarge)
+                    if (r.source.isNotBlank()) {
+                        Text("From ${r.source}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     if (r.servings.isNotBlank()) {
                         Text("Serves ${r.servings}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
                     }
@@ -184,7 +196,7 @@ fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit)
                     headlineContent = { Text(ingredient.name) },
                     supportingContent = {
                         val parts = listOfNotNull(ingredient.quantity.ifBlank { null }, if (home) "you have this at home" else null)
-                        if (parts.isNotEmpty()) Text(parts.joinToString(" · "))
+                        if (parts.isNotEmpty()) Text(parts.joinToString(", "))
                     },
                     leadingContent = {
                         Checkbox(checked = i in selected, onCheckedChange = { if (it) selected += i else selected.remove(i) })

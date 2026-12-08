@@ -1,54 +1,35 @@
 package app.hearth.data
 
 import app.hearth.data.model.Note
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
+import app.hearth.data.remote.PocketBase
+import app.hearth.data.remote.PocketBase.Companion.quote
+import app.hearth.data.remote.str
+import app.hearth.data.remote.toNote
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.tasks.await
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
-class NotesRepository(db: FirebaseFirestore) {
-    private val paths = Paths(db)
-
-    fun notes(hid: String, uid: String): Flow<List<Note>> =
-        visibleTo(paths.notes(hid), uid).map { docs ->
-            docs.map { it.toNote() }
-                .sortedWith(compareByDescending<Note> { it.pinned }.thenByDescending { it.updatedAt })
-        }
-
-    fun note(hid: String, noteId: String): Flow<Note?> =
-        paths.notes(hid).document(noteId).observe().map { it?.toNote() }
-
-    /** Creates the note when [noteId] is null. Returns the note id. */
-    suspend fun save(
-        hid: String,
-        uid: String,
-        noteId: String?,
-        title: String,
-        body: String,
-        shared: Boolean,
-        pinned: Boolean,
-    ): String {
-        val data = mutableMapOf<String, Any?>(
-            "title" to title.trim(),
-            "body" to body,
-            "shared" to shared,
-            "pinned" to pinned,
-            "updatedAt" to FieldValue.serverTimestamp(),
-        )
-        return if (noteId == null) {
-            val ref = paths.notes(hid).document()
-            data["ownerId"] = uid
-            data["createdAt"] = FieldValue.serverTimestamp()
-            ref.set(data).logFailures()
-            ref.id
-        } else {
-            paths.notes(hid).document(noteId).update(data).logFailures()
-            noteId
-        }
+class NotesRepository(private val pb: PocketBase) {
+    /** Shared notes plus the user's own private ones; the server filters the rest out. */
+    fun notes(hid: String, uid: String): Flow<List<Note>> = pb.observe("notes") {
+        pb.list("notes", "household = ${quote(hid)}", "-pinned,-updated").map { it.toNote() }
     }
 
-    suspend fun delete(hid: String, noteId: String) {
-        paths.notes(hid).document(noteId).delete().await()
+    fun note(hid: String, noteId: String): Flow<Note?> = pb.observe("notes") { pb.getOne("notes", noteId)?.toNote() }
+
+    /** Creates the note when [noteId] is null. Returns the note id. Only the owner may change [shared]. */
+    suspend fun save(hid: String, uid: String, noteId: String?, title: String, body: String, shared: Boolean, pinned: Boolean): String {
+        val fields = buildJsonObject {
+            put("title", title.trim()); put("body", body); put("pinned", pinned)
+            if (noteId == null) {
+                put("household", hid); put("owner", uid); put("shared", shared)
+            }
+        }
+        if (noteId == null) return pb.create("notes", fields).str("id")
+        val owner = pb.getOne("notes", noteId)?.str("owner")
+        pb.update("notes", noteId, if (owner == uid) buildJsonObject { fields.forEach { (k, v) -> put(k, v) }; put("shared", shared) } else fields)
+        return noteId
     }
+
+    suspend fun delete(hid: String, noteId: String) = pb.delete("notes", noteId)
 }

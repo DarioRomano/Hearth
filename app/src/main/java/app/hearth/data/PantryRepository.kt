@@ -1,60 +1,41 @@
 package app.hearth.data
 
 import app.hearth.data.model.PantryItem
-import app.hearth.domain.Names
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.SetOptions
+import app.hearth.data.remote.PocketBase
+import app.hearth.data.remote.PocketBase.Companion.quote
+import app.hearth.data.remote.toPantryItem
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.tasks.await
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
- * The household's staples. Each item's document id is derived from its name,
- * so flagging "Eggs" twice (or "egg" from another phone) is the same item.
+ * The household's staples. The server matches names loosely, so flagging
+ * "Eggs" twice (or "egg" from another phone) is the same item.
  */
-class PantryRepository(db: FirebaseFirestore) {
-    private val paths = Paths(db)
-
-    fun pantry(hid: String): Flow<List<PantryItem>> =
-        paths.pantry(hid).observe().map { docs ->
-            docs.map { it.toPantryItem() }.sortedBy { it.name.lowercase() }
-        }
+class PantryRepository(private val pb: PocketBase) {
+    fun pantry(hid: String): Flow<List<PantryItem>> = pb.observe("pantry") {
+        pb.list("pantry", "household = ${quote(hid)}").map { it.toPantryItem() }.sortedBy { it.name.lowercase() }
+    }
 
     suspend fun addStaple(hid: String, name: String) {
-        paths.pantry(hid).document(Names.docId(name))
-            .set(mapOf("name" to name.trim()), SetOptions.merge()).await()
+        pb.hearth("pantry/staple", buildJsonObject { put("name", name.trim()) })
     }
 
     /** Marks [name] as run out, creating the staple if it is new. */
     suspend fun flagRanOut(hid: String, uid: String, name: String) {
-        paths.pantry(hid).document(Names.docId(name)).set(
-            mapOf(
-                "name" to name.trim(),
-                "outOfStock" to true,
-                "flaggedBy" to uid,
-                "flaggedAt" to FieldValue.serverTimestamp(),
-            ),
-            SetOptions.merge(),
-        ).await()
+        pb.hearth("pantry/flag", buildJsonObject { put("name", name.trim()) })
     }
 
     suspend fun markRestocked(hid: String, itemId: String) {
-        paths.pantry(hid).document(itemId).update(
-            mapOf("outOfStock" to false, "flaggedBy" to null, "flaggedAt" to null),
-        ).await()
+        pb.update("pantry", itemId, buildJsonObject {
+            put("out_of_stock", false); put("flagged_by", ""); put("flagged_at", "")
+        })
     }
 
     /** Called when an item is ticked off a list: if it is a flagged staple, it's back in stock. */
     suspend fun markBoughtByName(hid: String, name: String) {
-        val ref = paths.pantry(hid).document(Names.docId(name))
-        val snapshot = ref.get().await()
-        if (snapshot.exists() && snapshot.getBoolean("outOfStock") == true) {
-            markRestocked(hid, ref.id)
-        }
+        pb.hearth("pantry/bought", buildJsonObject { put("name", name.trim()) })
     }
 
-    suspend fun delete(hid: String, itemId: String) {
-        paths.pantry(hid).document(itemId).delete().await()
-    }
+    suspend fun delete(hid: String, itemId: String) = pb.delete("pantry", itemId)
 }

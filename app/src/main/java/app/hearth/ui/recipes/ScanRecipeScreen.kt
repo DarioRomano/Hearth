@@ -41,18 +41,12 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.hearth.AppContainer
-import app.hearth.domain.RecipeSearch
 import app.hearth.ui.common.HearthViewModel
 import app.hearth.ui.common.LocalSession
 import app.hearth.ui.common.Session
 import app.hearth.ui.common.hearthViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -64,15 +58,17 @@ sealed interface ScanState {
 
 class ScanViewModel(private val c: AppContainer, private val s: Session) : HearthViewModel() {
     val state = MutableStateFlow<ScanState>(ScanState.Idle)
-    val usesClaude: StateFlow<Boolean> = c.settings.claudeApiKey.map { it.isNotBlank() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    val usesClaude = MutableStateFlow(false)
+
+    init {
+        viewModelScope.launch { usesClaude.value = runCatching { c.auth.serverConfig().scanEnabled }.getOrDefault(false) }
+    }
 
     fun scan(uri: Uri, onRecognised: () -> Unit) {
         state.value = ScanState.Working
         viewModelScope.launch {
             try {
-                val knownTags = RecipeSearch.allTags(c.recipes.recipes(s.householdId).first())
-                c.scanDraft.value = c.scanner.scan(uri, knownTags)
+                c.scanDraft.value = c.scanner.scan(uri)
                 state.value = ScanState.Idle
                 onRecognised()
             } catch (e: CancellationException) {
@@ -137,7 +133,7 @@ fun ScanRecipeScreen(onBack: () -> Unit, onRecognised: () -> Unit) {
                 textAlign = TextAlign.Center,
             )
             Text(
-                if (usesClaude) "Reading with Claude." else "Reading on this device. For better results, add a Claude API key on the Household tab.",
+                if (usesClaude) "Read by Claude on your Hearth server." else "Read on this phone. For better results, set up Claude on the Hearth server (see the Household tab).",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

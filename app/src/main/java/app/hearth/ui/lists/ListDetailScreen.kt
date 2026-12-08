@@ -97,7 +97,9 @@ class ListDetailViewModel(
     fun edit(item: Item, name: String, quantity: String) = launchSafely { c.shopping.updateItem(hid, listId, item.id, name, quantity) }
     fun delete(item: Item) = launchSafely { c.shopping.deleteItem(hid, listId, item.id) }
     fun clearChecked() = launchSafely { c.shopping.clearChecked(hid, listId) }
-    fun update(name: String, shared: Boolean) = launchSafely { c.shopping.updateList(hid, listId, name, shared) }
+    fun update(name: String, shared: Boolean) = launchSafely {
+        c.shopping.updateList(hid, listId, name, shared.takeIf { list.value?.ownerId == s.uid })
+    }
     fun deleteList(onDone: () -> Unit) {
         c.runDetached { c.shopping.deleteList(hid, listId) }
         onDone()
@@ -216,6 +218,7 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
             confirmLabel = "Save",
             onConfirm = { name, shared -> editingList = false; vm.update(name, shared) },
             onDismiss = { editingList = false },
+            canChangeSharing = list?.ownerId == session.uid,
         )
     }
     editingItem?.let { item ->
@@ -262,7 +265,7 @@ private fun ItemRow(item: Item, onToggle: () -> Unit, onEdit: () -> Unit, onDele
         },
         supportingContent = {
             val parts = listOfNotNull(item.quantity.ifBlank { null }, item.recipeTitle?.let { "for $it" })
-            if (parts.isNotEmpty()) Text(parts.joinToString(" · "))
+            if (parts.isNotEmpty()) Text(parts.joinToString(", "))
         },
         leadingContent = { Checkbox(checked = item.checked, onCheckedChange = { onToggle() }) },
         trailingContent = {

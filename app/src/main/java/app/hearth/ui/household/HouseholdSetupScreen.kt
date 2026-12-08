@@ -42,13 +42,9 @@ class HouseholdSetupViewModel(
 ) : HearthViewModel() {
     val busy = MutableStateFlow(false)
 
-    fun create(uid: String, displayName: String, name: String) = busyLaunch {
-        households.create(name, uid, displayName)
-    }
+    fun create(name: String) = busyLaunch { households.create(name) }
 
-    fun join(uid: String, displayName: String, code: String) = busyLaunch {
-        households.join(code, uid, displayName)
-    }
+    fun join(code: String) = busyLaunch { households.join(code) }
 
     fun signOut() = auth.signOut()
 
@@ -87,7 +83,7 @@ fun HouseholdSetupScreen(uid: String, displayName: String) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Button(
-                        onClick = { vm.create(uid, displayName, householdName) },
+                        onClick = { vm.create(householdName) },
                         enabled = householdName.isNotBlank() && !busy,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Create household") }
@@ -107,7 +103,7 @@ fun HouseholdSetupScreen(uid: String, displayName: String) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                     FilledTonalButton(
-                        onClick = { vm.join(uid, displayName, code) },
+                        onClick = { vm.join(code) },
                         enabled = code.length >= 6 && !busy,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Join household") }

@@ -1,27 +1,25 @@
 package app.hearth.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.ProductionQuantityLimits
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -54,18 +52,14 @@ import app.hearth.ui.recipes.ScanRecipeScreen
 
 @Composable
 fun HearthRoot(app: HearthApp) {
-    if (app.container == null) {
-        FirebaseSetupScreen()
-        return
-    }
     val vm = hearthViewModel { SessionViewModel(it.auth) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val online by vm.online.collectAsStateWithLifecycle()
     when (val s = state) {
-        SessionState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         SessionState.SignedOut -> AuthScreen()
         is SessionState.NeedsHousehold -> HouseholdSetupScreen(s.uid, s.displayName)
         is SessionState.Ready -> CompositionLocalProvider(LocalSession provides s.session) {
-            MainScaffold(s.session)
+            MainScaffold(s.session, online)
         }
     }
 }
@@ -79,7 +73,7 @@ private enum class Tab(val route: String, val label: String, val icon: ImageVect
 }
 
 @Composable
-private fun MainScaffold(session: Session) {
+private fun MainScaffold(session: Session, online: Boolean) {
     // A fresh navigation graph per household, so leaving one never shows another's screens.
     val nav = androidx.compose.runtime.key(session.householdId) { rememberNavController() }
     val backStack by nav.currentBackStackEntryAsState()
@@ -102,7 +96,9 @@ private fun MainScaffold(session: Session) {
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = Tab.Lists.route, modifier = Modifier.padding(bottom = padding.calculateBottomPadding())) {
+      Column(Modifier.padding(bottom = padding.calculateBottomPadding())) {
+        if (!online) OfflineBanner()
+        NavHost(nav, startDestination = Tab.Lists.route, modifier = Modifier.weight(1f)) {
             composable(Tab.Lists.route) {
                 ListsScreen(onOpenList = { nav.navigate("list/$it") }, onOpenPantry = { nav.switchTab(Tab.RanOut.route) })
             }
@@ -159,6 +155,19 @@ private fun MainScaffold(session: Session) {
             }
             composable(Tab.Household.route) { HouseholdScreen() }
         }
+      }
+    }
+}
+
+/** Shown while the Hearth server can't be reached; lists show what was last loaded. */
+@Composable
+private fun OfflineBanner() {
+    Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            "Can't reach your Hearth server. Showing what was last loaded; changes won't save until you're back on the home network.",
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+        )
     }
 }
 
@@ -167,20 +176,5 @@ private fun NavHostController.switchTab(route: String) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
         restoreState = true
-    }
-}
-
-@Composable
-private fun FirebaseSetupScreen() {
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-    ) {
-        Text("Almost there", style = MaterialTheme.typography.headlineMedium)
-        Text(
-            "This build has no Firebase configuration, so households can't sync yet. " +
-                "Add app/google-services.json from your Firebase project and rebuild. See README.md for the steps.",
-            style = MaterialTheme.typography.bodyLarge,
-        )
     }
 }

@@ -23,7 +23,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,14 +44,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 class AuthViewModel(private val auth: AuthRepository) : HearthViewModel() {
     val busy = MutableStateFlow(false)
+    val savedServer: String = auth.serverUrl.removePrefix("http://")
 
-    fun signIn(email: String, password: String) = run { auth.signIn(email, password) }
-    fun register(name: String, email: String, password: String) = run { auth.register(name, email, password) }
-    fun resetPassword(email: String) = launchSafely {
-        if (email.isBlank()) { say("Enter your email first"); return@launchSafely }
-        auth.sendPasswordReset(email)
-        say("Password reset email sent")
-    }
+    fun signIn(server: String, email: String, password: String) = run { auth.signIn(server, email, password) }
+    fun register(server: String, name: String, email: String, password: String) =
+        run { auth.register(server, name, email, password) }
 
     private fun run(block: suspend () -> Unit) = launchSafely {
         busy.value = true
@@ -68,6 +64,7 @@ fun AuthScreen() {
     MessageEffect(vm, snackbar)
 
     var registering by rememberSaveable { mutableStateOf(false) }
+    var server by rememberSaveable { mutableStateOf(vm.savedServer) }
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
@@ -95,6 +92,14 @@ fun AuthScreen() {
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            OutlinedTextField(
+                value = server, onValueChange = { server = it },
+                label = { Text("Hearth server") }, singleLine = true,
+                placeholder = { Text("192.168.1.20:8090") },
+                supportingText = { Text("The address of Hearth on your NAS, as you'd type it in a browser") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+                modifier = Modifier.fillMaxWidth(),
+            )
             PrimaryTabRow(selectedTabIndex = if (registering) 1 else 0) {
                 Tab(selected = !registering, onClick = { registering = false }, text = { Text("Sign in") })
                 Tab(selected = registering, onClick = { registering = true }, text = { Text("Create account") })
@@ -115,14 +120,14 @@ fun AuthScreen() {
             OutlinedTextField(
                 value = password, onValueChange = { password = it },
                 label = { Text("Password") }, singleLine = true,
-                supportingText = if (registering) ({ Text("At least 6 characters") }) else null,
+                supportingText = if (registering) ({ Text("At least 8 characters") }) else null,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 modifier = Modifier.fillMaxWidth(),
             )
-            val canSubmit = email.isNotBlank() && password.length >= 6 && (!registering || name.isNotBlank())
+            val canSubmit = server.isNotBlank() && email.isNotBlank() && password.length >= 8 && (!registering || name.isNotBlank())
             Button(
-                onClick = { if (registering) vm.register(name, email, password) else vm.signIn(email, password) },
+                onClick = { if (registering) vm.register(server, name, email, password) else vm.signIn(server, email, password) },
                 enabled = canSubmit && !busy,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -130,7 +135,11 @@ fun AuthScreen() {
                 else Text(if (registering) "Create account" else "Sign in")
             }
             if (!registering) {
-                TextButton(onClick = { vm.resetPassword(email) }) { Text("Forgot password?") }
+                Text(
+                    "Forgot your password? Whoever runs the NAS can set a new one in the Hearth admin page.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

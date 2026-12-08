@@ -46,7 +46,6 @@ inline fun <reified VM : ViewModel> hearthViewModel(
     noinline create: (AppContainer) -> VM,
 ): VM {
     val container = (LocalContext.current.applicationContext as HearthApp).container
-        ?: error("Firebase is not configured")
     return viewModel(key = key) { create(container) }
 }
 

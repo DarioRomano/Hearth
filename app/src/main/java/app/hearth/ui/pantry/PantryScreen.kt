@@ -122,7 +122,7 @@ fun PantryScreen() {
                     ListItem(
                         headlineContent = { Text(item.name) },
                         supportingContent = {
-                            Text(listOfNotNull(who?.let { "Flagged by $it" }, relativeTime(item.flaggedAt)).joinToString(" · "))
+                            Text(listOfNotNull(who?.let { "Flagged by $it" }, relativeTime(item.flaggedAt)).joinToString(", "))
                         },
                         leadingContent = { Icon(Icons.Outlined.ProductionQuantityLimits, null, tint = MaterialTheme.colorScheme.tertiary) },
                         trailingContent = { TextButton(onClick = { vm.restock(item) }) { Text("Got it") } },

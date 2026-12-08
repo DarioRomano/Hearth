@@ -1,70 +1,45 @@
 package app.hearth.data
 
-import app.hearth.data.model.UserProfile
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.auth.userProfileChangeRequest
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.SetOptions
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.tasks.await
+import app.hearth.data.remote.AuthUser
+import app.hearth.data.remote.PocketBase
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
-class AuthRepository(
-    private val auth: FirebaseAuth,
-    db: FirebaseFirestore,
-) {
-    private val paths = Paths(db)
+class AuthRepository(private val pb: PocketBase) {
+    /** The signed-in account, or null. */
+    val user: StateFlow<AuthUser?> = pb.user
+    val online: StateFlow<Boolean> = pb.online
+    val serverUrl: String get() = pb.serverUrl
 
-    val currentUser: FirebaseUser? get() = auth.currentUser
-
-    fun authState(): Flow<FirebaseUser?> = callbackFlow {
-        val listener = FirebaseAuth.AuthStateListener { trySend(it.currentUser) }
-        auth.addAuthStateListener(listener)
-        awaitClose { auth.removeAuthStateListener(listener) }
+    suspend fun signIn(server: String, email: String, password: String) {
+        pb.setServer(server)
+        pb.signIn(email, password)
     }
 
-    fun profile(uid: String): Flow<UserProfile?> = paths.user(uid).observe().map { it?.toUserProfile() }
-
-    suspend fun signIn(email: String, password: String) {
-        auth.signInWithEmailAndPassword(email.trim(), password).await()
-        ensureProfile()
+    suspend fun register(server: String, displayName: String, email: String, password: String) {
+        pb.setServer(server)
+        pb.register(displayName, email, password)
     }
 
-    suspend fun register(displayName: String, email: String, password: String) {
-        val user = auth.createUserWithEmailAndPassword(email.trim(), password).await().user
-            ?: error("Account was not created")
-        user.updateProfile(userProfileChangeRequest { this.displayName = displayName.trim() }).await()
-        paths.user(user.uid).set(
-            mapOf(
-                "displayName" to displayName.trim(),
-                "email" to email.trim(),
-                "householdId" to null,
-            ),
-        ).await()
+    /** Picks up changes to the account made elsewhere, such as leaving the household. */
+    suspend fun refresh() = pb.refreshAuth()
+
+    suspend fun rename(uid: String, name: String) {
+        pb.update("users", uid, kotlinx.serialization.json.buildJsonObject { put("name", kotlinx.serialization.json.JsonPrimitive(name.trim())) })
+        pb.refreshAuth()
     }
 
-    /** Creates the profile document for accounts that somehow lack one. */
-    private suspend fun ensureProfile() {
-        val user = auth.currentUser ?: return
-        val ref = paths.user(user.uid)
-        if (!ref.get().await().exists()) {
-            ref.set(
-                mapOf(
-                    "displayName" to (user.displayName ?: user.email?.substringBefore('@').orEmpty()),
-                    "email" to user.email.orEmpty(),
-                    "householdId" to null,
-                ),
-                SetOptions.merge(),
-            ).await()
-        }
+    /** What the server offers: recipe scanning with Claude, and open sign-up. */
+    suspend fun serverConfig(): ServerConfig {
+        val o = pb.send("GET", "api/hearth/config")!!.jsonObject
+        return ServerConfig(
+            scanEnabled = o["scanEnabled"]?.jsonPrimitive?.content == "true",
+            signupEnabled = o["signupEnabled"]?.jsonPrimitive?.content == "true",
+        )
     }
 
-    suspend fun sendPasswordReset(email: String) {
-        auth.sendPasswordResetEmail(email.trim()).await()
-    }
-
-    fun signOut() = auth.signOut()
+    fun signOut() = pb.signOut()
 }
+
+data class ServerConfig(val scanEnabled: Boolean, val signupEnabled: Boolean)

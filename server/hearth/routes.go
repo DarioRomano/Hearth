@@ -58,6 +58,7 @@ func register(app core.App, cfg Config, scanner recognizer) {
 		auth.POST("/lists/{id}/add", addToList)
 		auth.POST("/pantry/flag", flagRanOut)
 		auth.POST("/pantry/bought", markBought)
+		auth.POST("/pantry/staple", addStaple)
 		auth.POST("/scan", func(e *core.RequestEvent) error { return scanRecipe(e, scanner) })
 		return se.Next()
 	})
@@ -319,6 +320,29 @@ func markBought(e *core.RequestEvent) error {
 	item.Set("flagged_at", "")
 	if err := e.App.Save(item); err != nil {
 		return e.InternalServerError("Couldn't save that.", err)
+	}
+	return e.JSON(http.StatusOK, item)
+}
+
+// addStaple remembers something the household keeps at home, without
+// flagging it. Adding one that already exists changes nothing.
+func addStaple(e *core.RequestEvent) error {
+	hid, err := householdOf(e)
+	if err != nil {
+		return err
+	}
+	name, err := nameBody(e)
+	if err != nil {
+		return err
+	}
+	item, err := pantryItem(e.App, hid, name)
+	if err != nil {
+		return err
+	}
+	if item.IsNew() {
+		if err := e.App.Save(item); err != nil {
+			return err
+		}
 	}
 	return e.JSON(http.StatusOK, item)
 }

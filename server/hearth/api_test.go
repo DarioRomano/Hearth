@@ -202,6 +202,10 @@ func TestHouseholdFlow(t *testing.T) {
 		t.Errorf("eggs still out of stock: %v", p)
 	}
 	mallory.deny("GET", "/api/collections/pantry/records/"+flagged["id"].(string), nil)
+	staple := bob.must(200, "POST", "/api/hearth/pantry/staple", map[string]any{"name": "Rice"})
+	if again := alice.must(200, "POST", "/api/hearth/pantry/staple", map[string]any{"name": "rice"}); again["id"] != staple["id"] || again["out_of_stock"] != false {
+		t.Errorf("staple added twice or flagged: %v %v", staple, again)
+	}
 
 	// Recipes are household-wide; outsiders can't add to or move them.
 	recipe := alice.must(200, "POST", "/api/collections/recipes/records", map[string]any{

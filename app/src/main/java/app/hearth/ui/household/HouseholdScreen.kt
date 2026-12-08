@@ -60,6 +60,7 @@ import app.hearth.ui.common.MessageEffect
 import app.hearth.ui.common.Session
 import app.hearth.ui.common.hearthViewModel
 import app.hearth.ui.common.shareText
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -67,16 +68,18 @@ import kotlinx.coroutines.flow.stateIn
 class HouseholdViewModel(private val c: AppContainer, private val s: Session) : HearthViewModel() {
     val household: StateFlow<Household?> = c.households.household(s.householdId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-    val claudeKey: StateFlow<String?> = c.settings.claudeApiKey
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    /** Null until the server has answered. */
+    val scanOnServer = MutableStateFlow<Boolean?>(null)
+    val serverUrl: String = c.auth.serverUrl
+
+    init {
+        launchSafely { scanOnServer.value = c.auth.serverConfig().scanEnabled }
+    }
 
     fun rename(name: String) = launchSafely { c.households.rename(s.householdId, name) }
-    fun newCode() = launchSafely { household.value?.let { c.households.regenerateInviteCode(it); say("New invite code made; the old one no longer works") } }
-    fun saveKey(key: String) = launchSafely {
-        c.settings.setClaudeApiKey(key)
-        say(if (key.isBlank()) "Claude key removed" else "Claude key saved on this phone")
-    }
-    fun leave() = launchSafely { c.households.leave(s.householdId, s.uid) }
+    fun renameMe(name: String) = launchSafely { c.auth.rename(s.uid, name); say("Name changed") }
+    fun newCode() = launchSafely { c.households.regenerateInviteCode(); say("New invite code made; the old one no longer works") }
+    fun leave() = launchSafely { c.households.leave() }
     fun signOut() = c.auth.signOut()
 }
 
@@ -86,7 +89,7 @@ fun HouseholdScreen() {
     val session = LocalSession.current
     val vm = hearthViewModel { HouseholdViewModel(it, session) }
     val household by vm.household.collectAsStateWithLifecycle()
-    val savedKey by vm.claudeKey.collectAsStateWithLifecycle()
+    val scanOnServer by vm.scanOnServer.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     MessageEffect(vm, snackbar)
     val context = LocalContext.current
@@ -94,9 +97,7 @@ fun HouseholdScreen() {
 
     var renaming by rememberSaveable { mutableStateOf(false) }
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
-    var keyInput by rememberSaveable { mutableStateOf("") }
-    var showKey by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(savedKey) { savedKey?.let { keyInput = it } }
+    var renamingMe by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -151,35 +152,28 @@ fun HouseholdScreen() {
 
             Card {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Recipe scanning with Claude", style = MaterialTheme.typography.titleMedium)
+                    Text("Recipe scanning", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "With a Claude API key, photographed recipes are read and tagged by Claude, which handles " +
-                            "handwriting and tricky layouts far better than on-device reading. The key is kept on this " +
-                            "phone only; photos you scan are sent to Anthropic's API. Get a key at console.anthropic.com.",
+                        when (scanOnServer) {
+                            true -> "Photos are read by Claude on your Hearth server, which handles handwriting and messy layouts well."
+                            false -> "Photos are read on this phone. For more accurate reading and tagging, whoever runs the NAS " +
+                                "can set an Anthropic API key on the Hearth server (see the README)."
+                            null -> "Checking the server…"
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    OutlinedTextField(
-                        value = keyInput, onValueChange = { keyInput = it.trim() },
-                        label = { Text("Claude API key") }, singleLine = true,
-                        visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = {
-                            IconButton(onClick = { showKey = !showKey }) {
-                                Icon(if (showKey) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (showKey) "Hide key" else "Show key")
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { vm.saveKey(keyInput) }, enabled = keyInput != savedKey) { Text("Save key") }
-                        if (!savedKey.isNullOrBlank()) {
-                            OutlinedButton(onClick = { keyInput = ""; vm.saveKey("") }) { Text("Remove") }
-                        }
-                    }
                 }
             }
 
             HorizontalDivider()
-            Text("Signed in as ${session.displayName}", style = MaterialTheme.typography.bodyMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Signed in as ${session.displayName} on ${vm.serverUrl.removePrefix("http://")}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { renamingMe = true }) { Text("Change name") }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = vm::signOut) { Text("Sign out") }
                 TextButton(onClick = { confirmLeave = true }) { Text("Leave household", color = MaterialTheme.colorScheme.error) }
@@ -195,6 +189,16 @@ fun HouseholdScreen() {
             text = { OutlinedTextField(name, { name = it }, singleLine = true) },
             confirmButton = { TextButton(onClick = { renaming = false; vm.rename(name) }, enabled = name.isNotBlank()) { Text("Save") } },
             dismissButton = { TextButton(onClick = { renaming = false }) { Text("Cancel") } },
+        )
+    }
+    if (renamingMe) {
+        var name by rememberSaveable { mutableStateOf(session.displayName) }
+        AlertDialog(
+            onDismissRequest = { renamingMe = false },
+            title = { Text("Your name") },
+            text = { OutlinedTextField(name, { name = it }, singleLine = true) },
+            confirmButton = { TextButton(onClick = { renamingMe = false; vm.renameMe(name) }, enabled = name.isNotBlank()) { Text("Save") } },
+            dismissButton = { TextButton(onClick = { renamingMe = false }) { Text("Cancel") } },
         )
     }
     if (confirmLeave) {

@@ -13,7 +13,6 @@ data class Household(
     val inviteCode: String,
     /** uid -> display name */
     val members: Map<String, String>,
-    val createdBy: String,
 )
 
 /** A shopping list. Private lists are only visible to their owner. */
@@ -61,11 +60,13 @@ data class Recipe(
     val ingredients: List<Ingredient> = emptyList(),
     val steps: List<String> = emptyList(),
     val tags: List<String> = emptyList(),
-    /** "manual", "photo-claude" or "photo-ondevice". */
-    val source: String = "manual",
+    /** Where the recipe comes from: a book, website or person. Free text. */
+    val source: String = "",
     val createdBy: String = "",
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
+    /** Address of the recipe's photo on the server, if it has one. */
+    val photoUrl: String? = null,
 )
 
 /**
