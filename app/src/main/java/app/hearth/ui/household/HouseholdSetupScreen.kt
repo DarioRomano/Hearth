@@ -79,7 +79,7 @@ fun HouseholdSetupScreen(uid: String, displayName: String) {
                     Text("Start a household", style = MaterialTheme.typography.titleMedium)
                     OutlinedTextField(
                         value = householdName, onValueChange = { householdName = it },
-                        label = { Text("Name, e.g. \"The Romanos\"") }, singleLine = true,
+                        label = { Text("Name, e.g. \"Maple Street\"") }, singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Button(

@@ -1,0 +1,16 @@
+{
+    ".url": {
+        "hearth.app": {
+            "type": "url",
+            "title": "Hearth",
+            "desc": "Shopping lists, recipes and notes for your household",
+            "icon": "images/hearth-{0}.png",
+            "protocol": "http",
+            "port": "8090",
+            "url": "/",
+            "allUsers": true,
+            "grantPrivilege": "all",
+            "advanceGrantPrivilege": true
+        }
+    }
+}

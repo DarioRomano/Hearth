@@ -1,0 +1,25 @@
+# Shared by the package scripts. DSM sets SYNOPKG_PKGDEST (the installed
+# files) and SYNOPKG_PKGVAR (data kept across upgrades).
+PKGDEST="${SYNOPKG_PKGDEST:-/var/packages/hearth/target}"
+PKGVAR="${SYNOPKG_PKGVAR:-/var/packages/hearth/var}"
+BIN="$PKGDEST/bin/hearth"
+DATA="$PKGVAR/data"
+ENVFILE="$PKGVAR/hearth.env"
+PIDFILE="$PKGVAR/hearth.pid"
+LOGFILE="$PKGVAR/hearth.log"
+PORT=8090
+
+# Picks the server binary for this NAS's processor.
+select_binary() {
+    case "$(uname -m)" in
+        x86_64|amd64) arch=amd64 ;;
+        aarch64|arm64) arch=arm64 ;;
+        armv7*|armv8l) arch=armv7 ;;
+        *) echo "Hearth doesn't support this processor ($(uname -m))." >&2; return 1 ;;
+    esac
+    if [ -f "$PKGDEST/bin/hearth-$arch" ]; then
+        mv -f "$PKGDEST/bin/hearth-$arch" "$BIN" && chmod 755 "$BIN"
+        rm -f "$PKGDEST"/bin/hearth-*
+    fi
+    [ -x "$BIN" ]
+}

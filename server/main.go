@@ -8,10 +8,10 @@ import (
 	"log"
 	"os"
 
-	"github.com/darioromano/sturdy-waffle/server/hearth"
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
+	"hearth/hearth"
 )
 
 // The web app's production build (web/dist), copied here before `go build`.
@@ -20,7 +20,8 @@ import (
 var webdist embed.FS
 
 func main() {
-	app := pocketbase.New()
+	// Never dev mode (SQL logging), even when the binary runs from a temp folder.
+	app := pocketbase.NewWithConfig(pocketbase.Config{DefaultDev: false})
 	hearth.Register(app, hearth.ConfigFromEnv())
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {

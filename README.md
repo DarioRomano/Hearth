@@ -39,129 +39,152 @@ stays at home.
     text recognition and a heuristic parser). Free and offline, but less
     accurate. The web app needs the key to scan.
 
-## Run it on your NAS
+## Install on a Synology NAS
 
-You need a NAS (or any always-on computer) that runs Docker: Synology
-(Container Manager), QNAP (Container Station), Unraid, TrueNAS, or plain Linux.
-Both x86 and ARM work.
+Hearth comes as a regular Synology package: no Docker, no command line. It
+needs DSM 7.0 or later and works on Intel/AMD and ARM models. The project's
+website (GitHub Pages, built from `site/`) has the same steps with pictures.
 
-1. Copy this repository to the NAS (for example `git clone`, or download the
-   ZIP and unpack it into a shared folder).
-2. In that folder, create a file called `.env` from `.env.example`:
+1. Download `hearth.spk` from the website, or build it yourself (see
+   [Build the packages](#build-the-packages)).
+2. In DSM, open **Package Center → Settings**. Under **Trust Level**, choose
+   **Any publisher**. Hearth isn't signed by Synology, so DSM asks for this once.
+3. Click **Manual Install**, choose `hearth.spk`, and confirm the warning about
+   third-party packages.
+4. The installer asks for:
+   - an **admin email and password** for Hearth's admin page (see below).
+     They're separate from your Synology account;
+   - optionally an **Anthropic API key**, for reading recipe photos with Claude
+     (see [Recipe scanning](#recipe-scanning-with-claude)). You can add it later.
+5. Click **Open** in Package Center, or go to `http://<your-nas>:8090`, for
+   example `http://192.168.1.20:8090`. Create your account, start a household,
+   and share the invite code (Household page) with everyone else.
 
-   ```sh
-   cp .env.example .env
-   ```
-
-   Fill in `ANTHROPIC_API_KEY` if you want Claude to read recipe photos (see
-   [Recipe scanning](#recipe-scanning-with-claude)). Leave it empty otherwise.
-
-3. Build and start it:
-
-   ```sh
-   docker compose up -d --build
-   ```
-
-   On Synology you can instead create a *Project* in Container Manager and
-   point it at the folder; it picks up `docker-compose.yml`.
-
-4. Open `http://<your-nas>:8090` on your PC, for example
-   `http://192.168.1.20:8090`. Create your account, start a household, and
-   share the invite code (Household page) with everyone else.
-
-5. Once everyone has an account, set `HEARTH_ALLOW_SIGNUP=false` in `.env`
-   and run `docker compose up -d` again, so nobody else can sign up.
+If DSM's firewall is on, allow **Hearth** (port 8090) under **Control Panel →
+Security → Firewall**. Hearth also adds a shortcut to the DSM main menu.
 
 ### The admin page
 
 Hearth is built on [PocketBase](https://pocketbase.io), which comes with an
-admin dashboard at `http://<your-nas>:8090/_/`. Use it to reset someone's
-password, look at the raw data, or make backups. Create the admin account
-once:
+admin page at `http://<your-nas>:8090/_/`. Sign in with the admin email and
+password from the installer. There you can:
+
+- **reset someone's password:** Collections → users;
+- **change settings:** Collections → settings. `anthropic_api_key` turns on
+  recipe scanning with Claude; tick `signup_closed` once everyone has an
+  account, so nobody else can sign up;
+- **make backups:** Settings → Backups, now or on a schedule. Download them to
+  keep them with your other backups.
+
+### Updating
+
+Download the new `hearth.spk` and install it with **Manual Install** again.
+Your data and settings are kept; database changes are applied when Hearth
+starts.
+
+### Uninstalling
+
+Uninstalling deletes all of Hearth's data (lists, recipes, notes, photos).
+Download a backup from the admin page first if you might want it back.
+
+### Where things are
+
+The package keeps its data in DSM's folder for package data
+(`/var/packages/hearth/var`): the database and photos in `data/`, the log in
+`hearth.log`, and the installer's settings in `hearth.env`. Settings changed
+on the admin page win over `hearth.env`.
+
+## Using Hearth away from home
+
+**QuickConnect doesn't work for Hearth.** QuickConnect only carries Synology's
+own apps (DSM, Photos, Drive, ...); Synology doesn't let other packages use it.
+Two ways that do work:
+
+**Your own synology.me address (HTTPS, set up in DSM).** Needs one port
+forwarded on your router.
+
+1. **Control Panel → External Access → DDNS → Add**: provider *Synology*, a
+   name such as `ourhome.synology.me`, and tick *Get a certificate from Let's
+   Encrypt*.
+2. **Control Panel → Login Portal → Advanced → Reverse Proxy → Create**:
+   source HTTPS, `ourhome.synology.me`, port `8443`; destination HTTP,
+   `localhost`, port `8090`. Under *Custom Header*, choose *Create → WebSocket*.
+3. Forward TCP port `8443` on your router to the NAS (DSM can do it under
+   *External Access → Router Configuration* if your router supports UPnP), and
+   allow 8443 in DSM's firewall if it's on.
+4. Use `https://ourhome.synology.me:8443` in the browser and as the server
+   address in the app, at home and away. Then close sign-up on the admin page.
+
+**Tailscale (no router changes).** Install Tailscale from Package Center and on
+each phone, signed in to the same account, and use the NAS's Tailscale address
+(for example `100.101.102.103:8090`) as the server address. Nothing is exposed
+to the internet.
+
+Don't forward port 8090 itself: it's plain HTTP.
+
+## Recipe scanning with Claude
+
+Get an API key at <https://console.anthropic.com> and enter it in the installer
+or on the admin page (Collections → settings → `anthropic_api_key`). The key
+stays on the NAS; phones and browsers never see it. Scanned photos are sent
+from the NAS to Anthropic's API and billed to that key (a scan typically costs
+a few cents).
+
+The Household page on the web and in the app shows whether scanning with Claude
+is on. Without a key, the Android app reads photos on the phone instead.
+
+## The Android app
+
+Download `hearth.apk` from the website on the phone and open it; Android asks
+you to allow installing apps from your browser. It needs Android 9 or later.
+
+On the sign-in screen, enter the **Hearth server** address, the same one you
+use in the browser without `http://`, for example `192.168.1.20:8090` (or your
+synology.me or Tailscale address). Then sign in with the account you made on
+the web, or create one.
+
+The app needs to reach the server to save changes. When it can't, it shows a
+banner and keeps showing what it last loaded.
+
+## Other NAS: Docker
+
+On any NAS or always-on computer with Docker (QNAP, Unraid, TrueNAS, Linux, or
+Synology's Container Manager):
 
 ```sh
+cp .env.example .env          # optionally add ANTHROPIC_API_KEY
+docker compose up -d --build
 docker exec -u hearth hearth hearth superuser upsert you@example.com 'a-long-password' --dir=/data
 ```
 
-### Settings
-
-Set these in `.env`, then run `docker compose up -d` to apply them.
+Then open `http://<your-nas>:8090`. Data is in `hearth-data/` next to
+`docker-compose.yml`; back it up with your NAS backups. To update: `git pull`
+and `docker compose up -d --build`. The settings in `.env`:
 
 | Variable | Default | What it does |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | *(empty)* | Turns on recipe scanning with Claude. |
 | `HEARTH_ALLOW_SIGNUP` | `true` | `false` stops new accounts from being created. |
 
-To use a port other than 8090, change the left side of `"8090:8090"` in
-`docker-compose.yml`.
-
-### Backups
-
-Everything Hearth stores (the database and recipe photos) is in the
-`hearth-data` folder next to `docker-compose.yml`. Include it in your NAS
-backups (Hyper Backup, snapshots, etc.). For a consistent copy, either stop
-the container first (`docker compose stop`) or use **Settings → Backups** on
-the admin page, which writes a ZIP into `hearth-data/backups`.
-
-### Updating
-
-```sh
-git pull
-docker compose up -d --build
-```
-
-Database changes are applied automatically at start-up.
-
-### Using Hearth away from home
-
-The server speaks plain HTTP, which is fine on your home network. **Don't
-forward port 8090 to the internet.** To use Hearth when you're out (say,
-in the supermarket), use a VPN into your home network:
-
-- [Tailscale](https://tailscale.com) is the easiest: install it on the NAS
-  (Synology and QNAP have packages) and on your phone, then use the NAS's
-  Tailscale address, e.g. `100.101.102.103:8090`, as the server address.
-- Or your router's or NAS's built-in VPN server (WireGuard, OpenVPN).
-
-If you'd rather expose it publicly, put it behind a reverse proxy with HTTPS
-(Synology's *Login Portal → Reverse Proxy*, Caddy, Nginx Proxy Manager) and
-turn off sign-up.
-
-## Recipe scanning with Claude
-
-Get an API key at <https://console.anthropic.com> and put it in `.env` as
-`ANTHROPIC_API_KEY`. The key stays on the NAS; phones and browsers never see
-it. Scanned photos are sent from the NAS to Anthropic's API and billed to that
-key (a scan typically costs a few cents).
-
-The Household page on the web and in the app shows whether scanning with Claude
-is on.
-
-## The Android app
-
-### Build it
-
-Open the folder in Android Studio, or from the command line (JDK 17+ and the
-Android SDK with platform 37.2):
-
-```sh
-./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
-```
-
-Install the APK on each phone (allow installing from unknown sources). It
-needs Android 9 or later.
-
-### Sign in
-
-On the sign-in screen, enter the **Hearth server** address, the same one
-you use in the browser without `http://`, for example `192.168.1.20:8090`
-(or the Tailscale address). Then sign in with the account you made on the
-web, or create one.
-
-The app needs to reach the server to save changes. When it can't (you're out
-without the VPN), it shows a banner and keeps showing what it last loaded.
+The admin page's settings collection works here too and wins over `.env`.
 
 ## Develop
+
+### Build the packages
+
+```sh
+synology/build.sh                 # dist/hearth-<version>.spk (needs Node, Go, Python 3 + Pillow)
+./gradlew assembleRelease         # app/build/outputs/apk/release/app-release.apk (JDK 17+, Android SDK 37.2)
+```
+
+The Synology package bundles the server for x86-64, ARM64 and ARMv7; the
+installer keeps the one that fits. The release APK is shrunk and signed with
+the debug key so it installs directly; use your own key for a store release.
+The workflow in `.github/workflows/pages.yml` builds both and publishes them
+with the website in `site/` to GitHub Pages (enable it once under Settings →
+Pages → Source: GitHub Actions). The version is in `VERSION`.
+
+### Run it locally
 
 ```
 server/          Go: PocketBase with Hearth's schema, access rules and routes
@@ -211,6 +234,7 @@ items        list, name, quantity, checked, added_by, recipe_title
 notes        household, owner, title, body, shared, pinned
 recipes      household, title, description, servings, ingredients[], steps[], tags[], source, photo, created_by
 pantry       household, name, key, out_of_stock, flagged_by, flagged_at   (key: normalised name, unique per household)
+settings     anthropic_api_key, signup_closed   (one record; admin only)
 ```
 
 ## Not done yet

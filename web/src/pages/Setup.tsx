@@ -41,7 +41,7 @@ export function SetupPage() {
         <h2>Welcome, {user?.name || 'there'}</h2>
         <form className="stack" onSubmit={(e) => run(e, () => hearth('/household', { name }))}>
           <h3>Start a household</h3>
-          <input className="field" placeholder="Name, e.g. The Romanos" value={name} onChange={(e) => setName(e.target.value)} required aria-label="Household name" />
+          <input className="field" placeholder="Name, e.g. Maple Street" value={name} onChange={(e) => setName(e.target.value)} required aria-label="Household name" />
           <button className="btn" disabled={busy}>Create household</button>
         </form>
         <form className="stack" onSubmit={(e) => run(e, () => hearth('/join', { code }))}>

@@ -1,0 +1,12 @@
+[
+    {
+        "step_title": "This deletes Hearth's data",
+        "items": [
+            {
+                "type": "textfield",
+                "desc": "Uninstalling removes Hearth together with all its lists, recipes, notes and photos. To keep them, first make a backup on Hearth's admin page (http://<your NAS>:8090/_/, Settings, Backups) and download it. Upgrading to a new version keeps your data.",
+                "subitems": []
+            }
+        ]
+    }
+]

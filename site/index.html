@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hearth: shopping lists, recipes and notes for your household</title>
+  <meta name="description" content="Hearth runs on your Synology NAS: shared shopping lists, a recipe book you fill by photographing recipes, notes, and a list of what ran out. Your data stays at home." />
+  <meta name="theme-color" content="#4B2142" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <style>
+    @font-face { font-family: 'Shantell'; src: url(fonts/shantell.woff2) format('woff2'); font-weight: 300 800; font-display: swap; }
+    @font-face { font-family: 'Atkinson'; src: url(fonts/atkinson.woff2) format('woff2'); font-weight: 200 800; font-display: swap; }
+    :root {
+      --plum: #4b2142; --paper: #fff6ee; --ink: #2b1b24; --muted: #76616b; --line: #f0ddd2; --blush: #f9e4d8;
+      --butter: #f7c948; --butter-soft: #fdeba8; --tomato: #ee6a4c; --tomato-soft: #fbd3c8; --radish: #f49ac1;
+      --radish-soft: #fcd9e8; --orange: #f59b4c; --orange-soft: #fde0c2; --lilac: #c3a3ee; --lilac-soft: #ebdffb;
+      --peach-soft: #ffe3d4; --leaf: #7cc08f;
+      --display: 'Shantell', 'Comic Neue', system-ui, sans-serif;
+      --body: 'Atkinson', 'Segoe UI', system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 18px/1.6 var(--body); -webkit-font-smoothing: antialiased; }
+    h1, h2, h3 { font-family: var(--display); line-height: 1.1; margin: 0; font-variation-settings: 'INFM' 50; }
+    h2 { font-size: clamp(2rem, 4vw, 2.8rem); font-weight: 800; font-variation-settings: 'INFM' 70, 'BNCE' 30; margin-bottom: 18px; }
+    h3 { font-size: 1.3rem; font-weight: 700; margin-bottom: 6px; }
+    p { margin: 0 0 12px; }
+    a { color: var(--plum); font-weight: 700; }
+    code { background: var(--blush); padding: 1px 7px; border-radius: 6px; font-size: 0.9em; }
+    :focus-visible { outline: 3px solid var(--lilac); outline-offset: 3px; border-radius: 6px; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+    section { padding: 64px 0; }
+    .narrow { max-width: 70ch; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 10px; padding: 14px 22px; border-radius: 14px;
+      border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); background: var(--butter); color: var(--ink);
+      font-weight: 800; text-decoration: none; font-size: 1.05rem; transition: transform 0.08s, box-shadow 0.08s;
+    }
+    .btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+    .btn.white { background: #fff; }
+    .btn small { font-weight: 500; opacity: 0.75; }
+
+    /* Hero */
+    .hero { position: relative; overflow: hidden; background: var(--plum); color: #fff; padding: 72px 0 84px; }
+    .hero .word {
+      font-family: var(--display); font-weight: 800; color: var(--butter); line-height: 0.85;
+      font-size: clamp(5rem, 16vw, 11rem); font-variation-settings: 'INFM' 100, 'BNCE' 70; margin: 0 0 22px;
+    }
+    .hero p.lead { font-size: clamp(1.2rem, 2.4vw, 1.5rem); max-width: 34ch; margin-bottom: 30px; }
+    .hero .ctas { display: flex; flex-wrap: wrap; gap: 16px; }
+    .hero .fine { margin-top: 22px; opacity: 0.85; font-size: 0.95rem; }
+    .hero .magnets svg { position: absolute; filter: drop-shadow(5px 6px 0 rgba(0, 0, 0, 0.25)); }
+    .hero .magnets .steam { stroke: var(--paper); }
+    @media (max-width: 760px) { .hero .magnets { display: none; } }
+
+    /* Screenshots */
+    .shots img { width: 100%; height: auto; border: 2px solid var(--ink); border-radius: 18px; box-shadow: 6px 6px 0 var(--blush); background: #fff; }
+    .shots figure { margin: 0 0 36px; }
+    .shots figcaption { color: var(--muted); margin-top: 10px; }
+
+    /* Features: sticky notes */
+    .notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 34px 26px; margin-top: 30px; }
+    .note {
+      position: relative; padding: 26px 22px 18px; border: 2px solid var(--ink); border-radius: 4px;
+      box-shadow: 4px 5px 0 rgba(43, 27, 36, 0.16); transform: rotate(-1deg);
+    }
+    .note:nth-child(2n) { transform: rotate(1deg); }
+    .note:nth-child(3n) { transform: rotate(-0.4deg); }
+    .note::before {
+      content: ''; position: absolute; top: -11px; left: 50%; width: 86px; height: 22px; margin-left: -43px;
+      background: rgba(255, 255, 255, 0.6); border: 1px solid rgba(43, 27, 36, 0.15); transform: rotate(-3deg);
+    }
+    .note p { margin: 0; }
+    .butter { background: var(--butter-soft); } .tomato { background: var(--tomato-soft); } .radish { background: var(--radish-soft); }
+    .orange { background: var(--orange-soft); } .lilac { background: var(--lilac-soft); } .peach { background: var(--peach-soft); }
+
+    /* Steps */
+    .card { background: #fff; border: 2px solid var(--ink); border-radius: 22px; padding: 30px 32px; box-shadow: 6px 6px 0 var(--butter); }
+    .card + .card { margin-top: 28px; }
+    .card.lilac-shadow { box-shadow: 6px 6px 0 var(--lilac); }
+    .card.radish-shadow { box-shadow: 6px 6px 0 var(--radish); }
+    ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 18px 0 0; display: flex; flex-direction: column; gap: 18px; }
+    ol.steps > li { counter-increment: step; display: grid; grid-template-columns: 48px 1fr; }
+    ol.steps > li::before {
+      content: counter(step); font-family: var(--display); font-weight: 800; font-size: 1.15rem; width: 36px; height: 36px;
+      border-radius: 50%; display: grid; place-items: center; background: var(--butter); border: 2px solid var(--ink);
+    }
+    ol.steps > li:nth-child(3n + 2)::before { background: var(--lilac); }
+    ol.steps > li:nth-child(3n)::before { background: var(--radish); }
+    .path { font-weight: 700; }
+    .tip { background: var(--blush); border-radius: 12px; padding: 12px 16px; margin-top: 14px; font-size: 0.95rem; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 24px; }
+    .two .card + .card { margin-top: 0; }
+    @media (max-width: 820px) { .two { grid-template-columns: 1fr; } }
+    details { border-top: 2px dashed var(--line); padding: 14px 0; }
+    details summary { cursor: pointer; font-weight: 800; font-size: 1.1rem; }
+    details p { margin-top: 10px; }
+    footer { padding: 40px 0 60px; color: var(--muted); font-size: 0.95rem; }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="magnets" aria-hidden="true">
+      <svg width="120" height="120" viewBox="0 0 96 96" style="top: 50%; right: 38%; transform: rotate(-12deg)"><path stroke="#2b1b24" stroke-width="2.5" stroke-linejoin="round" fill="#f7c948" d="M18 50c0-16 14-28 30-28s30 12 30 28-14 26-30 26-30-10-30-26z"/><path stroke="#2b1b24" stroke-width="2.5" stroke-linejoin="round" fill="#7cc08f" d="M48 22c2-8 10-12 18-10-2 8-10 12-18 10z"/><path stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" d="M32 40c3-4 8-7 12-7"/></svg>
+      <svg width="150" height="150" viewBox="0 0 96 96" style="top: 12%; right: 6%; transform: rotate(16deg)"><path stroke="#2b1b24" stroke-width="2.5" stroke-linejoin="round" fill="#7cc08f" d="M64 30c2-10 10-14 16-12-2 6-8 12-16 12zM62 28c-6-8-4-16 2-20 4 6 2 14-2 20z"/><path stroke="#2b1b24" stroke-width="2.5" stroke-linejoin="round" fill="#f59b4c" d="M66 32c-4-4-12-4-18 2L18 80c-2 3 1 6 4 4l42-34c6-6 6-14 2-18z"/><path stroke="#2b1b24" stroke-width="2.5" stroke-linecap="round" fill="none" d="M44 44l6 4M36 56l5 3M30 66l4 3"/></svg>
+      <svg width="140" height="140" viewBox="0 0 96 96" style="bottom: 12%; right: 14%; transform: rotate(8deg)"><path class="steam" stroke-width="2.5" stroke-linecap="round" fill="none" d="M38 30c-4-5 4-8 0-14M50 30c-4-5 4-8 0-14M62 30c-4-5 4-8 0-14"/><path stroke="#2b1b24" stroke-width="2.5" stroke-linejoin="round" fill="#ee6a4c" d="M20 42h56v20c0 9-7 16-16 16H36c-9 0-16-7-16-16z"/><path stroke="#2b1b24" stroke-width="2.5" fill="#ee6a4c" d="M16 38h64v6H16z"/><path stroke="#2b1b24" stroke-width="2.5" stroke-linecap="round" d="M20 50h-6M76 50h6"/><path stroke="#fff6ee" stroke-width="3" stroke-linecap="round" d="M30 52v10"/></svg>
+      <svg width="80" height="80" viewBox="0 0 96 96" style="bottom: 40%; right: 36%; transform: rotate(20deg)"><path stroke="#2b1b24" stroke-width="2.5" stroke-linejoin="round" fill="#fff" d="M48 14c12 0 24 22 24 38s-11 28-24 28-24-12-24-28 12-38 24-38z"/></svg>
+    </div>
+    <div class="wrap">
+      <h1 class="word">hearth</h1>
+      <p class="lead">Shopping lists, recipes and notes for everyone you cook and shop with. It runs on your own Synology NAS, so your data stays at home.</p>
+      <div class="ctas">
+        <a class="btn" href="download/hearth.spk" download>Download for Synology <small>.spk, version @VERSION@</small></a>
+        <a class="btn white" href="download/hearth.apk" download>Android app <small>.apk</small></a>
+      </div>
+      <p class="fine">Free and open source. Works in any browser on your PC, and on Android phones.</p>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="wrap">
+        <h2>What it does</h2>
+        <div class="notes">
+          <div class="note butter"><h3>One household</h3><p>Start a household and invite people with a six-letter code. Everyone sees the same lists, recipes and notes, live.</p></div>
+          <div class="note lilac"><h3>Shopping lists</h3><p>As many as you like, shared or private. Type "2 l milk" and the amount is split out. Tick things into the basket as you go.</p></div>
+          <div class="note radish"><h3>Ran out</h3><p>Flag the coffee when it's gone. It sits on top of every shopping list until someone buys it.</p></div>
+          <div class="note orange"><h3>Recipe book</h3><p>Search recipes and filter by tags. Tick the ingredients you need and add them to a list; things you have at home are left off.</p></div>
+          <div class="note peach"><h3>Scan recipes</h3><p>Photograph a cookbook page or a handwritten card. Hearth copies out the ingredients and steps and suggests tags.</p></div>
+          <div class="note tomato"><h3>Notes</h3><p>Meal plans, the plumber's number, what the kids won't eat this week. Pin the important ones.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="shots" style="padding-top: 0">
+      <div class="wrap">
+        <h2>Have a look</h2>
+        <figure>
+          <img src="web.png" alt="Hearth in a browser: sign-in, a shopping list with what ran out on a sticky note, the recipe book, a recipe, notes and the ran-out page" loading="lazy" />
+          <figcaption>In the browser on your PC.</figcaption>
+        </figure>
+        <figure>
+          <img src="android.png" alt="Hearth on Android: sign-in, lists, a shopping list, recipes, a recipe, ran out, notes and the household page" loading="lazy" />
+          <figcaption>On an Android phone.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="install" style="background: var(--blush)">
+      <div class="wrap">
+        <h2>Install it on your Synology</h2>
+        <p class="narrow">Hearth installs like any other package, without Docker. You need DSM 7.0 or later; it works on Intel/AMD and ARM models.</p>
+        <div class="card">
+          <ol class="steps">
+            <li><div><strong>Download</strong> <a href="download/hearth.spk" download>hearth.spk</a> to your PC.</div></li>
+            <li><div>In DSM, open <span class="path">Package Center</span>, then <span class="path">Settings</span>. Under <span class="path">Trust Level</span>, choose <span class="path">Any publisher</span> and click OK. Hearth isn't signed by Synology, so DSM asks for this once.</div></li>
+            <li><div>Click <span class="path">Manual Install</span> (top right), choose <code>hearth.spk</code> and click Next. Confirm the warning about third-party packages.</div></li>
+            <li><div>The installer asks for an <strong>admin email and password</strong>. They're for Hearth's admin page, where you reset passwords, change settings and make backups. Pick something you'll remember; it's separate from your Synology login.</div></li>
+            <li><div>Optionally paste an <strong>Anthropic API key</strong> to read recipe photos with Claude (get one at <a href="https://console.anthropic.com">console.anthropic.com</a>; a scan costs a few cents). You can skip this and add it later.</div></li>
+            <li><div>When it's done, click <span class="path">Open</span> in Package Center, or go to <code>http://&lt;your-nas&gt;:8090</code> on your PC, for example <code>http://192.168.1.20:8090</code>. Create your account, start a household, and share the invite code on the Household page with the others.</div></li>
+          </ol>
+          <p class="tip">If DSM's firewall is on, allow <strong>Hearth</strong> (port 8090) under <span class="path">Control Panel, Security, Firewall</span>.</p>
+        </div>
+
+        <div class="two">
+          <div class="card lilac-shadow">
+            <h3>On your phone</h3>
+            <ol class="steps">
+              <li><div>Download <a href="download/hearth.apk" download>hearth.apk</a> on the phone and open it. Android asks you to allow installing apps from your browser; allow it.</div></li>
+              <li><div>Open Hearth and enter the server address, like in the browser but without <code>http://</code>: for example <code>192.168.1.20:8090</code>.</div></li>
+              <li><div>Sign in with the account you made, or create one.</div></li>
+            </ol>
+          </div>
+          <div class="card radish-shadow">
+            <h3>The admin page</h3>
+            <p>Go to <code>http://&lt;your-nas&gt;:8090/_/</code> and sign in with the admin email and password from the installer. There you can:</p>
+            <ul>
+              <li><strong>Reset a password:</strong> Collections, users, pick the person.</li>
+              <li><strong>Add or change the Anthropic key,</strong> or <strong>stop new sign-ups</strong> once everyone has joined: Collections, settings.</li>
+              <li><strong>Back up:</strong> Settings, Backups. Download the backup to keep it safe.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="away">
+      <div class="wrap narrow">
+        <h2>Using it away from home</h2>
+        <p><strong>Can I use QuickConnect?</strong> Unfortunately not. QuickConnect only carries Synology's own apps (DSM, Photos, Drive and so on), and Synology doesn't let other packages use it. There are two good ways to reach Hearth from the supermarket instead:</p>
+
+        <div class="card">
+          <h3>Option 1: your own synology.me address</h3>
+          <p>Free with your Synology account and set up entirely in DSM. Your router needs to forward one port to the NAS.</p>
+          <ol class="steps">
+            <li><div><span class="path">Control Panel, External Access, DDNS</span>: click Add, choose <strong>Synology</strong> as the provider and pick a name, for example <code>ourhome.synology.me</code>. Tick <strong>Get a certificate from Let's Encrypt</strong>.</div></li>
+            <li><div><span class="path">Control Panel, Login Portal, Advanced, Reverse Proxy</span>: click Create. Source: HTTPS, hostname <code>ourhome.synology.me</code>, port <code>8443</code>. Destination: HTTP, <code>localhost</code>, port <code>8090</code>. Under Custom Header, click Create, then WebSocket. Save.</div></li>
+            <li><div>On your router, forward TCP port <code>8443</code> to the NAS (DSM can do this for you under <span class="path">External Access, Router Configuration</span> if your router supports it). If DSM's firewall is on, allow port 8443 too.</div></li>
+            <li><div>Open <code>https://ourhome.synology.me:8443</code> in the browser, and use <code>https://ourhome.synology.me:8443</code> as the server address in the app. It works at home and away.</div></li>
+          </ol>
+          <p class="tip">Once your household has joined, stop new sign-ups on the admin page (Collections, settings), so nobody else can create an account on your server.</p>
+        </div>
+
+        <div class="card lilac-shadow">
+          <h3>Option 2: Tailscale (no router settings)</h3>
+          <p>A private network between your own devices. Install <strong>Tailscale</strong> from Package Center and sign in, then install the Tailscale app on each phone with the same account. Use the NAS's Tailscale address, for example <code>100.101.102.103:8090</code>, as the server address. Nothing is exposed to the internet.</p>
+        </div>
+      </div>
+    </section>
+
+    <section style="background: var(--blush)">
+      <div class="wrap narrow">
+        <h2>Good to know</h2>
+        <details>
+          <summary>Updating to a new version</summary>
+          <p>Download the new <code>hearth.spk</code> from this page and install it with Manual Install, as before. Your lists, recipes and settings are kept. On the phone, install the new <code>hearth.apk</code> over the old one.</p>
+        </details>
+        <details>
+          <summary>Backups</summary>
+          <p>On the admin page, go to Settings, Backups. You can make a backup now or set a schedule. Download the backup file and keep it with your other backups.</p>
+        </details>
+        <details>
+          <summary>Uninstalling</summary>
+          <p>Uninstalling deletes everything in Hearth: lists, recipes, notes and photos. Download a backup first if you might want them back.</p>
+        </details>
+        <details>
+          <summary>Where is my data?</summary>
+          <p>On your NAS, in Hearth's own package folder. Hearth doesn't send anything anywhere, except recipe photos you scan when you've added an Anthropic API key: those go to Anthropic to be read.</p>
+        </details>
+        <details>
+          <summary>Something doesn't work</summary>
+          <p>In Package Center, open Hearth and look at its log. If Hearth doesn't start, check that nothing else on the NAS uses port 8090. If the app can't connect, check the address on the sign-in screen and that the phone is on your home network (or on Tailscale).</p>
+        </details>
+        <details>
+          <summary>Not on Synology?</summary>
+          <p>Hearth also runs as a Docker container on any NAS or always-on computer. The instructions are in the project's README.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>Hearth @VERSION@. Free and open source. Shantell Sans and Atkinson Hyperlegible are used under the SIL Open Font License.</p>
+    </div>
+  </footer>
+</body>
+</html>

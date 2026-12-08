@@ -65,7 +65,7 @@ export function HouseholdPage() {
           <h2>Recipe scanning</h2>
           {config?.scanEnabled
             ? <p>On. Photos are read by Claude using the API key set on the server.</p>
-            : <p className="muted">Off. Set <code>ANTHROPIC_API_KEY</code> on the Hearth container to turn it on. The Android app can still read recipes on the phone.</p>}
+            : <p className="muted">Off. Whoever runs Hearth can add an Anthropic API key on its admin page (<code>/_/</code>, Collections, settings). The Android app can still read recipes on the phone.</p>}
         </section>
 
         <div className="row">

@@ -164,7 +164,7 @@ fun HouseholdScreen() {
                         when (scanOnServer) {
                             true -> "Photos are read by Claude on your Hearth server, which handles handwriting and messy layouts well."
                             false -> "Photos are read on this phone. For more accurate reading and tagging, whoever runs the NAS " +
-                                "can set an Anthropic API key on the Hearth server (see the README)."
+                                "can add an Anthropic API key on Hearth's admin page (Collections, settings)."
                             null -> "Checking the server…"
                         },
                         style = MaterialTheme.typography.bodyMedium,

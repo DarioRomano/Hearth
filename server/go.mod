@@ -1,4 +1,4 @@
-module github.com/darioromano/sturdy-waffle/server
+module hearth
 
 go 1.27
 

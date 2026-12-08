@@ -1,0 +1,26 @@
+#!/bin/sh
+. "$(dirname "$0")/common"
+
+select_binary || exit 1
+mkdir -p "$DATA"
+
+# Settings from the install wizard. Later changes are made on Hearth's admin
+# page (Collections, settings), which wins over this file.
+if [ ! -f "$ENVFILE" ]; then
+    umask 077
+    {
+        echo "HEARTH_ALLOW_SIGNUP=true"
+        if [ -n "$wizard_anthropic_key" ]; then
+            printf 'ANTHROPIC_API_KEY=%s\n' "$(echo "$wizard_anthropic_key" | tr -d '[:space:]')"
+        fi
+    } > "$ENVFILE"
+fi
+
+# The admin account for http://<nas>:8090/_/ (fresh installs only).
+if [ -n "$wizard_admin_email" ] && [ -n "$wizard_admin_password" ]; then
+    "$BIN" superuser upsert "$wizard_admin_email" "$wizard_admin_password" --dir="$DATA" >> "$LOGFILE" 2>&1 || {
+        echo "Couldn't create the admin account. See $LOGFILE" >&2
+        exit 1
+    }
+fi
+exit 0

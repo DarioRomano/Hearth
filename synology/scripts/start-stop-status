@@ -1,0 +1,46 @@
+#!/bin/sh
+. "$(dirname "$0")/common"
+
+running() {
+    [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null
+}
+
+case "$1" in
+    start)
+        running && exit 0
+        mkdir -p "$DATA"
+        # Keep the log from growing forever.
+        if [ -f "$LOGFILE" ] && [ "$(wc -c < "$LOGFILE")" -gt 5000000 ]; then
+            mv -f "$LOGFILE" "$LOGFILE.1"
+        fi
+        if [ -f "$ENVFILE" ]; then
+            set -a; . "$ENVFILE"; set +a
+        fi
+        cd "$PKGVAR" || exit 1
+        nohup "$BIN" serve --http="0.0.0.0:$PORT" --dir="$DATA" >> "$LOGFILE" 2>&1 &
+        echo $! > "$PIDFILE"
+        sleep 1
+        running || { echo "Hearth didn't start. See $LOGFILE" >&2; exit 1; }
+        ;;
+    stop)
+        if running; then
+            pid="$(cat "$PIDFILE")"
+            kill "$pid"
+            i=0
+            while kill -0 "$pid" 2>/dev/null && [ $i -lt 20 ]; do sleep 0.5; i=$((i + 1)); done
+            kill -9 "$pid" 2>/dev/null
+        fi
+        rm -f "$PIDFILE"
+        ;;
+    status)
+        running && exit 0
+        exit 3
+        ;;
+    log)
+        echo "$LOGFILE"
+        ;;
+    *)
+        exit 1
+        ;;
+esac
+exit 0

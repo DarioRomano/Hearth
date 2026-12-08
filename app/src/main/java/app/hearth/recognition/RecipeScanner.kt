@@ -52,7 +52,7 @@ class RecipeScanner(
         val recipe = OnDeviceRecipeRecognizer().recognize(bitmap)
         return Result(
             recipe.toRecipe(),
-            "Read on the phone. Set up Claude on the Hearth server for more accurate reading and tagging.",
+            "Read on the phone. For more accurate reading and tagging, add an Anthropic API key on Hearth's admin page.",
             jpeg,
         )
     }

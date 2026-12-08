@@ -13,7 +13,8 @@ import (
 	"github.com/pocketbase/pocketbase/tools/types"
 )
 
-// Config comes from the environment, see README.
+// Config comes from the environment, see README. The settings collection on
+// the admin page can override it (see settings.go).
 type Config struct {
 	AnthropicAPIKey string
 	AllowSignup     bool
@@ -28,12 +29,13 @@ func ConfigFromEnv() Config {
 
 // Register adds Hearth's hooks and /api/hearth routes to the app.
 func Register(app core.App, cfg Config) {
-	register(app, cfg, newScanner(cfg.AnthropicAPIKey))
+	register(app, cfg, newScanner)
 }
 
-func register(app core.App, cfg Config, scanner recognizer) {
+func register(app core.App, cfg Config, scanners func(apiKey string) recognizer) {
+	settings := &settingsState{cfg: cfg, newScanner: scanners}
 	app.OnRecordCreateRequest("users").BindFunc(func(e *core.RecordRequestEvent) error {
-		if !cfg.AllowSignup && !e.HasSuperuserAuth() {
+		if !settings.signupOpen(e.App) && !e.HasSuperuserAuth() {
 			return e.ForbiddenError("Sign-ups are turned off on this server. Ask the owner to create your account.", nil)
 		}
 		return e.Next()
@@ -44,8 +46,8 @@ func register(app core.App, cfg Config, scanner recognizer) {
 
 		g.GET("/config", func(e *core.RequestEvent) error {
 			return e.JSON(http.StatusOK, map[string]any{
-				"scanEnabled":   scanner != nil,
-				"signupEnabled": cfg.AllowSignup,
+				"scanEnabled":   settings.scannerFor(e.App) != nil,
+				"signupEnabled": settings.signupOpen(e.App),
 			})
 		})
 
@@ -59,7 +61,7 @@ func register(app core.App, cfg Config, scanner recognizer) {
 		auth.POST("/pantry/flag", flagRanOut)
 		auth.POST("/pantry/bought", markBought)
 		auth.POST("/pantry/staple", addStaple)
-		auth.POST("/scan", func(e *core.RequestEvent) error { return scanRecipe(e, scanner) })
+		auth.POST("/scan", func(e *core.RequestEvent) error { return scanRecipe(e, settings.scannerFor(e.App)) })
 		return se.Next()
 	})
 }

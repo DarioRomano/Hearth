@@ -1,0 +1,48 @@
+[
+    {
+        "step_title": "Your Hearth admin account",
+        "items": [
+            {
+                "type": "textfield",
+                "desc": "Hearth has an admin page (http://<your NAS>:8090/_/) for resetting passwords, changing settings and making backups. Choose the email and password you'll sign in to it with. This is separate from your Synology account and from the Hearth account you'll use day to day.",
+                "subitems": [
+                    {
+                        "key": "wizard_admin_email",
+                        "desc": "Admin email",
+                        "validator": {
+                            "allowBlank": false,
+                            "regex": { "expr": "/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/", "errorText": "Enter an email address." }
+                        }
+                    }
+                ]
+            },
+            {
+                "type": "password",
+                "subitems": [
+                    {
+                        "key": "wizard_admin_password",
+                        "desc": "Admin password",
+                        "validator": { "allowBlank": false, "minLength": 10, "errorText": "Use at least 10 characters." }
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "step_title": "Recipe scanning (optional)",
+        "items": [
+            {
+                "type": "textfield",
+                "desc": "With an Anthropic API key, Hearth reads photographed recipes with Claude, including handwriting. Photos you scan are sent to Anthropic and billed to the key, usually a few cents each. Leave this empty to skip it; the Android app can still read recipes on the phone. You can add or change the key later on the admin page, under Collections, settings.",
+                "subitems": [
+                    {
+                        "key": "wizard_anthropic_key",
+                        "desc": "Anthropic API key",
+                        "emptyText": "sk-ant-...",
+                        "validator": { "allowBlank": true }
+                    }
+                ]
+            }
+        ]
+    }
+]

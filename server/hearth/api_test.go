@@ -26,15 +26,26 @@ func (f *fakeScanner) Recognize(_ context.Context, img []byte, tags []string) (*
 		Ingredients: []Ingredient{{"6", "eggs"}}, Steps: []string{"Cook."}}, nil
 }
 
-// server starts Hearth on a fresh, empty database.
+// server starts Hearth on a fresh, empty database. With a scanner, the
+// environment is set up as if an API key were configured.
 func server(t *testing.T, scanner recognizer, cfg Config) *httptest.Server {
+	t.Helper()
+	if scanner != nil && cfg.AnthropicAPIKey == "" {
+		cfg.AnthropicAPIKey = "from-env"
+	}
+	_, srv := serverWithApp(t, func(string) recognizer { return scanner }, cfg)
+	return srv
+}
+
+// serverWithApp also returns the app, for changing settings as the admin would.
+func serverWithApp(t *testing.T, scanners func(string) recognizer, cfg Config) (core.App, *httptest.Server) {
 	t.Helper()
 	app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{DataDir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(app.Cleanup)
-	register(app, cfg, scanner)
+	register(app, cfg, scanners)
 	router, err := apis.NewRouter(app)
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +61,7 @@ func server(t *testing.T, scanner recognizer, cfg Config) *httptest.Server {
 	}
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
-	return srv
+	return app, srv
 }
 
 type client struct {
@@ -250,6 +261,39 @@ func TestScanDisabledAndSignupOff(t *testing.T) {
 	closed := server(t, nil, Config{AllowSignup: false})
 	(&client{t: t, base: closed.URL}).must(403, "POST", "/api/collections/users/records", map[string]any{
 		"email": "x@example.com", "password": "secret123", "passwordConfirm": "secret123",
+	})
+}
+
+// The owner can change settings on the admin page; they win over the environment.
+func TestSettingsCollection(t *testing.T) {
+	var gotKey string
+	app, srv := serverWithApp(t, func(key string) recognizer { gotKey = key; return &fakeScanner{} }, Config{AllowSignup: true})
+	anon := &client{t: t, base: srv.URL}
+	if cfg := anon.must(200, "GET", "/api/hearth/config", nil); cfg["scanEnabled"] != false || cfg["signupEnabled"] != true {
+		t.Fatalf("defaults: %v", cfg)
+	}
+	alice := signUp(t, srv.URL, "Alice")
+	// Members can't read or change server settings.
+	alice.deny("GET", "/api/collections/settings/records", nil)
+
+	rec, err := app.FindFirstRecordByFilter("settings", "id != ''")
+	if err != nil {
+		t.Fatal(err)
+	}
+	alice.deny("PATCH", "/api/collections/settings/records/"+rec.Id, map[string]any{"signup_closed": true})
+	rec.Set("anthropic_api_key", " sk-test ")
+	rec.Set("signup_closed", true)
+	if err := app.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	if cfg := anon.must(200, "GET", "/api/hearth/config", nil); cfg["scanEnabled"] != true || cfg["signupEnabled"] != false {
+		t.Errorf("after settings: %v", cfg)
+	}
+	if gotKey != "sk-test" {
+		t.Errorf("scanner built with key %q", gotKey)
+	}
+	anon.must(403, "POST", "/api/collections/users/records", map[string]any{
+		"email": "y@example.com", "password": "secret123", "passwordConfirm": "secret123",
 	})
 }
 

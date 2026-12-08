@@ -56,7 +56,7 @@ class ScreenshotTest {
         waitFor("Sign in")
         shot("01-sign-in")
 
-        runBlocking { app.container.auth.signIn(url, "dario@example.com", "password123") }
+        runBlocking { app.container.auth.signIn(url, "alex@example.com", "password123") }
         waitFor("Weekly shop")
         shot("02-lists")
         compose.onNode(hasText("Weekly shop")).performClick()

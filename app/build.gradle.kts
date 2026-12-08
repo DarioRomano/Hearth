@@ -20,8 +20,14 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Shrunk, and signed with the debug key so it can be installed directly
+            // (the download page offers this APK). Use your own key for a store release.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("debug")
+            // Phones are ARM; the x86 builds of the text-recognition library are for emulators only.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
     }
     compileOptions {

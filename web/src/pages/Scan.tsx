@@ -49,8 +49,7 @@ export function ScanPage() {
         <div className="notice stack" style={{ maxWidth: '68ch' }}>
           <p><strong>Recipe scanning isn't set up on this server.</strong></p>
           <p>
-            Scanning sends the photo to Claude, which needs an Anthropic API key. Whoever runs the NAS can add one
-            by setting <code>ANTHROPIC_API_KEY</code> in the Hearth container and restarting it (see the README).
+            Scanning sends the photo to Claude, which needs an Anthropic API key. Whoever runs Hearth can add one on its admin page (<code>/_/</code>, Collections, settings).
           </p>
           <p>Until then you can type recipes in, or scan with the Android app, which reads text on the phone.</p>
         </div>

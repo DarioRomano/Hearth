@@ -12,3 +12,6 @@ server/webdist/*
 !server/webdist/.keep
 server/pb_data/
 .env
+
+# Build output (Synology package)
+/dist/
