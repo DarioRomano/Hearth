@@ -4,7 +4,8 @@ import PocketBase, { ClientResponseError, type RecordModel } from 'pocketbase';
 export const pb = new PocketBase(window.location.origin);
 pb.autoCancellation(false);
 
-export type User = RecordModel & { name: string; email: string; household: string };
+export type Theme = 'fridge' | 'ledger' | 'strawberry';
+export type User = RecordModel & { name: string; email: string; household: string; theme?: Theme | ''; hide_pets?: boolean };
 export type Household = RecordModel & { name: string; invite_code: string };
 export type ShoppingList = RecordModel & {
   household: string; name: string; owner: string; shared: boolean; updated: string;

@@ -2,6 +2,7 @@ package hearth
 
 import (
 	"crypto/rand"
+	"fmt"
 	"math/big"
 	"net/http"
 	"os"
@@ -34,6 +35,7 @@ func Register(app core.App, cfg Config) {
 
 func register(app core.App, cfg Config, scanners func(apiKey string) recognizer) {
 	settings := &settingsState{cfg: cfg, newScanner: scanners}
+	registerGameHooks(app)
 	app.OnRecordCreateRequest("users").BindFunc(func(e *core.RecordRequestEvent) error {
 		if !settings.signupOpen(e.App) && !e.HasSuperuserAuth() {
 			return e.ForbiddenError("Sign-ups are turned off on this server. Ask the owner to create your account.", nil)
@@ -62,6 +64,7 @@ func register(app core.App, cfg Config, scanners func(apiKey string) recognizer)
 		auth.POST("/pantry/bought", markBought)
 		auth.POST("/pantry/staple", addStaple)
 		auth.POST("/scan", func(e *core.RequestEvent) error { return scanRecipe(e, settings.scannerFor(e.App)) })
+		registerGame(g, auth)
 		return se.Next()
 	})
 }
@@ -246,6 +249,16 @@ func addToList(e *core.RequestEvent) error {
 	if err != nil {
 		return e.InternalServerError("Couldn't add to the list.", err)
 	}
+	if n := len(body.Ingredients); n > 0 {
+		label := body.Ingredients[0].Name
+		if n > 1 {
+			label = fmt.Sprintf("%d things", n)
+		}
+		if !list.GetBool("shared") {
+			label = "something on a private list"
+		}
+		award(e.App, hid, e.Auth.Id, kindAdded, min(n, 5), label)
+	}
 	return e.NoContent(http.StatusNoContent)
 }
 
@@ -290,11 +303,15 @@ func flagRanOut(e *core.RequestEvent) error {
 	if err != nil {
 		return err
 	}
+	wasOut := !item.IsNew() && item.GetBool("out_of_stock")
 	item.Set("out_of_stock", true)
 	item.Set("flagged_by", e.Auth.Id)
 	item.Set("flagged_at", types.NowDateTime())
 	if err := e.App.Save(item); err != nil {
 		return e.InternalServerError("Couldn't save that.", err)
+	}
+	if !wasOut {
+		award(e.App, hid, e.Auth.Id, kindFlagged, pointsFor[kindFlagged], item.GetString("name"))
 	}
 	return e.JSON(http.StatusOK, item)
 }
@@ -323,6 +340,7 @@ func markBought(e *core.RequestEvent) error {
 	if err := e.App.Save(item); err != nil {
 		return e.InternalServerError("Couldn't save that.", err)
 	}
+	award(e.App, hid, e.Auth.Id, kindRestocked, pointsFor[kindRestocked], item.GetString("name"))
 	return e.JSON(http.StatusOK, item)
 }
 

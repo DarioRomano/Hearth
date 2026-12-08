@@ -6,6 +6,7 @@ import { useRecord, useRecords, useUser } from '../lib/hooks';
 import { parseIngredient } from '../lib/ingredients';
 import { copyText, Dialog, SharedToggle, useAction } from '../ui';
 import { Basket, Empty } from '../doodles';
+import { cheer } from '../pets';
 
 export function ListsPage() {
   const user = useUser()!;
@@ -117,6 +118,7 @@ function ListView({ id }: { id: string }) {
   async function toggle(item: Item) {
     await act(async () => {
       await pb.collection('items').update(item.id, { checked: !item.checked });
+      if (!item.checked) cheer(2);
       // Buying something flagged as run out puts it back in stock.
       if (!item.checked) await hearth('/pantry/bought', { name: item.name });
     });

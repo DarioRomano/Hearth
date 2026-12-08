@@ -6,7 +6,8 @@ import { useRecord, useRecords, useUser } from '../lib/hooks';
 import { formatIngredient } from '../lib/ingredients';
 import { nameKey } from '../lib/names';
 import { recipeTags } from '../lib/search';
-import { copyText, Dialog, useAction } from '../ui';
+import { copyText, Dialog, useAction, useToast } from '../ui';
+import { cheer } from '../pets';
 import { magnet } from '../doodles';
 
 export function recipeAsText(r: Recipe): string {
@@ -28,6 +29,7 @@ export function RecipePage() {
   const user = useUser()!;
   const navigate = useNavigate();
   const act = useAction();
+  const toast = useToast();
   const recipe = useRecord<Recipe>('recipes', id);
   const { records: pantry } = useRecords<PantryItem>('pantry', `household = "${user.household}"`, 'name');
   const [ticked, setTicked] = useState<Set<number> | null>(null);
@@ -85,6 +87,11 @@ export function RecipePage() {
               <span>{ing.name}{inStock.has(nameKey(ing.name)) && <span className="small muted"> (got it at home)</span>}</span>
             </label>
           ))}
+          <button className="btn quiet cook-btn" onClick={() => act(async () => {
+            const r = await hearth<{ points: number; already?: boolean }>(`/recipes/${recipe.id}/cooked`);
+            cheer(r.points);
+            toast(r.already ? 'Already counted today. Enjoy it!' : `Cooked! +${r.points} points, and Haku is eyeing the leftovers.`);
+          })}>I cooked this</button>
           {ingredients.length > 0 && (
             <button className="btn" style={{ marginTop: 16, width: '100%' }} disabled={!chosen.length} onClick={() => setAdding(true)}>
               <ShoppingBasket size={18} aria-hidden />

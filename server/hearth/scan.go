@@ -186,7 +186,7 @@ func scanRecipe(e *core.RequestEvent, scanner recognizer) error {
 		return err
 	}
 	if scanner == nil {
-		return e.Error(http.StatusServiceUnavailable, "Recipe scanning isn't set up on this server (no ANTHROPIC_API_KEY).", nil)
+		return e.Error(http.StatusServiceUnavailable, "Recipe scanning isn't set up on this server. Add an Anthropic API key on the admin page.", nil)
 	}
 	files, err := e.FindUploadedFiles("photo")
 	if err != nil || len(files) == 0 {
@@ -215,6 +215,7 @@ func scanRecipe(e *core.RequestEvent, scanner recognizer) error {
 		return e.Error(http.StatusUnprocessableEntity, "That photo doesn't look like a recipe.", nil)
 	}
 	recipe.Tags = normalizeTags(recipe.Tags)
+	award(e.App, hid, e.Auth.Id, kindScanned, pointsFor[kindScanned], recipe.Title)
 	return e.JSON(http.StatusOK, recipe)
 }
 

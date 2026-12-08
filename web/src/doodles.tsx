@@ -70,6 +70,17 @@ export function Egg(p: P) {
   );
 }
 
+export function Strawberry(p: P) {
+  return (
+    <svg {...svg(p)}>
+      <path {...ink} fill="var(--tomato)" d="M48,30 C66,26 80,36 78,52 C76,68 60,84 48,84 C36,84 20,68 18,52 C16,36 30,26 48,30 Z" />
+      <path {...ink} fill="var(--leaf)" d="M48,32 L38,20 L46,24 L48,12 L50,24 L58,20 Z" />
+      <path stroke="none" fill="var(--butter-soft, #fff3c9)" d="M34,46 l3,4 -3,1 Z M50,44 l3,4 -3,1 Z M62,52 l3,4 -3,1 Z M40,62 l3,4 -3,1 Z M56,66 l3,4 -3,1 Z M30,56 l2,3 -2,1 Z" />
+      <path stroke="var(--paper)" strokeWidth={3} strokeLinecap="round" fill="none" d="M28,44 c2,-5 6,-8 10,-9" />
+    </svg>
+  );
+}
+
 /** A doodle, a short heading and a nudge: what an empty page shows. */
 export function Empty({ art, title, children }: { art: React.ReactNode; title: string; children?: React.ReactNode }) {
   return (

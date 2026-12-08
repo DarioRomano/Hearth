@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider } from 'react-router';
-import { BookOpen, House, ListChecks, NotebookPen, PackageOpen } from 'lucide-react';
-import { Pot } from './doodles';
+import { BookOpen, Cat as CatIcon, House, ListChecks, NotebookPen, PackageOpen } from 'lucide-react';
+import { Pot, Strawberry } from './doodles';
+import { Pets } from './pets';
+import { petCat, useGame } from './lib/game';
+import { applyTheme } from './theme';
+import { CatsPage } from './pages/Cats';
 import { pb, type Household, type PantryItem, type ServerConfig } from './lib/pb';
 import { useRecord, useRecords, useUser } from './lib/hooks';
 import { ToastProvider } from './ui';
@@ -37,19 +41,23 @@ function Shell() {
   const household = useRecord<Household>('households', user.household);
   const { records: pantry } = useRecords<PantryItem>('pantry', `household = "${user.household}" && out_of_stock = true`, 'name');
   const ranOut = pantry?.length ?? 0;
+  const { game } = useGame();
+  const toys = new Set((game?.toys ?? []).filter((t) => t.unlocked).map((t) => t.id));
+  useEffect(() => applyTheme(user.theme), [user.theme]);
 
   const links = [
     { to: '/lists', label: 'Lists', icon: ListChecks, color: 'butter' },
     { to: '/recipes', label: 'Recipes', icon: BookOpen, color: 'tomato' },
     { to: '/ran-out', label: 'Ran out', icon: PackageOpen, color: 'orange', count: ranOut },
     { to: '/notes', label: 'Notes', icon: NotebookPen, color: 'radish' },
+    { to: '/cats', label: 'Haku & Milo', icon: CatIcon, color: 'peach' },
     { to: '/household', label: 'Household', icon: House, color: 'lilac' },
   ];
   return (
     <div className="shell">
       <nav className="sidebar" aria-label="Main">
         <div className="brand">
-          <Pot size={44} />
+          {user.theme === 'strawberry' ? <Strawberry size={44} /> : <Pot size={44} />}
           <div>
             <div className="word">hearth</div>
             <div className="house">{household?.name ?? ''}</div>
@@ -66,6 +74,7 @@ function Shell() {
       <main className="main">
         <Outlet />
       </main>
+      <Pets hidden={!!user.hide_pets} toys={toys} onPet={(cat) => { petCat(cat).catch(() => {}); }} />
     </div>
   );
 }
@@ -98,6 +107,7 @@ const router = createBrowserRouter([
       { path: 'notes', element: <NotesPage /> },
       { path: 'notes/:id', element: <NotePage /> },
       { path: 'household', element: <HouseholdPage /> },
+      { path: 'cats', element: <CatsPage /> },
       { path: '*', element: <Navigate to="/lists" replace /> },
     ],
   },

@@ -4,6 +4,8 @@ import { hearth, pb, type Household, type User } from '../lib/pb';
 import { useRecord, useRecords, useUser } from '../lib/hooks';
 import { useServerConfig } from '../App';
 import { copyText, useAction } from '../ui';
+import { THEMES, applyTheme } from '../theme';
+import { useGame } from '../lib/game';
 import { magnet } from '../doodles';
 
 export function HouseholdPage() {
@@ -62,6 +64,27 @@ export function HouseholdPage() {
         </section>
 
         <section className="sheet stack">
+          <h2>Look</h2>
+          <div className="theme-picker" role="group" aria-label="Theme">
+            {THEMES.map((t) => (
+              <button key={t.id} className="theme-option" aria-pressed={(user.theme || 'fridge') === t.id}
+                onClick={() => { applyTheme(t.id); act(() => pb.collection('users').update(user.id, { theme: t.id })); }}>
+                <span className="swatch" aria-hidden>{t.swatch.map((c) => <span key={c} style={{ background: c }} />)}</span>
+                <strong>{t.name}</strong>
+                <span className="small muted">{t.desc}</span>
+              </button>
+            ))}
+          </div>
+          <label className="toggle">
+            <input type="checkbox" className="check" checked={!user.hide_pets}
+              onChange={(e) => act(() => pb.collection('users').update(user.id, { hide_pets: !e.target.checked }))} />
+            <span>Let Haku and Milo roam around<br /><span className="small muted">Only on this account. They never block a button for long.</span></span>
+          </label>
+        </section>
+
+        <TVSection />
+
+        <section className="sheet stack">
           <h2>Recipe scanning</h2>
           {config?.scanEnabled
             ? <p>On. Photos are read by Claude using the API key set on the server.</p>
@@ -79,5 +102,47 @@ export function HouseholdPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Connect a TV dashboard (PiDash) to show the household's game. */
+function TVSection() {
+  const act = useAction();
+  const { game, reload } = useGame();
+  const [token, setToken] = useState<string | null>(null);
+  const server = window.location.origin;
+  return (
+    <section className="sheet stack">
+      <h2>Show it on the TV</h2>
+      <p className="muted">
+        PiDash can show your quests, points and how Haku and Milo are doing on the TV, and photo-quiz answers on the TV count towards your quests.
+      </p>
+      {token ? (
+        <>
+          <p>In PiDash's settings, under <strong>Hearth</strong>, enter:</p>
+          <p>Address: <code>{server}</code></p>
+          <p style={{ wordBreak: 'break-all' }}>Key: <code>{token}</code></p>
+          <div className="row">
+            <button className="btn quiet" onClick={() => act(() => copyText(token), 'Key copied')}><Copy size={18} aria-hidden />Copy key</button>
+          </div>
+          <p className="small muted">The key is only shown now. Making a new one disconnects the old TV.</p>
+        </>
+      ) : (
+        <div className="row">
+          <button className="btn quiet" onClick={() => act(async () => {
+            if (game?.tv && !confirm('A TV is already connected. Make a new key? The old one stops working.')) return;
+            const r = await hearth<{ token: string }>('/dashboard-token');
+            setToken(r.token);
+            reload();
+          })}>{game?.tv ? 'Make a new key' : 'Connect a TV'}</button>
+          {game?.tv && (
+            <button className="btn bare" onClick={() => act(async () => { await hearth('/dashboard-token', { off: true }); reload(); }, 'TV disconnected')}>
+              Disconnect the TV
+            </button>
+          )}
+        </div>
+      )}
+      {game?.tv && !token && <p className="small muted">A TV is connected.</p>}
+    </section>
   );
 }
