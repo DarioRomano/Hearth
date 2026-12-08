@@ -21,7 +21,7 @@ export function Pot(p: P) {
 export function Carrot(p: P) {
   return (
     <svg {...svg(p)}>
-      <path {...ink} fill="var(--mint)" d="M64 30c2-10 10-14 16-12-2 6-8 12-16 12zM62 28c-6-8-4-16 2-20 4 6 2 14-2 20z" />
+      <path {...ink} fill="var(--leaf)" d="M64 30c2-10 10-14 16-12-2 6-8 12-16 12zM62 28c-6-8-4-16 2-20 4 6 2 14-2 20z" />
       <path {...ink} fill="var(--orange)" d="M66 32c-4-4-12-4-18 2L18 80c-2 3 1 6 4 4l42-34c6-6 6-14 2-18z" />
       <path {...ink} fill="none" d="M44 44l6 4M36 56l5 3M30 66l4 3" />
     </svg>
@@ -33,7 +33,7 @@ export function Lemon(p: P) {
     <svg {...svg(p)}>
       <path {...ink} fill="var(--butter)" d="M18 50c0-16 14-28 30-28s30 12 30 28-14 26-30 26-30-10-30-26z" />
       <path {...ink} fill="var(--butter)" d="M76 46l8-4M20 54l-8 4" />
-      <path {...ink} fill="var(--mint)" d="M48 22c2-8 10-12 18-10-2 8-10 12-18 10z" />
+      <path {...ink} fill="var(--leaf)" d="M48 22c2-8 10-12 18-10-2 8-10 12-18 10z" />
       <path stroke="var(--paper)" strokeWidth={3} strokeLinecap="round" fill="none" d="M32 40c3-4 8-7 12-7" />
     </svg>
   );
@@ -45,7 +45,7 @@ export function Basket(p: P) {
       <path {...ink} fill="none" d="M30 40c0-14 8-22 18-22s18 8 18 22" />
       <circle {...ink} cx="38" cy="38" r="8" fill="var(--tomato)" />
       <circle {...ink} cx="56" cy="36" r="9" fill="var(--butter)" />
-      <path {...ink} fill="var(--sky)" d="M14 42h68l-8 34c-1 3-3 4-6 4H28c-3 0-5-1-6-4z" />
+      <path {...ink} fill="var(--lilac)" d="M14 42h68l-8 34c-1 3-3 4-6 4H28c-3 0-5-1-6-4z" />
       <path {...ink} fill="none" d="M34 52v18M48 52v18M62 52v18" />
     </svg>
   );
@@ -83,7 +83,7 @@ export function Empty({ art, title, children }: { art: React.ReactNode; title: s
   );
 }
 
-const MAGNETS = ['butter', 'tomato', 'radish', 'mint', 'sky', 'orange'] as const;
+const MAGNETS = ['butter', 'tomato', 'radish', 'orange', 'lilac', 'peach'] as const;
 export type Magnet = (typeof MAGNETS)[number];
 
 /** A stable fridge-magnet colour for something, from its id or name. */

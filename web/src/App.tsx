@@ -43,7 +43,7 @@ function Shell() {
     { to: '/recipes', label: 'Recipes', icon: BookOpen, color: 'tomato' },
     { to: '/ran-out', label: 'Ran out', icon: PackageOpen, color: 'orange', count: ranOut },
     { to: '/notes', label: 'Notes', icon: NotebookPen, color: 'radish' },
-    { to: '/household', label: 'Household', icon: House, color: 'sky' },
+    { to: '/household', label: 'Household', icon: House, color: 'lilac' },
   ];
   return (
     <div className="shell">

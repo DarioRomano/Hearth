@@ -1,27 +1,28 @@
 /*
  * Hearth: the household fridge door.
- * Herb green holds it together; fridge-magnet colours (butter, tomato, radish,
- * mint, sky, orange) are for things people stick up: notes, recipes, tags,
+ * Aubergine holds it together; fridge-magnet colours (butter, tomato, radish,
+ * lilac, peach, orange) are for things people stick up: notes, recipes, tags,
  * what ran out. Headings are hand-lettered (Shantell Sans); body text stays
  * plain and legible (Atkinson Hyperlegible).
  */
 :root {
-  --herb: #24493a;
-  --herb-deep: #1a382c;
-  --paper: #f3f6ee;
+  --plum: #4b2142;
+  --plum-deep: #3a1833;
+  --paper: #fff6ee;
   --surface: #ffffff;
-  --ink: #1f2622;
-  --muted: #5a6660;
-  --line: #d9e1d5;
-  --sage: #dce8d9;
-  --danger: #c4432e;
+  --ink: #2b1b24;
+  --muted: #76616b;
+  --line: #f0ddd2;
+  --blush: #f9e4d8;
+  --danger: #c4372e;
+  --leaf: #7cc08f;
 
   --butter: #f7c948;  --butter-soft: #fdeba8;
   --tomato: #ee6a4c;  --tomato-soft: #fbd3c8;
   --radish: #f49ac1;  --radish-soft: #fcd9e8;
-  --mint: #8fd6b4;    --mint-soft: #d2f0e1;
-  --sky: #92c9ee;     --sky-soft: #d6ebf9;
   --orange: #f59b4c;  --orange-soft: #fde0c2;
+  --lilac: #c3a3ee;   --lilac-soft: #ebdffb;
+  --peach: #ffb894;   --peach-soft: #ffe3d4;
 
   --radius-s: 10px;
   --radius-m: 16px;
@@ -48,8 +49,8 @@ h3 { font-size: 1.12rem; font-weight: 700; }
 p { margin: 0; }
 a { color: inherit; }
 button, input, textarea, select { font: inherit; color: inherit; }
-code { font-size: 0.9em; background: var(--sage); padding: 1px 6px; border-radius: 6px; }
-:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; border-radius: 6px; }
+code { font-size: 0.9em; background: var(--blush); padding: 1px 6px; border-radius: 6px; }
+:focus-visible { outline: 3px solid var(--lilac); outline-offset: 2px; border-radius: 6px; }
 .muted { color: var(--muted); }
 .small { font-size: 0.875rem; }
 .error { color: var(--danger); font-weight: 600; }
@@ -62,16 +63,16 @@ code { font-size: 0.9em; background: var(--sage); padding: 1px 6px; border-radiu
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   border: 2px solid var(--ink); border-radius: var(--radius-s); box-shadow: var(--pop);
   padding: 8px 16px; cursor: pointer; font-weight: 700; text-decoration: none; white-space: nowrap;
-  background: var(--herb); color: #fff;
+  background: var(--plum); color: #fff;
   transition: transform 0.08s ease, box-shadow 0.08s ease;
 }
-.btn:hover { background: var(--herb-deep); }
+.btn:hover { background: var(--plum-deep); }
 .btn:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
 .btn:disabled { opacity: 0.45; cursor: default; box-shadow: none; }
 .btn.quiet { background: var(--surface); color: var(--ink); }
 .btn.quiet:hover { background: var(--butter-soft); }
 .btn.bare { background: transparent; color: var(--muted); padding: 7px; border-color: transparent; box-shadow: none; }
-.btn.bare:hover { color: var(--ink); background: var(--sage); }
+.btn.bare:hover { color: var(--ink); background: var(--blush); }
 .btn.bare:active { transform: none; box-shadow: none; }
 .btn.danger { background: var(--surface); color: var(--danger); border-color: var(--danger); box-shadow: 3px 3px 0 var(--danger); }
 .btn.danger:hover { background: var(--tomato-soft); }
@@ -79,7 +80,7 @@ code { font-size: 0.9em; background: var(--sage); padding: 1px 6px; border-radiu
   width: 100%; padding: 10px 13px; border: 2px solid var(--line); border-radius: var(--radius-s);
   background: var(--surface);
 }
-.field:hover { border-color: #c3cdbf; }
+.field:hover { border-color: #dcc0b2; }
 .field:focus { outline: none; border-color: var(--ink); box-shadow: var(--pop); }
 textarea.field { resize: vertical; min-height: 90px; }
 label.label { display: flex; flex-direction: column; gap: 5px; font-weight: 700; font-size: 0.9rem; }
@@ -95,7 +96,7 @@ label.label { display: flex; flex-direction: column; gap: 5px; font-weight: 700;
   content: ''; width: 12px; height: 7px; border: solid #fff; border-width: 0 0 3px 3px;
   transform: translateY(-2px) rotate(-45deg) scale(0); transition: transform 0.12s ease;
 }
-.check:checked { background: var(--herb); animation: pop 0.25s ease; }
+.check:checked { background: var(--plum); animation: pop 0.25s ease; }
 .check:checked::after { transform: translateY(-2px) rotate(-45deg) scale(1); }
 .check:disabled { opacity: 0.5; }
 input[type='radio'].check { border-radius: 50%; }
@@ -104,19 +105,19 @@ input[type='radio'].check { border-radius: 50%; }
 .tag {
   display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 3px 12px;
   font-size: 0.88rem; font-weight: 600; text-decoration: none;
-  background: var(--sage); color: var(--ink); border: 2px solid transparent; cursor: pointer;
+  background: var(--blush); color: var(--ink); border: 2px solid transparent; cursor: pointer;
 }
 .tag:hover { border-color: var(--ink); }
 .tag[aria-pressed='true'] { background: var(--ink); color: #fff; }
 .tag.butter { background: var(--butter-soft); } .tag.tomato { background: var(--tomato-soft); }
-.tag.radish { background: var(--radish-soft); } .tag.mint { background: var(--mint-soft); }
-.tag.sky { background: var(--sky-soft); } .tag.orange { background: var(--orange-soft); }
+.tag.radish { background: var(--radish-soft); } .tag.lilac { background: var(--lilac-soft); }
+.tag.peach { background: var(--peach-soft); } .tag.orange { background: var(--orange-soft); }
 .tag[aria-pressed='true'] { background: var(--ink); color: #fff; }
 
 /* ---- Shell ---- */
 .shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100%; }
 .sidebar {
-  background: var(--herb); color: #fff; padding: 22px 14px;
+  background: var(--plum); color: #fff; padding: 22px 14px;
   display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100vh;
 }
 .brand { display: flex; align-items: center; gap: 8px; padding: 0 6px 22px; }
@@ -138,8 +139,8 @@ input[type='radio'].check { border-radius: 50%; }
 .nav-link.active { background: var(--paper); color: var(--ink); font-weight: 800; }
 .nav-link.active .chip { color: var(--ink); border: 2px solid var(--ink); }
 .nav-link.active .chip.butter { background: var(--butter); } .nav-link.active .chip.tomato { background: var(--tomato); }
-.nav-link.active .chip.radish { background: var(--radish); } .nav-link.active .chip.mint { background: var(--mint); }
-.nav-link.active .chip.sky { background: var(--sky); } .nav-link.active .chip.orange { background: var(--orange); }
+.nav-link.active .chip.radish { background: var(--radish); } .nav-link.active .chip.lilac { background: var(--lilac); }
+.nav-link.active .chip.peach { background: var(--peach); } .nav-link.active .chip.orange { background: var(--orange); }
 .nav-count {
   margin-left: auto; background: var(--orange); color: var(--ink); border-radius: 999px; padding: 0 9px;
   font-size: 0.82rem; font-weight: 800; border: 2px solid var(--ink);
@@ -164,16 +165,16 @@ input[type='radio'].check { border-radius: 50%; }
 .list-link.active { background: var(--surface); border-color: var(--ink); box-shadow: var(--pop); font-weight: 800; }
 .sheet {
   background: var(--surface); border: 2px solid var(--ink); border-radius: var(--radius-l);
-  padding: 24px 28px; box-shadow: 6px 6px 0 var(--sage);
+  padding: 24px 28px; box-shadow: 6px 6px 0 var(--blush);
 }
 /* What ran out: a butter sticky note, taped on. */
 .ran-out {
   position: relative; background: var(--butter); border: 2px solid var(--ink); border-radius: 4px;
-  padding: 18px 18px 12px; margin: 20px 4px; transform: rotate(-0.7deg); box-shadow: 4px 5px 0 rgba(31, 38, 34, 0.18);
+  padding: 18px 18px 12px; margin: 20px 4px; transform: rotate(-0.7deg); box-shadow: 4px 5px 0 rgba(43, 27, 36, 0.18);
 }
 .ran-out::before, .note-card::before, .invite-code::before {
   content: ''; position: absolute; top: -11px; left: 50%; width: 86px; height: 22px; margin-left: -43px;
-  background: rgba(255, 255, 255, 0.6); border: 1px solid rgba(31, 38, 34, 0.15); transform: rotate(-3deg);
+  background: rgba(255, 255, 255, 0.6); border: 1px solid rgba(43, 27, 36, 0.15); transform: rotate(-3deg);
 }
 .ran-out h2, .ran-out h3 { margin-bottom: 6px; }
 .item { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 2px dashed var(--line); }
@@ -186,8 +187,8 @@ input[type='radio'].check { border-radius: 50%; }
 .item .qty { color: var(--muted); margin-right: 6px; font-variant-numeric: tabular-nums; }
 .item .del { opacity: 0; }
 .item:hover .del, .item .del:focus-visible { opacity: 1; }
-.section-title { font-family: var(--display); font-weight: 700; font-size: 1.05rem; color: var(--herb); margin: 20px 0 4px; }
-.inline-edit { width: 100%; border: none; border-bottom: 2px solid var(--herb); padding: 2px 0; background: transparent; }
+.section-title { font-family: var(--display); font-weight: 700; font-size: 1.05rem; color: var(--plum); margin: 20px 0 4px; }
+.inline-edit { width: 100%; border: none; border-bottom: 2px solid var(--plum); padding: 2px 0; background: transparent; }
 .inline-edit:focus { outline: none; }
 
 /* ---- Recipes ---- */
@@ -204,13 +205,13 @@ input[type='radio'].check { border-radius: 50%; }
 .recipe-card:hover { transform: rotate(-1.5deg) translateY(-3px); }
 .recipe-card .cover {
   aspect-ratio: 4 / 3; border-radius: var(--radius-m); overflow: hidden; border: 2px solid var(--ink);
-  box-shadow: 4px 4px 0 var(--ink); display: grid; place-items: center; margin-bottom: 6px; background: var(--sage);
+  box-shadow: 4px 4px 0 var(--ink); display: grid; place-items: center; margin-bottom: 6px; background: var(--blush);
 }
 .recipe-card .cover img { width: 100%; height: 100%; object-fit: cover; }
 .recipe-card .initial { font-family: var(--display); font-size: 4.5rem; font-weight: 800; font-variation-settings: 'INFM' 100, 'BNCE' 50; }
 .cover.butter { background: var(--butter); } .cover.tomato { background: var(--tomato); }
-.cover.radish { background: var(--radish); } .cover.mint { background: var(--mint); }
-.cover.sky { background: var(--sky); } .cover.orange { background: var(--orange); }
+.cover.radish { background: var(--radish); } .cover.lilac { background: var(--lilac); }
+.cover.peach { background: var(--peach); } .cover.orange { background: var(--orange); }
 .spread { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 44px; align-items: start; }
 .spread .ingredients {
   background: var(--surface); border: 2px solid var(--ink); border-radius: var(--radius-l); padding: 22px;
@@ -225,7 +226,7 @@ input[type='radio'].check { border-radius: 50%; }
   width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
   background: var(--butter); border: 2px solid var(--ink);
 }
-.steps li:nth-child(3n + 2)::before { background: var(--mint); }
+.steps li:nth-child(3n + 2)::before { background: var(--lilac); }
 .steps li:nth-child(3n)::before { background: var(--radish); }
 .hero-photo { width: 100%; max-height: 380px; object-fit: cover; border-radius: var(--radius-l); border: 2px solid var(--ink); margin-bottom: 24px; }
 .editor-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 40px; align-items: start; max-width: 1100px; }
@@ -235,25 +236,25 @@ input[type='radio'].check { border-radius: 50%; }
   background: var(--surface); cursor: pointer; max-width: 640px; display: flex; flex-direction: column; align-items: center; gap: 12px;
 }
 .dropzone:hover { background: var(--butter-soft); }
-.dropzone.over { background: var(--mint-soft); transform: rotate(-1deg); }
-.notice { background: var(--sky-soft); border: 2px solid var(--ink); border-radius: var(--radius-s); padding: 12px 16px; }
+.dropzone.over { background: var(--lilac-soft); transform: rotate(-1deg); }
+.notice { background: var(--peach-soft); border: 2px solid var(--ink); border-radius: var(--radius-s); padding: 12px 16px; }
 
 /* ---- Notes: sticky notes on the fridge ---- */
 .notes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 34px 26px; align-items: start; padding-top: 10px; }
 .note-card {
   position: relative; display: block; padding: 22px 20px 16px;
   text-decoration: none; border: 2px solid var(--ink); border-radius: 4px; background: var(--butter-soft);
-  box-shadow: 4px 5px 0 rgba(31, 38, 34, 0.16); transform: rotate(-1.2deg); transition: transform 0.15s ease;
+  box-shadow: 4px 5px 0 rgba(43, 27, 36, 0.16); transform: rotate(-1.2deg); transition: transform 0.15s ease;
 }
 .note-card:nth-child(2n) { transform: rotate(1deg); }
 .note-card:nth-child(3n) { transform: rotate(-0.4deg); }
 .note-card:hover { transform: rotate(0) scale(1.02); }
 .note-card.butter { background: var(--butter-soft); } .note-card.tomato { background: var(--tomato-soft); }
-.note-card.radish { background: var(--radish-soft); } .note-card.mint { background: var(--mint-soft); }
-.note-card.sky { background: var(--sky-soft); } .note-card.orange { background: var(--orange-soft); }
+.note-card.radish { background: var(--radish-soft); } .note-card.lilac { background: var(--lilac-soft); }
+.note-card.peach { background: var(--peach-soft); } .note-card.orange { background: var(--orange-soft); }
 .note-card h3 { font-size: 1.25rem; }
 .note-card .body { white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 9; -webkit-box-orient: vertical; overflow: hidden; margin: 6px 0 10px; }
-.note-sheet { border: 2px solid var(--ink); border-radius: 4px; padding: 20px 24px; box-shadow: 6px 6px 0 rgba(31, 38, 34, 0.14); }
+.note-sheet { border: 2px solid var(--ink); border-radius: 4px; padding: 20px 24px; box-shadow: 6px 6px 0 rgba(43, 27, 36, 0.14); }
 .note-title {
   font-family: var(--display); font-size: 2rem; font-weight: 800; border: none; background: transparent;
   width: 100%; padding: 4px 0; font-variation-settings: 'INFM' 70;
@@ -285,13 +286,13 @@ input[type='radio'].check { border-radius: 50%; }
   font-family: var(--display); font-weight: 800; flex: none;
 }
 .avatar.butter { background: var(--butter); } .avatar.tomato { background: var(--tomato); }
-.avatar.radish { background: var(--radish); } .avatar.mint { background: var(--mint); }
-.avatar.sky { background: var(--sky); } .avatar.orange { background: var(--orange); }
+.avatar.radish { background: var(--radish); } .avatar.lilac { background: var(--lilac); }
+.avatar.peach { background: var(--peach); } .avatar.orange { background: var(--orange); }
 
 /* ---- Sign in ---- */
 .auth { min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 480px); }
 .auth .side {
-  position: relative; overflow: hidden; background: var(--herb); color: #fff; padding: 56px;
+  position: relative; overflow: hidden; background: var(--plum); color: #fff; padding: 56px;
   display: flex; flex-direction: column; justify-content: flex-end;
 }
 .auth .side .word {
@@ -304,7 +305,7 @@ input[type='radio'].check { border-radius: 50%; }
 .auth .magnets .steam { stroke: var(--paper); }
 .auth > form, .auth > .panel { padding: 56px 48px; display: flex; flex-direction: column; gap: 16px; justify-content: center; }
 .auth > .panel form + form { margin-top: 20px; }
-.tabs { display: flex; gap: 6px; background: var(--sage); padding: 5px; border-radius: 999px; }
+.tabs { display: flex; gap: 6px; background: var(--blush); padding: 5px; border-radius: 999px; }
 .tabs button {
   flex: 1; border: 2px solid transparent; background: none; padding: 7px 12px; cursor: pointer; border-radius: 999px;
   color: var(--muted); font-weight: 700;
@@ -313,7 +314,7 @@ input[type='radio'].check { border-radius: 50%; }
 
 dialog { border: 2px solid var(--ink); border-radius: var(--radius-l); padding: 26px; width: min(440px, 92vw); box-shadow: 8px 8px 0 var(--ink); }
 dialog[open] { animation: drop 0.22s ease; }
-dialog::backdrop { background: rgba(31, 38, 34, 0.4); }
+dialog::backdrop { background: rgba(43, 27, 36, 0.4); }
 @keyframes drop { from { transform: translateY(-14px) rotate(-1deg); opacity: 0; } to { transform: none; opacity: 1; } }
 .toast {
   position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff;
@@ -339,5 +340,5 @@ dialog::backdrop { background: rgba(31, 38, 34, 0.4); }
 }
 .brand svg { --ink: var(--paper); flex: none; }
 .note-sheet.butter { background: var(--butter-soft); } .note-sheet.tomato { background: var(--tomato-soft); }
-.note-sheet.radish { background: var(--radish-soft); } .note-sheet.mint { background: var(--mint-soft); }
-.note-sheet.sky { background: var(--sky-soft); } .note-sheet.orange { background: var(--orange-soft); }
+.note-sheet.radish { background: var(--radish-soft); } .note-sheet.lilac { background: var(--lilac-soft); }
+.note-sheet.peach { background: var(--peach-soft); } .note-sheet.orange { background: var(--orange-soft); }
