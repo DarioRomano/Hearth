@@ -1,0 +1,18 @@
+# Copy this file to your NAS, create a .env file next to it (see .env.example),
+# then run: docker compose up -d
+services:
+  hearth:
+    build: .
+    image: hearth:latest
+    container_name: hearth
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    volumes:
+      # Everything Hearth stores (database and recipe photos). Back this folder up.
+      - ./hearth-data:/data
+    environment:
+      # Optional: lets the server read recipe photos with Claude.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Set to false once everyone has an account.
+      HEARTH_ALLOW_SIGNUP: ${HEARTH_ALLOW_SIGNUP:-true}

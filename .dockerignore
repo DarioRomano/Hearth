@@ -1,0 +1,9 @@
+**/node_modules
+web/dist
+server/webdist
+app
+gradle
+build
+.gradle
+.git
+*.apk
