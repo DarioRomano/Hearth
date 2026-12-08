@@ -1,0 +1,213 @@
+import { useState, type FormEvent } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { Copy, Lock, Plus, Settings2, Trash2, Users, X } from 'lucide-react';
+import { hearth, pb, relativeTime, type Item, type PantryItem, type ShoppingList } from '../lib/pb';
+import { useRecord, useRecords, useUser } from '../lib/hooks';
+import { parseIngredient } from '../lib/ingredients';
+import { copyText, Dialog, SharedToggle, useAction } from '../ui';
+
+export function ListsPage() {
+  const user = useUser()!;
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const act = useAction();
+  const { records: lists } = useRecords<ShoppingList>('lists', `household = "${user.household}"`);
+  const [creating, setCreating] = useState(false);
+
+  // Open the most recent list when none is chosen.
+  const openId = id ?? lists?.[0]?.id;
+
+  async function create(name: string, shared: boolean) {
+    await act(async () => {
+      const list = await pb.collection('lists').create<ShoppingList>({ household: user.household, owner: user.id, name, shared });
+      setCreating(false);
+      navigate(`/lists/${list.id}`);
+    });
+  }
+
+  return (
+    <>
+      <div className="page-head">
+        <h1>Shopping lists</h1>
+        <button className="btn" onClick={() => setCreating(true)}><Plus size={18} aria-hidden />New list</button>
+      </div>
+      {lists && lists.length === 0 ? (
+        <div className="stack" style={{ maxWidth: 480 }}>
+          <h2>No lists yet</h2>
+          <p className="muted">Make a list for the weekly shop. Lists you share are visible to everyone in your household.</p>
+        </div>
+      ) : (
+        <div className="two-pane">
+          <nav className="list-index" aria-label="Lists">
+            {lists?.map((l) => (
+              <Link key={l.id} to={`/lists/${l.id}`} className={'list-link' + (l.id === openId ? ' active' : '')}
+                aria-current={l.id === openId ? 'page' : undefined}>
+                {l.shared ? <Users size={16} aria-label="Shared" /> : <Lock size={16} aria-label="Private" />}
+                <span className="grow">{l.name}</span>
+                <span className="small muted">{relativeTime(l.updated)}</span>
+              </Link>
+            ))}
+          </nav>
+          {openId && <ListView key={openId} id={openId} />}
+        </div>
+      )}
+      <Dialog open={creating} onClose={() => setCreating(false)}>
+        <ListForm title="New list" submitLabel="Create list" onSubmit={create} onCancel={() => setCreating(false)} />
+      </Dialog>
+    </>
+  );
+}
+
+function ListForm(props: {
+  title: string; submitLabel: string; initialName?: string; initialShared?: boolean; canChangeSharing?: boolean;
+  onSubmit: (name: string, shared: boolean) => void; onCancel: () => void;
+}) {
+  const [name, setName] = useState(props.initialName ?? '');
+  const [shared, setShared] = useState(props.initialShared ?? true);
+  return (
+    <form className="stack" onSubmit={(e) => { e.preventDefault(); props.onSubmit(name.trim(), shared); }}>
+      <h2>{props.title}</h2>
+      <label className="label">Name
+        <input className="field" value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
+      </label>
+      <SharedToggle shared={shared} onChange={setShared} disabled={props.canChangeSharing === false} />
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <button type="button" className="btn quiet" onClick={props.onCancel}>Cancel</button>
+        <button className="btn">{props.submitLabel}</button>
+      </div>
+    </form>
+  );
+}
+
+export function listAsText(name: string, items: Item[], ranOut: PantryItem[]): string {
+  const line = (box: string, i: { quantity?: string; name: string }) => `${box} ${[i.quantity, i.name].filter(Boolean).join(' ')}`;
+  return [
+    name,
+    ...ranOut.map((p) => `☐ ${p.name} (ran out)`),
+    ...items.filter((i) => !i.checked).map((i) => line('☐', i)),
+    ...items.filter((i) => i.checked).map((i) => line('☑', i)),
+  ].join('\n');
+}
+
+function ListView({ id }: { id: string }) {
+  const user = useUser()!;
+  const navigate = useNavigate();
+  const act = useAction();
+  const list = useRecord<ShoppingList>('lists', id);
+  const { records: items } = useRecords<Item>('items', `list = "${id}"`, 'created');
+  const { records: ranOut } = useRecords<PantryItem>('pantry', `household = "${user.household}" && out_of_stock = true`, 'name');
+  const [text, setText] = useState('');
+  const [editingList, setEditingList] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+
+  if (list === undefined) return <p className="muted">This list was deleted.</p>;
+  if (!list) return null;
+  const toBuy = items?.filter((i) => !i.checked) ?? [];
+  const inCart = items?.filter((i) => i.checked) ?? [];
+
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    const parsed = parseIngredient(text);
+    if (!parsed.name) return;
+    setText('');
+    await act(() => hearth(`/lists/${id}/add`, { ingredients: [parsed] }));
+  }
+
+  async function toggle(item: Item) {
+    await act(async () => {
+      await pb.collection('items').update(item.id, { checked: !item.checked });
+      // Buying something flagged as run out puts it back in stock.
+      if (!item.checked) await hearth('/pantry/bought', { name: item.name });
+    });
+  }
+
+  const row = (item: Item) => (
+    <div key={item.id} className={'item' + (item.checked ? ' done' : '')}>
+      <input type="checkbox" className="check" checked={item.checked} onChange={() => toggle(item)} aria-label={`${item.name} bought`} />
+      <div className="grow">
+        {editing === item.id ? (
+          <form onSubmit={(e) => {
+            e.preventDefault();
+            const value = new FormData(e.currentTarget).get('line') as string;
+            const p = parseIngredient(value);
+            setEditing(null);
+            if (p.name) act(() => pb.collection('items').update(item.id, p));
+          }}>
+            <input name="line" className="inline-edit" defaultValue={[item.quantity, item.name].filter(Boolean).join(' ')} autoFocus
+              onBlur={(e) => e.currentTarget.form?.requestSubmit()} onKeyDown={(e) => e.key === 'Escape' && setEditing(null)} />
+          </form>
+        ) : (
+          <button className="btn bare" style={{ padding: 0, color: 'inherit', textAlign: 'left' }} onClick={() => setEditing(item.id)}
+            title="Click to edit">
+            {item.quantity && <span className="qty">{item.quantity}</span>}
+            <span className="name">{item.name}</span>
+          </button>
+        )}
+        {item.recipe_title && <div className="small muted">for {item.recipe_title}</div>}
+      </div>
+      <button className="btn bare del" onClick={() => act(() => pb.collection('items').delete(item.id))} aria-label={`Remove ${item.name}`}>
+        <X size={18} />
+      </button>
+    </div>
+  );
+
+  return (
+    <section className="sheet" aria-label={list.name}>
+      <div className="row">
+        <h2 className="grow">{list.name}</h2>
+        <button className="btn bare" title="Copy as text" aria-label="Copy list as text"
+          onClick={() => act(() => copyText(listAsText(list.name, items ?? [], ranOut ?? [])), 'List copied')}><Copy size={18} /></button>
+        <button className="btn bare" title="Rename or change sharing" aria-label="List settings" onClick={() => setEditingList(true)}><Settings2 size={18} /></button>
+        <button className="btn bare" title="Delete list" aria-label="Delete list" onClick={async () => {
+          if (confirm(`Delete "${list.name}" and everything on it?`) && await act(() => pb.collection('lists').delete(id))) navigate('/lists');
+        }}><Trash2 size={18} /></button>
+      </div>
+      <p className="small muted">{list.shared ? 'Shared with the household' : 'Private'}</p>
+
+      <form className="row" onSubmit={add} style={{ marginTop: 16 }}>
+        <input className="field" value={text} onChange={(e) => setText(e.target.value)} placeholder='Add an item, e.g. "2 l milk"' aria-label="Add an item" />
+        <button className="btn" disabled={!text.trim()}><Plus size={18} aria-hidden />Add</button>
+      </form>
+
+      {!!ranOut?.length && (
+        <div className="ran-out">
+          <h3>Ran out at home</h3>
+          {ranOut.map((p) => (
+            <label key={p.id} className="row" style={{ padding: '3px 0', cursor: 'pointer' }}>
+              <input type="checkbox" className="check" checked={false}
+                onChange={() => act(() => pb.collection('pantry').update(p.id, { out_of_stock: false, flagged_by: '', flagged_at: '' }))} />
+              {p.name}
+            </label>
+          ))}
+        </div>
+      )}
+
+      {toBuy.length > 0 && <div className="section-title">To buy</div>}
+      {toBuy.map(row)}
+      {items && toBuy.length === 0 && !ranOut?.length && (
+        <p className="muted" style={{ padding: '16px 0' }}>{inCart.length ? 'All done.' : 'Nothing on this list yet.'}</p>
+      )}
+      {inCart.length > 0 && (
+        <>
+          <div className="row">
+            <div className="section-title grow">In the cart</div>
+            <button className="btn bare small" onClick={() => act(() => Promise.all(inCart.map((i) => pb.collection('items').delete(i.id))))}>
+              Clear ticked items
+            </button>
+          </div>
+          {inCart.map(row)}
+        </>
+      )}
+
+      <Dialog open={editingList} onClose={() => setEditingList(false)}>
+        <ListForm title="List settings" submitLabel="Save" initialName={list.name} initialShared={list.shared}
+          canChangeSharing={list.owner === user.id}
+          onCancel={() => setEditingList(false)}
+          onSubmit={async (name, shared) => {
+            const change = list.owner === user.id ? { name, shared } : { name };
+            if (await act(() => pb.collection('lists').update(id, change))) setEditingList(false);
+          }} />
+      </Dialog>
+    </section>
+  );
+}

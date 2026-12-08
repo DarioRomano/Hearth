@@ -1,0 +1,152 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { Copy, Pencil, ShoppingBasket, Trash2 } from 'lucide-react';
+import { hearth, pb, photoUrl, type PantryItem, type Recipe, type ShoppingList } from '../lib/pb';
+import { useRecord, useRecords, useUser } from '../lib/hooks';
+import { formatIngredient } from '../lib/ingredients';
+import { nameKey } from '../lib/names';
+import { recipeTags } from '../lib/search';
+import { copyText, Dialog, useAction } from '../ui';
+
+export function recipeAsText(r: Recipe): string {
+  return [
+    r.title,
+    r.servings ? `Serves ${r.servings}` : '',
+    r.description,
+    '',
+    'Ingredients',
+    ...(r.ingredients ?? []).map((i) => `- ${formatIngredient(i)}`),
+    '',
+    'Method',
+    ...(r.steps ?? []).map((s, n) => `${n + 1}. ${s}`),
+  ].join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
+export function RecipePage() {
+  const { id } = useParams();
+  const user = useUser()!;
+  const navigate = useNavigate();
+  const act = useAction();
+  const recipe = useRecord<Recipe>('recipes', id);
+  const { records: pantry } = useRecords<PantryItem>('pantry', `household = "${user.household}"`, 'name');
+  const [ticked, setTicked] = useState<Set<number> | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  // Ingredients you keep in stock at home start unticked; wait for the pantry before choosing.
+  const inStock = useMemo(() => new Set((pantry ?? []).filter((p) => !p.out_of_stock).map((p) => p.key)), [pantry]);
+  useEffect(() => {
+    if (recipe && pantry && ticked === null) {
+      setTicked(new Set((recipe.ingredients ?? []).flatMap((ing, n) => (inStock.has(nameKey(ing.name)) ? [] : [n]))));
+    }
+  }, [recipe, pantry, ticked, inStock]);
+
+  if (recipe === undefined) return <p className="muted">This recipe was deleted. <Link to="/recipes">Back to recipes</Link></p>;
+  if (!recipe) return null;
+  const ingredients = recipe.ingredients ?? [];
+  const chosen = ingredients.filter((_, n) => ticked?.has(n));
+  const photo = photoUrl(recipe);
+  const tags = recipeTags(recipe);
+
+  return (
+    <article>
+      <div className="page-head">
+        <h1>{recipe.title || 'Untitled recipe'}</h1>
+        <button className="btn bare" aria-label="Copy recipe as text" title="Copy as text"
+          onClick={() => act(() => copyText(recipeAsText(recipe)), 'Recipe copied')}><Copy size={18} /></button>
+        <Link className="btn quiet" to={`/recipes/${recipe.id}/edit`}><Pencil size={18} aria-hidden />Edit</Link>
+        <button className="btn bare" aria-label="Delete recipe" title="Delete recipe" onClick={async () => {
+          if (confirm(`Delete "${recipe.title}"?`) && await act(() => pb.collection('recipes').delete(recipe.id))) navigate('/recipes');
+        }}><Trash2 size={18} /></button>
+      </div>
+      {(recipe.description || recipe.servings || tags.length > 0) && (
+        <div className="stack" style={{ marginBottom: 24, maxWidth: '68ch' }}>
+          {recipe.description && <p>{recipe.description}</p>}
+          <p className="small muted">
+            {recipe.servings && <>Serves {recipe.servings}. </>}
+            {tags.map((t) => (
+              <Link key={t} to={`/recipes?tag=${encodeURIComponent(t)}`} className="tag" style={{ marginRight: 6 }}>{t}</Link>
+            ))}
+          </p>
+        </div>
+      )}
+      <div className="spread">
+        <section className="ingredients" aria-label="Ingredients">
+          <h2>Ingredients</h2>
+          {ingredients.length === 0 && <p className="muted">No ingredients yet.</p>}
+          {ingredients.map((ing, n) => (
+            <label key={n} className="ing">
+              <input type="checkbox" className="check" checked={ticked?.has(n) ?? false} onChange={() => {
+                const next = new Set(ticked ?? []);
+                if (next.has(n)) next.delete(n); else next.add(n);
+                setTicked(next);
+              }} />
+              <span className="qty">{ing.quantity}</span>
+              <span>{ing.name}{inStock.has(nameKey(ing.name)) && <span className="small muted"> (at home)</span>}</span>
+            </label>
+          ))}
+          {ingredients.length > 0 && (
+            <button className="btn" style={{ marginTop: 16, width: '100%' }} disabled={!chosen.length} onClick={() => setAdding(true)}>
+              <ShoppingBasket size={18} aria-hidden />
+              {chosen.length ? `Add ${chosen.length} to a list` : 'Tick what you need to buy'}
+            </button>
+          )}
+        </section>
+        <section aria-label="Method">
+          {photo && <img className="hero-photo" src={photo} alt={`Photo of ${recipe.title}`} />}
+          <h2>Method</h2>
+          {recipe.steps?.length ? (
+            <ol className="steps">{recipe.steps.map((s, n) => <li key={n}>{s}</li>)}</ol>
+          ) : <p className="muted">No steps yet.</p>}
+          {recipe.source && <p className="small muted">From {recipe.source}</p>}
+        </section>
+      </div>
+      <Dialog open={adding} onClose={() => setAdding(false)}>
+        <AddToList recipe={recipe} ingredients={chosen} onDone={() => setAdding(false)} />
+      </Dialog>
+    </article>
+  );
+}
+
+function AddToList({ recipe, ingredients, onDone }: { recipe: Recipe; ingredients: Recipe['ingredients'] & object; onDone: () => void }) {
+  const user = useUser()!;
+  const act = useAction();
+  const navigate = useNavigate();
+  const { records: lists } = useRecords<ShoppingList>('lists', `household = "${user.household}"`);
+  const [choice, setChoice] = useState<string>('');
+  const [newName, setNewName] = useState('Shopping');
+  const listId = choice || lists?.[0]?.id || 'new';
+
+  async function add() {
+    const ok = await act(async () => {
+      let id = listId;
+      if (id === 'new') {
+        id = (await pb.collection('lists').create({ household: user.household, owner: user.id, name: newName.trim() || 'Shopping', shared: true })).id;
+      }
+      await hearth(`/lists/${id}/add`, { ingredients, recipeTitle: recipe.title });
+      navigate(`/lists/${id}`);
+    }, `Added ${ingredients.length} ${ingredients.length === 1 ? 'item' : 'items'}`);
+    if (ok) onDone();
+  }
+
+  return (
+    <div className="stack">
+      <h2>Add to a list</h2>
+      <p className="muted small">Items already on the list are combined, not duplicated.</p>
+      {lists?.map((l) => (
+        <label key={l.id} className="toggle">
+          <input type="radio" name="list" checked={listId === l.id} onChange={() => setChoice(l.id)} />
+          {l.name}
+        </label>
+      ))}
+      <label className="toggle">
+        <input type="radio" name="list" checked={listId === 'new'} onChange={() => setChoice('new')} />
+        New list
+      </label>
+      {listId === 'new' && <input className="field" value={newName} onChange={(e) => setNewName(e.target.value)} aria-label="New list name" />}
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <button className="btn quiet" onClick={onDone}>Cancel</button>
+        <button className="btn" onClick={add}>Add {ingredients.length} {ingredients.length === 1 ? 'item' : 'items'}</button>
+      </div>
+    </div>
+  );
+}

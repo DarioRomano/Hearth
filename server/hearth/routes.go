@@ -1,0 +1,324 @@
+package hearth
+
+import (
+	"crypto/rand"
+	"math/big"
+	"net/http"
+	"os"
+	"strings"
+
+	"github.com/pocketbase/dbx"
+	"github.com/pocketbase/pocketbase/apis"
+	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/types"
+)
+
+// Config comes from the environment, see README.
+type Config struct {
+	AnthropicAPIKey string
+	AllowSignup     bool
+}
+
+func ConfigFromEnv() Config {
+	return Config{
+		AnthropicAPIKey: strings.TrimSpace(os.Getenv("ANTHROPIC_API_KEY")),
+		AllowSignup:     os.Getenv("HEARTH_ALLOW_SIGNUP") != "false",
+	}
+}
+
+// Register adds Hearth's hooks and /api/hearth routes to the app.
+func Register(app core.App, cfg Config) {
+	register(app, cfg, newScanner(cfg.AnthropicAPIKey))
+}
+
+func register(app core.App, cfg Config, scanner recognizer) {
+	app.OnRecordCreateRequest("users").BindFunc(func(e *core.RecordRequestEvent) error {
+		if !cfg.AllowSignup && !e.HasSuperuserAuth() {
+			return e.ForbiddenError("Sign-ups are turned off on this server. Ask the owner to create your account.", nil)
+		}
+		return e.Next()
+	})
+
+	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
+		g := se.Router.Group("/api/hearth")
+
+		g.GET("/config", func(e *core.RequestEvent) error {
+			return e.JSON(http.StatusOK, map[string]any{
+				"scanEnabled":   scanner != nil,
+				"signupEnabled": cfg.AllowSignup,
+			})
+		})
+
+		auth := g.Group("")
+		auth.Bind(apis.RequireAuth("users"))
+		auth.POST("/household", createHousehold)
+		auth.POST("/join", joinHousehold)
+		auth.POST("/leave", leaveHousehold)
+		auth.POST("/invite-code", regenerateInviteCode)
+		auth.POST("/lists/{id}/add", addToList)
+		auth.POST("/pantry/flag", flagRanOut)
+		auth.POST("/pantry/bought", markBought)
+		auth.POST("/scan", func(e *core.RequestEvent) error { return scanRecipe(e, scanner) })
+		return se.Next()
+	})
+}
+
+const inviteAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789" // no 0/O, 1/I/L
+
+func newInviteCode() string {
+	b := make([]byte, 6)
+	for i := range b {
+		n, _ := rand.Int(rand.Reader, big.NewInt(int64(len(inviteAlphabet))))
+		b[i] = inviteAlphabet[n.Int64()]
+	}
+	return string(b)
+}
+
+func normalizeCode(code string) string {
+	return strings.Map(func(r rune) rune {
+		if (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+			return r
+		}
+		return -1
+	}, strings.ToUpper(code))
+}
+
+func householdOf(e *core.RequestEvent) (string, error) {
+	hid := e.Auth.GetString("household")
+	if hid == "" {
+		return "", e.BadRequestError("You're not in a household yet.", nil)
+	}
+	return hid, nil
+}
+
+func createHousehold(e *core.RequestEvent) error {
+	var body struct {
+		Name string `json:"name"`
+	}
+	if err := e.BindBody(&body); err != nil || strings.TrimSpace(body.Name) == "" {
+		return e.BadRequestError("Give the household a name.", nil)
+	}
+	if e.Auth.GetString("household") != "" {
+		return e.BadRequestError("Leave your current household first.", nil)
+	}
+	var household *core.Record
+	err := e.App.RunInTransaction(func(tx core.App) error {
+		col, err := tx.FindCollectionByNameOrId("households")
+		if err != nil {
+			return err
+		}
+		household = core.NewRecord(col)
+		household.Set("name", strings.TrimSpace(body.Name))
+		household.Set("invite_code", newInviteCode())
+		if err := tx.Save(household); err != nil {
+			return err
+		}
+		user, err := tx.FindRecordById("users", e.Auth.Id)
+		if err != nil {
+			return err
+		}
+		user.Set("household", household.Id)
+		return tx.Save(user)
+	})
+	if err != nil {
+		return e.InternalServerError("Couldn't create the household.", err)
+	}
+	return e.JSON(http.StatusOK, household)
+}
+
+func joinHousehold(e *core.RequestEvent) error {
+	var body struct {
+		Code string `json:"code"`
+	}
+	_ = e.BindBody(&body)
+	code := normalizeCode(body.Code)
+	if code == "" {
+		return e.BadRequestError("Enter an invite code.", nil)
+	}
+	if e.Auth.GetString("household") != "" {
+		return e.BadRequestError("Leave your current household first.", nil)
+	}
+	household, err := e.App.FindFirstRecordByData("households", "invite_code", code)
+	if err != nil {
+		return e.NotFoundError("No household uses the code "+code+".", nil)
+	}
+	user, err := e.App.FindRecordById("users", e.Auth.Id)
+	if err != nil {
+		return err
+	}
+	user.Set("household", household.Id)
+	if err := e.App.Save(user); err != nil {
+		return e.InternalServerError("Couldn't join the household.", err)
+	}
+	return e.JSON(http.StatusOK, household)
+}
+
+func leaveHousehold(e *core.RequestEvent) error {
+	user, err := e.App.FindRecordById("users", e.Auth.Id)
+	if err != nil {
+		return err
+	}
+	user.Set("household", "")
+	if err := e.App.Save(user); err != nil {
+		return e.InternalServerError("Couldn't leave the household.", err)
+	}
+	return e.NoContent(http.StatusNoContent)
+}
+
+func regenerateInviteCode(e *core.RequestEvent) error {
+	hid, err := householdOf(e)
+	if err != nil {
+		return err
+	}
+	household, err := e.App.FindRecordById("households", hid)
+	if err != nil {
+		return err
+	}
+	household.Set("invite_code", newInviteCode())
+	if err := e.App.Save(household); err != nil {
+		return e.InternalServerError("Couldn't make a new code.", err)
+	}
+	return e.JSON(http.StatusOK, household)
+}
+
+// addToList adds ingredients to a shopping list, merging with what's there.
+func addToList(e *core.RequestEvent) error {
+	hid, err := householdOf(e)
+	if err != nil {
+		return err
+	}
+	var body struct {
+		Ingredients []Ingredient `json:"ingredients"`
+		RecipeTitle string       `json:"recipeTitle"`
+	}
+	if err := e.BindBody(&body); err != nil {
+		return e.BadRequestError("Invalid body.", err)
+	}
+	list, err := e.App.FindRecordById("lists", e.Request.PathValue("id"))
+	if err != nil || list.GetString("household") != hid ||
+		(!list.GetBool("shared") && list.GetString("owner") != e.Auth.Id) {
+		return e.NotFoundError("List not found.", nil)
+	}
+
+	err = e.App.RunInTransaction(func(tx core.App) error {
+		records, err := tx.FindAllRecords("items", dbx.HashExp{"list": list.Id})
+		if err != nil {
+			return err
+		}
+		byID := map[string]*core.Record{}
+		existing := make([]ExistingItem, 0, len(records))
+		for _, r := range records {
+			byID[r.Id] = r
+			existing = append(existing, ExistingItem{
+				ID: r.Id, Name: r.GetString("name"), Quantity: r.GetString("quantity"),
+				RecipeTitle: r.GetString("recipe_title"), Checked: r.GetBool("checked"),
+			})
+		}
+		updates, inserts := PlanMerge(existing, body.Ingredients, strings.TrimSpace(body.RecipeTitle))
+		for _, u := range updates {
+			r := byID[u.ID]
+			r.Set("quantity", u.Quantity)
+			r.Set("recipe_title", u.RecipeTitle)
+			if err := tx.Save(r); err != nil {
+				return err
+			}
+		}
+		col, err := tx.FindCollectionByNameOrId("items")
+		if err != nil {
+			return err
+		}
+		for _, ins := range inserts {
+			r := core.NewRecord(col)
+			r.Set("list", list.Id)
+			r.Set("name", ins.Name)
+			r.Set("quantity", ins.Quantity)
+			r.Set("recipe_title", ins.RecipeTitle)
+			r.Set("added_by", e.Auth.Id)
+			if err := tx.Save(r); err != nil {
+				return err
+			}
+		}
+		return tx.Save(list) // bumps "updated"
+	})
+	if err != nil {
+		return e.InternalServerError("Couldn't add to the list.", err)
+	}
+	return e.NoContent(http.StatusNoContent)
+}
+
+func pantryItem(app core.App, hid, name string) (*core.Record, error) {
+	r, err := app.FindFirstRecordByFilter("pantry", "household = {:h} && key = {:k}", dbx.Params{"h": hid, "k": Key(name)})
+	if err == nil {
+		return r, nil
+	}
+	col, cerr := app.FindCollectionByNameOrId("pantry")
+	if cerr != nil {
+		return nil, cerr
+	}
+	r = core.NewRecord(col)
+	r.Set("household", hid)
+	r.Set("name", strings.TrimSpace(name))
+	r.Set("key", Key(name))
+	return r, nil
+}
+
+func nameBody(e *core.RequestEvent) (string, error) {
+	var body struct {
+		Name string `json:"name"`
+	}
+	_ = e.BindBody(&body)
+	if Key(body.Name) == "" {
+		return "", e.BadRequestError("Say what ran out.", nil)
+	}
+	return strings.TrimSpace(body.Name), nil
+}
+
+// flagRanOut marks something as run out, creating the staple if it's new.
+func flagRanOut(e *core.RequestEvent) error {
+	hid, err := householdOf(e)
+	if err != nil {
+		return err
+	}
+	name, err := nameBody(e)
+	if err != nil {
+		return err
+	}
+	item, err := pantryItem(e.App, hid, name)
+	if err != nil {
+		return err
+	}
+	item.Set("out_of_stock", true)
+	item.Set("flagged_by", e.Auth.Id)
+	item.Set("flagged_at", types.NowDateTime())
+	if err := e.App.Save(item); err != nil {
+		return e.InternalServerError("Couldn't save that.", err)
+	}
+	return e.JSON(http.StatusOK, item)
+}
+
+// markBought puts a staple back in stock when its name is ticked off a list.
+// "stapleOnly": unknown names are not added to the pantry.
+func markBought(e *core.RequestEvent) error {
+	hid, err := householdOf(e)
+	if err != nil {
+		return err
+	}
+	name, err := nameBody(e)
+	if err != nil {
+		return err
+	}
+	item, err := pantryItem(e.App, hid, name)
+	if err != nil {
+		return err
+	}
+	if item.IsNew() || !item.GetBool("out_of_stock") {
+		return e.NoContent(http.StatusNoContent)
+	}
+	item.Set("out_of_stock", false)
+	item.Set("flagged_by", "")
+	item.Set("flagged_at", "")
+	if err := e.App.Save(item); err != nil {
+		return e.InternalServerError("Couldn't save that.", err)
+	}
+	return e.JSON(http.StatusOK, item)
+}

@@ -1,0 +1,228 @@
+package hearth
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"image/jpeg"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/anthropics/anthropic-sdk-go/v2"
+	"github.com/anthropics/anthropic-sdk-go/v2/option"
+	"github.com/disintegration/imaging"
+	"github.com/pocketbase/pocketbase/core"
+	_ "golang.org/x/image/webp"
+)
+
+const scanModel = "claude-opus-5-5"
+
+// RecognizedRecipe is what the scan endpoint returns: a draft for review.
+type RecognizedRecipe struct {
+	IsRecipe    bool         `json:"is_recipe"`
+	Title       string       `json:"title"`
+	Description string       `json:"description"`
+	Servings    string       `json:"servings"`
+	Ingredients []Ingredient `json:"ingredients"`
+	Steps       []string     `json:"steps"`
+	Tags        []string     `json:"tags"`
+}
+
+// recognizer is an interface so tests can stand in for Claude.
+type recognizer interface {
+	Recognize(ctx context.Context, jpeg []byte, knownTags []string) (*RecognizedRecipe, error)
+}
+
+func newScanner(apiKey string) recognizer {
+	if apiKey == "" {
+		return nil
+	}
+	return &claudeScanner{client: anthropic.NewClient(option.WithAPIKey(apiKey))}
+}
+
+type claudeScanner struct{ client anthropic.Client }
+
+const scanSystemPrompt = `You read photos of recipes (cookbook pages, recipe cards, handwritten notes, screenshots) for a
+household cooking app, and return them as JSON.
+
+- Transcribe faithfully in the recipe's own language. Do not invent ingredients or steps; if part of
+  the page is cut off or unreadable, transcribe what is legible.
+- If the photo holds several recipes, transcribe the most prominent one.
+- ingredients: one entry per ingredient. "quantity" holds the amount and unit exactly as written
+  ("2 1/2 cups", "200 g", "a pinch"), or "" if none; "name" holds the rest ("plain flour, sifted").
+- steps: one entry per step, without step numbers. Rejoin sentences broken across lines.
+- servings: as written ("4", "6-8", "12 cookies"), or "".
+- description: the recipe's intro, or a one-sentence summary if there is none.
+- tags: 3 to 8 short lowercase tags (English) that help someone search for this recipe later:
+  meal type (breakfast, lunch, dinner, dessert, snack, side, drink), main ingredient (chicken, beef,
+  fish, tofu...), cuisine (italian, indian, mexican...), diet only when it clearly applies
+  (vegetarian, vegan, gluten-free, dairy-free), method (baking, grill, slow-cook, one-pot), and
+  "quick" if it takes 30 minutes or less in total.
+- is_recipe: false if the photo is not a recipe; then leave the other fields empty.`
+
+var scanSchema = map[string]any{
+	"type":                 "object",
+	"additionalProperties": false,
+	"required":             []string{"is_recipe", "title", "description", "servings", "ingredients", "steps", "tags"},
+	"properties": map[string]any{
+		"is_recipe":   map[string]any{"type": "boolean"},
+		"title":       map[string]any{"type": "string"},
+		"description": map[string]any{"type": "string"},
+		"servings":    map[string]any{"type": "string"},
+		"ingredients": map[string]any{
+			"type": "array",
+			"items": map[string]any{
+				"type":                 "object",
+				"additionalProperties": false,
+				"required":             []string{"quantity", "name"},
+				"properties": map[string]any{
+					"quantity": map[string]any{"type": "string"},
+					"name":     map[string]any{"type": "string"},
+				},
+			},
+		},
+		"steps": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+		"tags":  map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+	},
+}
+
+func (s *claudeScanner) Recognize(ctx context.Context, img []byte, knownTags []string) (*RecognizedRecipe, error) {
+	prompt := "Transcribe the recipe in this photo."
+	if len(knownTags) > 0 {
+		if len(knownTags) > 60 {
+			knownTags = knownTags[:60]
+		}
+		prompt += "\n\nTags this household already uses (reuse these where they fit): " + strings.Join(knownTags, ", ")
+	}
+	resp, err := s.client.Beta.Messages.New(ctx, anthropic.BetaMessageNewParams{
+		Model:     scanModel,
+		MaxTokens: 16000,
+		System:    []anthropic.BetaTextBlockParam{{Text: scanSystemPrompt}},
+		OutputConfig: anthropic.BetaOutputConfigParam{
+			Effort: anthropic.BetaOutputConfigEffortMedium,
+			Format: anthropic.BetaJSONOutputFormatParam{Schema: scanSchema},
+		},
+		// If a safety classifier declines, the API retries on a model it picks.
+		Betas:     []anthropic.AnthropicBeta{"server-side-fallback-2026-07-01"},
+		Fallbacks: anthropic.BetaFallbacksParamOfDefault(),
+		Messages: []anthropic.BetaMessageParam{
+			anthropic.NewBetaUserMessage(
+				anthropic.NewBetaImageBlock(anthropic.BetaBase64ImageSourceParam{
+					Data:      base64.StdEncoding.EncodeToString(img),
+					MediaType: anthropic.BetaBase64ImageSourceMediaTypeImageJPEG,
+				}),
+				anthropic.NewBetaTextBlock(prompt),
+			),
+		},
+	})
+	if err != nil {
+		var apiErr *anthropic.Error
+		if errors.As(err, &apiErr) {
+			switch apiErr.StatusCode {
+			case http.StatusUnauthorized:
+				return nil, userError("The server's Claude API key was rejected. Check ANTHROPIC_API_KEY on the NAS.")
+			case http.StatusTooManyRequests:
+				return nil, userError("Claude is busy right now. Try again in a minute.")
+			}
+			return nil, fmt.Errorf("claude returned %d: %w", apiErr.StatusCode, err)
+		}
+		return nil, fmt.Errorf("couldn't reach Claude: %w", err)
+	}
+	switch resp.StopReason {
+	case anthropic.BetaStopReasonRefusal:
+		return nil, userError("Claude couldn't read this photo. Try another one.")
+	case anthropic.BetaStopReasonMaxTokens:
+		return nil, userError("This recipe is too long to read in one go.")
+	}
+	var text strings.Builder
+	for _, block := range resp.Content {
+		if t, ok := block.AsAny().(anthropic.BetaTextBlock); ok {
+			text.WriteString(t.Text)
+		}
+	}
+	var out RecognizedRecipe
+	if err := json.Unmarshal([]byte(text.String()), &out); err != nil {
+		return nil, fmt.Errorf("unexpected reply from Claude: %w", err)
+	}
+	return &out, nil
+}
+
+type userError string
+
+func (u userError) Error() string { return string(u) }
+
+const maxEdge = 1568
+
+// prepareImage decodes an uploaded photo, turns it upright and scales it
+// down to what Claude reads best, re-encoded as JPEG.
+func prepareImage(r io.Reader) ([]byte, error) {
+	img, err := imaging.Decode(r, imaging.AutoOrientation(true))
+	if err != nil {
+		return nil, userError("That file isn't a photo Hearth can read (use JPEG, PNG or WebP).")
+	}
+	b := img.Bounds()
+	if b.Dx() > maxEdge || b.Dy() > maxEdge {
+		if b.Dx() >= b.Dy() {
+			img = imaging.Resize(img, maxEdge, 0, imaging.Lanczos)
+		} else {
+			img = imaging.Resize(img, 0, maxEdge, imaging.Lanczos)
+		}
+	}
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 88}); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+func scanRecipe(e *core.RequestEvent, scanner recognizer) error {
+	hid, err := householdOf(e)
+	if err != nil {
+		return err
+	}
+	if scanner == nil {
+		return e.Error(http.StatusServiceUnavailable, "Recipe scanning isn't set up on this server (no ANTHROPIC_API_KEY).", nil)
+	}
+	files, err := e.FindUploadedFiles("photo")
+	if err != nil || len(files) == 0 {
+		return e.BadRequestError("Attach a photo.", nil)
+	}
+	f, err := files[0].Reader.Open()
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	img, err := prepareImage(f)
+	if err != nil {
+		return respondScanError(e, err)
+	}
+
+	recipes, _ := e.App.FindAllRecords("recipes", dbxHousehold(hid))
+	known := KnownTags(recipes)
+
+	ctx, cancel := context.WithTimeout(e.Request.Context(), 3*time.Minute)
+	defer cancel()
+	recipe, err := scanner.Recognize(ctx, img, known)
+	if err != nil {
+		return respondScanError(e, err)
+	}
+	if !recipe.IsRecipe {
+		return e.Error(http.StatusUnprocessableEntity, "That photo doesn't look like a recipe.", nil)
+	}
+	recipe.Tags = normalizeTags(recipe.Tags)
+	return e.JSON(http.StatusOK, recipe)
+}
+
+func respondScanError(e *core.RequestEvent, err error) error {
+	var u userError
+	if errors.As(err, &u) {
+		return e.Error(http.StatusUnprocessableEntity, string(u), nil)
+	}
+	e.App.Logger().Error("recipe scan failed", "error", err)
+	return e.Error(http.StatusBadGateway, "Couldn't read the recipe right now. Try again.", nil)
+}

@@ -9,3 +9,8 @@ build/
 .cxx
 # Firebase config is project-specific; each developer adds their own.
 app/google-services.json
+# Server: the built web app is copied in at build time; local data stays local.
+server/webdist/*
+!server/webdist/.keep
+server/pb_data/
+.env
