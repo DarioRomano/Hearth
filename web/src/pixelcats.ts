@@ -165,8 +165,8 @@ function walking(g: Grid, name: CatName, f: number, running: boolean, bongo: boo
     const stretch = running ? 2 : 0;
     g.ellipse(36 + stretch / 2, by + 0.5, 7.5, 6.2, FUR); // chest
     g.ellipse(18 - stretch / 2, by - 0.5, 6.5, 5.2, FUR); // hips
-    g.path([[19, by - 3.5], [27, by - 3], [35, by - 4]], 3, FUR); // the line of the back
-    g.path([[20, by + 2], [27, by + 2], [33, by + 3]], 2, FUR); // the belly, gently tucked
+    g.path([[19, by - 3.5], [27, by - 3], [35, by - 4]], 3.4, FUR); // the line of the back
+    g.path([[20, by + 2.5], [27, by + 2.5], [33, by + 3]], 2.3, FUR); // the belly, gently tucked
   }
   if (name === 'haku') {
     g.ellipse(28, by + 6, 13, 3.6, WHITE, (o) => o === FUR);
