@@ -80,6 +80,7 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 		})
 		registerGame(g, auth)
 		registerPlan(auth)
+		registerShop(auth)
 		return se.Next()
 	})
 }

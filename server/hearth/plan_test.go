@@ -109,8 +109,8 @@ func TestMealPlanning(t *testing.T) {
 		t.Fatalf("monday: %v", days[0])
 	}
 	// Picking settles it, even against the votes; picking another unpicks it.
-	alice.must(204, "POST", "/api/hearth/plan/pick", map[string]any{"meal": mon1})
-	alice.must(204, "POST", "/api/hearth/plan/pick", map[string]any{"meal": mon2})
+	alice.must(200, "POST", "/api/hearth/plan/pick", map[string]any{"meal": mon1})
+	alice.must(200, "POST", "/api/hearth/plan/pick", map[string]any{"meal": mon2})
 	plan = alice.must(200, "GET", "/api/hearth/plan?from="+day(0), nil)
 	picked := 0
 	for _, m := range plan["days"].([]any)[0].(map[string]any)["meals"].([]any) {
@@ -128,7 +128,9 @@ func TestMealPlanning(t *testing.T) {
 	eve.must(404, "POST", "/api/hearth/plan/pick", map[string]any{"meal": mon1})
 
 	// A heavy week: the plan says so, and suggests the lentil ragù for the carbonara.
-	pickDay := func(d int, recipe, title string) { alice.must(204, "POST", "/api/hearth/plan/pick", map[string]any{"meal": suggest(alice, d, recipe, title)}) }
+	pickDay := func(d int, recipe, title string) {
+		alice.must(200, "POST", "/api/hearth/plan/pick", map[string]any{"meal": suggest(alice, d, recipe, title)})
+	}
 	pickDay(1, carbonara, "Spaghetti carbonara")
 	pickDay(2, pizza, "Pepperoni pizza")
 	pickDay(3, burger, "Cheeseburgers")

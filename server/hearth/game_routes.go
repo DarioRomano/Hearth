@@ -149,12 +149,18 @@ func loadGame(app core.App, hid string, now time.Time) (Game, error) {
 	events := make([]event, 0, len(records))
 	for _, r := range records {
 		events = append(events, event{
-			User: r.GetString("user"), Kind: r.GetString("kind"), Points: r.GetInt("points"),
+			User: r.GetString("user"), Kind: r.GetString("kind"), Points: r.GetInt("points"), Paws: r.GetInt("paws"),
 			Label: r.GetString("label"), At: r.GetDateTime("created").Time().In(now.Location()),
 		})
 	}
 	tv := household.GetString("dashboard_token") != ""
-	return buildGame(hid, household.GetString("name"), names, ids, events, tv, now), nil
+	g := buildGame(hid, household.GetString("name"), names, ids, events, tv, now)
+	unlocked := map[string]bool{}
+	for _, t := range g.Toys {
+		unlocked[t.ID] = t.Unlocked
+	}
+	g.Paws, g.Shop, g.Wardrobe, err = loadShop(app, household, unlocked, now)
+	return g, err
 }
 
 // countToday is how often kind was logged today, by user ("" for anyone).
@@ -219,8 +225,12 @@ func cookedRecipe(e *core.RequestEvent) error {
 	if err == nil {
 		return e.JSON(http.StatusOK, map[string]any{"points": 0, "already": true})
 	}
-	award(e.App, hid, e.Auth.Id, kindCooked, pointsFor[kindCooked], title)
-	return e.JSON(http.StatusOK, map[string]any{"points": pointsFor[kindCooked]})
+	paws := 0
+	if rate(recipe).Level == healthEveryday {
+		paws = pawsForCookingEveryday
+	}
+	awardPaws(e.App, hid, e.Auth.Id, kindCooked, pointsFor[kindCooked], paws, title)
+	return e.JSON(http.StatusOK, map[string]any{"points": pointsFor[kindCooked], "paws": paws})
 }
 
 // dashboardToken makes (or with {"off": true} removes) the household's token

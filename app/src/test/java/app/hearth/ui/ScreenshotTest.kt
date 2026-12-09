@@ -8,6 +8,7 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import app.hearth.HearthApp
 import app.hearth.ui.theme.HearthTheme
@@ -93,8 +94,13 @@ class ScreenshotTest {
         shot("07-notes")
 
         tab("Cats")
-        waitFor("This week's quests")
+        waitFor("paw points to spend", substring = true)
         shot("08-cats")
+        compose.onNode(hasTestTag("cats")).performScrollToNode(hasText("Ball of yarn"))
+        waitFor("Ball of yarn")
+        shot("08-cats-shop")
+        compose.onNode(hasTestTag("cats")).performScrollToIndex(0)
+        compose.waitForIdle()
         compose.onNode(hasContentDescription("Household")).performClick()
         waitFor("Lou")
         shot("09-household")
@@ -107,7 +113,7 @@ class ScreenshotTest {
             waitFor("Weekly shop")
             shot("10-$theme-lists")
             tab("Cats")
-            waitFor("This week's quests")
+            waitFor("paw points to spend", substring = true)
             shot("11-$theme-cats")
         }
         runBlocking { app.container.auth.setLook(app.container.auth.user.value!!.id, theme = "fridge") }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Cat } from '../cats';
-import { DID, petCat, useGame, type Game, type Member, type PetMood } from '../lib/game';
+import { Link } from 'react-router';
+import { Cat, ToyPic } from '../cats';
+import { buyItem, DID, petCat, useGame, wearItem, type Game, type Member, type PetMood, type ShopItem } from '../lib/game';
 import { relativeTime, type User } from '../lib/pb';
 import { useRecords, useUser } from '../lib/hooks';
 import { magnet } from '../doodles';
@@ -20,9 +21,11 @@ export function CatsPage() {
     <>
       <div className="page-head"><h1>Haku &amp; Milo</h1></div>
       <div className="pet-cards">
-        <PetCard cat="haku" mood={game.pets.haku} verb="Bongo Haku" done={reload} />
-        <PetCard cat="milo" mood={game.pets.milo} verb="Cuddle Milo" done={reload} />
+        <PetCard cat="haku" mood={game.pets.haku} verb="Bongo Haku" done={reload} outfit={game.wardrobe?.haku?.outfit} toy={game.wardrobe?.haku?.toy} />
+        <PetCard cat="milo" mood={game.pets.milo} verb="Cuddle Milo" done={reload} outfit={game.wardrobe?.milo?.outfit} toy={game.wardrobe?.milo?.toy} />
       </div>
+
+      <PawShop game={game} done={reload} />
 
       <h2 className="section-title" style={{ fontSize: '1.5rem', marginBottom: 14 }}>This week's quests</h2>
       <div className="quests">
@@ -93,7 +96,7 @@ export function CatsPage() {
           <li key={i}>
             <span><strong>{f.who}</strong> {DID[f.kind] ?? f.kind} {f.label && !['bongo', 'cuddle', 'tv_quiz'].includes(f.kind) ? f.label : f.kind === 'bongo' ? 'Haku' : f.kind === 'cuddle' ? 'Milo' : ''}</span>
             <span className="small muted">{relativeTime(f.at)}</span>
-            <span className="pts">{f.points ? `+${f.points}` : ''}</span>
+            <span className="pts">{f.points ? `+${f.points}` : ''}{f.paws ? <span className="paw-pts"> +{f.paws} paws</span> : null}</span>
           </li>
         ))}
       </ul>
@@ -101,14 +104,17 @@ export function CatsPage() {
   );
 }
 
-function PetCard({ cat, mood, verb, done }: { cat: 'haku' | 'milo'; mood: PetMood; verb: string; done: () => void }) {
+function PetCard({ cat, mood, verb, done, outfit, toy }: {
+  cat: 'haku' | 'milo'; mood: PetMood; verb: string; done: () => void; outfit?: string; toy?: string;
+}) {
   const act = useAction();
   const [pose, setPose] = useState<'sit' | 'bongo'>('sit');
   const asleep = mood.mood === 'asleep';
   return (
     <div className="sheet pet-card">
       <div className="portrait">
-        <Cat name={cat} pose={asleep ? 'sleep' : cat === 'haku' && pose === 'bongo' ? 'bongo' : cat === 'haku' && mood.mood !== 'bongoed' ? 'loaf' : 'sit'} size={140} />
+        <Cat name={cat} pose={asleep ? 'sleep' : cat === 'haku' && pose === 'bongo' ? 'bongo' : cat === 'haku' && mood.mood !== 'bongoed' ? 'loaf' : 'sit'} size={140} outfit={outfit} />
+        {toy && <span className="portrait-toy" title="Favourite toy"><ToyPic toy={toy} size={44} /></span>}
       </div>
       <div className="stack" style={{ gap: 8 }}>
         <h2>{mood.name}</h2>
@@ -204,4 +210,79 @@ function DayChart({ game }: { game: Game }) {
 function roundedTop(x: number, y: number, w: number, h: number) {
   const r = Math.min(4, h, w / 2);
   return `M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h} Z`;
+}
+
+/** Paw points: earned by healthy meal planning, spent on the cats. */
+function PawShop({ game, done }: { game: Game; done: () => void }) {
+  const act = useAction();
+  const { paws, shop } = game;
+  const outfits = shop.filter((i) => i.kind === 'outfit');
+  const toys = shop.filter((i) => i.kind === 'toy');
+  return (
+    <section className="paw-shop" aria-label="Paw points and the cats' shop">
+      <div className="paw-head">
+        <div className="paw-balance">
+          <span className="paw-number">{paws.balance}</span>
+          <span>paw points<span className="small muted"> to spend{paws.week > 0 && `, ${paws.week} earned this week`}</span></span>
+        </div>
+        <div className="paw-earn small">
+          <strong>Earned by planning healthy dinners together</strong> on the <Link to="/plan">meal plan</Link>:
+          <ul>
+            <li>Pick an everyday dinner: <strong>3</strong>, a now-and-then one: <strong>1</strong></li>
+            <li>Swap in something lighter from a hint: <strong>5</strong></li>
+            <li>A balanced week (5 dinners, at most 1 treat, 3 everyday): <strong>15</strong></li>
+            <li>Fish and beans in the same week: <strong>5</strong>. Cooking an everyday recipe: <strong>3</strong></li>
+          </ul>
+        </div>
+      </div>
+      <h2 className="section-title" style={{ fontSize: '1.3rem' }}>Outfits</h2>
+      <div className="shop-grid">
+        {outfits.map((item, i) => <ShopCard key={item.id} item={item} balance={paws.balance} preview={item.wornBy ?? (i % 2 ? 'haku' : 'milo')} act={act} done={done} />)}
+      </div>
+      <h2 className="section-title" style={{ fontSize: '1.3rem' }}>Toys</h2>
+      <div className="shop-grid">
+        {toys.map((item) => <ShopCard key={item.id} item={item} balance={paws.balance} act={act} done={done} />)}
+      </div>
+    </section>
+  );
+}
+
+function ShopCard({ item, balance, preview, act, done }: {
+  item: ShopItem; balance: number; preview?: 'haku' | 'milo'; act: ReturnType<typeof useAction>; done: () => void;
+}) {
+  const short = item.price - balance;
+  const name = (c: 'haku' | 'milo') => (c === 'haku' ? 'Haku' : 'Milo');
+  return (
+    <div className={'shop-card' + (item.owned ? ' owned' : '')}>
+      <div className="shop-pic">
+        {item.kind === 'outfit'
+          ? <Cat name={preview ?? 'milo'} pose="sit" size={96} outfit={item.id} />
+          : <ToyPic toy={item.id} size={72} />}
+      </div>
+      <h3>{item.name}</h3>
+      <p className="small muted">{item.desc}</p>
+      {item.owned ? (
+        <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+          {(['haku', 'milo'] as const).map((c) => item.wornBy === c ? (
+            <button key={c} className="btn quiet on" onClick={() => act(async () => { await wearItem(c, '', item.kind); done(); })}>
+              {item.kind === 'outfit' ? `Take off ${name(c)}` : `Take from ${name(c)}`}
+            </button>
+          ) : (
+            <button key={c} className="btn quiet" onClick={() => act(async () => { await wearItem(c, item.id); done(); },
+              item.kind === 'outfit' ? `${name(c)} is wearing the ${item.name.toLowerCase()}` : `${name(c)} has a new favourite`)}>
+              {item.kind === 'outfit' ? `Put on ${name(c)}` : `Give ${name(c)}`}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <button className="btn" disabled={short > 0} onClick={() => act(async () => { await buyItem(item.id); cheerShop(); done(); }, `Bought: ${item.name}`)}>
+          {short > 0 ? `${item.price} paws (${short} to go)` : `Buy for ${item.price} paws`}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function cheerShop() {
+  window.dispatchEvent(new CustomEvent('hearth:cheer', { detail: 0 }));
 }

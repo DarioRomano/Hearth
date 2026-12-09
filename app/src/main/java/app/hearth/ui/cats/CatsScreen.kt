@@ -1,5 +1,7 @@
 package app.hearth.ui.cats
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +59,17 @@ import kotlinx.coroutines.flow.stateIn
 class CatsViewModel(private val c: AppContainer, private val s: Session) : HearthViewModel() {
     val game: StateFlow<Game?> = c.game.game().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    fun buy(item: app.hearth.data.ShopItem) = launchSafely {
+        c.game.buy(item.id)
+        say("Bought: ${item.name}")
+    }
+
+    fun wear(cat: String, item: app.hearth.data.ShopItem, on: Boolean) = launchSafely {
+        c.game.wear(cat, if (on) item.id else "", item.kind)
+        val who = if (cat == "haku") "Haku" else "Milo"
+        if (on) say(if (item.kind == "outfit") "$who is wearing the ${item.name.lowercase()}" else "$who has a new favourite")
+    }
+
     fun pet(cat: String) = launchSafely {
         val points = c.game.pet(cat)
         say(if (cat == "haku") "Haku has been bongoed${if (points > 0) ". +$points" else "."}" else "Milo is purring${if (points > 0) ". +$points" else "."}")
@@ -67,7 +80,8 @@ private val did = mapOf(
     "added" to "added", "bought" to "ticked off", "list" to "made the list", "note" to "wrote", "recipe" to "added the recipe",
     "scanned" to "scanned", "cooked" to "cooked", "flagged" to "noticed we ran out of", "restocked" to "restocked",
     "bongo" to "bongoed Haku", "cuddle" to "cuddled Milo", "tv_quiz" to "got a photo-quiz question right",
-    "picked" to "picked for dinner:", "picked_everyday" to "picked for dinner:",
+    "picked" to "picked for dinner:", "picked_everyday" to "picked for dinner:", "swapped" to "swapped in something lighter:",
+    "balanced_week" to "planned a balanced week:", "fish_beans" to "got fish and beans into", "shopped" to "bought the cats",
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -90,12 +104,15 @@ fun CatsScreen(onOpenHousehold: () -> Unit) {
     ) { padding ->
         val g = game ?: return@Scaffold
         LazyColumn(
-            Modifier.fillMaxSize().padding(padding),
+            Modifier.fillMaxSize().padding(padding).testTag("cats"),
             contentPadding = PaddingValues(18.dp, 8.dp, 20.dp, 120.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            g.pets["haku"]?.let { item { PetCard("haku", it, "Bongo Haku") { vm.pet("haku") } } }
-            g.pets["milo"]?.let { item { PetCard("milo", it, "Cuddle Milo") { vm.pet("milo") } } }
+            g.pets["haku"]?.let { item { PetCard("haku", it, "Bongo Haku", g.wardrobe?.get("haku")) { vm.pet("haku") } } }
+            g.pets["milo"]?.let { item { PetCard("milo", it, "Cuddle Milo", g.wardrobe?.get("milo")) { vm.pet("milo") } } }
+            item { PawPanel(g.paws) }
+            item { Heading("The cats' shop") }
+            items(g.shop, key = { "shop-" + it.id }) { s -> ShopRow(s, g.paws.balance, vm::buy, vm::wear) }
 
             item { Heading("This week's quests") }
             items(g.quests, key = { it.id }) { q ->
@@ -197,6 +214,7 @@ fun CatsScreen(onOpenHousehold: () -> Unit) {
                     val label = if (f.kind in setOf("bongo", "cuddle", "tv_quiz")) "" else " ${f.label}"
                     Text("${f.who} $what$label", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     if (f.points > 0) Text("+${f.points}", fontWeight = FontWeight.Bold)
+                    if (f.paws > 0) Text(" +${f.paws} paws", fontWeight = FontWeight.Bold, color = Color(0xFF4E8A5E))
                 }
             }
         }
@@ -209,7 +227,7 @@ private fun Heading(text: String) {
 }
 
 @Composable
-private fun PetCard(cat: String, mood: PetMood, verb: String, onPet: () -> Unit) {
+private fun PetCard(cat: String, mood: PetMood, verb: String, worn: app.hearth.data.Worn?, onPet: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().sticker(MaterialTheme.colorScheme.surfaceContainerLowest, offset = 3.dp).padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -221,7 +239,8 @@ private fun PetCard(cat: String, mood: PetMood, verb: String, onPet: () -> Unit)
             else -> Pose.Sit
         }
         Box(Modifier.sticker(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(18.dp), offset = 0.dp).padding(6.dp)) {
-            CatImage(cat, pose, 104.dp)
+            CatImage(cat, pose, 104.dp, outfit = worn?.outfit)
+            worn?.toy?.takeIf { it.isNotBlank() }?.let { ToyImage(it, 34.dp, Modifier.align(Alignment.BottomEnd)) }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(mood.name, style = MaterialTheme.typography.titleLarge)
@@ -238,6 +257,60 @@ private fun PetCard(cat: String, mood: PetMood, verb: String, onPet: () -> Unit)
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedButton(onClick = onPet) { Text(verb) }
+        }
+    }
+}
+
+/** Paw points: what the cats have to spend, and how to earn more. */
+@Composable
+private fun PawPanel(p: app.hearth.data.Paws) {
+    StickyNote(Color(0xFFD6EEDC), tilt = 0.6f) {
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("${p.balance}", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold)
+            Text("paw points to spend" + if (p.week > 0) ", ${p.week} earned this week" else "", style = MaterialTheme.typography.titleSmall)
+        }
+        Text("Earned by planning healthy dinners together on the meal plan:", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+        listOf(
+            "Pick an everyday dinner: 3, a now-and-then one: 1",
+            "Swap in something lighter from a hint: 5",
+            "A balanced week (5 dinners, at most 1 treat, 3 everyday): 15",
+            "Fish and beans in the same week: 5. Cooking an everyday recipe: 3",
+        ).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+    }
+}
+
+@Composable
+private fun ShopRow(
+    item: app.hearth.data.ShopItem, balance: Int,
+    buy: (app.hearth.data.ShopItem) -> Unit, wear: (String, app.hearth.data.ShopItem, Boolean) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().sticker(MaterialTheme.colorScheme.surfaceContainerLowest, offset = 2.dp).padding(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(70.dp), contentAlignment = Alignment.Center) {
+            if (item.kind == "outfit") CatImage(item.wornBy ?: "milo", Pose.Sit, 70.dp, outfit = item.id)
+            else ToyImage(item.id, 52.dp)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(item.name, style = MaterialTheme.typography.titleMedium)
+            Text(item.desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (item.owned) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("haku" to "Haku", "milo" to "Milo").forEach { (cat, name) ->
+                        val on = item.wornBy == cat
+                        androidx.compose.material3.FilterChip(
+                            selected = on, onClick = { wear(cat, item, !on) },
+                            label = { Text(if (item.kind == "outfit") name else "$name's") },
+                        )
+                    }
+                }
+            } else {
+                val short = item.price - balance
+                androidx.compose.material3.Button(onClick = { buy(item) }, enabled = short <= 0) {
+                    Text(if (short > 0) "${item.price} paws ($short to go)" else "Buy for ${item.price} paws")
+                }
+            }
         }
     }
 }

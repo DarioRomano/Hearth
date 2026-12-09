@@ -37,9 +37,15 @@ class PlanRepository(private val pb: PocketBase) {
             put("household", hid); put("added_by", uid); put("day", day); put("title", title.trim()); put("recipe", recipeId.orEmpty())
         }).str("id")
 
-    suspend fun pick(mealId: String, picked: Boolean = true) {
+    /** Picks (or unpicks) a meal; says what it earned. */
+    suspend fun pick(mealId: String, picked: Boolean = true): PickResult =
         pb.hearth("plan/pick", buildJsonObject { put("meal", mealId); put("picked", picked) })
-    }
+            ?.let { pb.json.decodeFromJsonElement(PickResult.serializer(), it) } ?: PickResult()
+
+    /** Puts a lighter recipe on the plan instead of a meal, or on an open day, picked. */
+    suspend fun swap(recipeId: String, instead: String?, day: String?): PickResult =
+        pb.hearth("plan/swap", buildJsonObject { put("recipe", recipeId); put("instead", instead.orEmpty()); put("day", day.orEmpty()) })
+            ?.let { pb.json.decodeFromJsonElement(PickResult.serializer(), it) } ?: PickResult()
 
     /** Votes for a meal, or takes the vote back. */
     suspend fun toggleVote(hid: String, uid: String, meal: PlanMeal) {
@@ -114,12 +120,28 @@ data class PlanSummary(
 )
 
 @Serializable
+data class PickResult(val meal: String? = null, val points: Int = 0, val paws: Int = 0, val bonuses: List<String> = emptyList()) {
+    /** What it earned, in words; "" for nothing. */
+    val earned: String
+        get() = (listOfNotNull(paws.takeIf { it > 0 }?.let { "+$it paw points for the cats" }) + bonuses).joinToString(". ")
+}
+
+/** How the week's plan is doing on its paw-point bonuses. */
+@Serializable
+data class WeekGoals(
+    val picked: Int = 0, val treats: Int = 0, val everyday: Int = 0, val balanced: Boolean = false,
+    val fish: Boolean = false, val beans: Boolean = false, val fishBeans: Boolean = false,
+    val balancedPaws: Int = 15, val fishBeansPaws: Int = 5, val swapPaws: Int = 5, val everydayPaws: Int = 3,
+)
+
+@Serializable
 data class Plan(
     val from: String,
     val days: List<PlanDay> = emptyList(),
     val summary: PlanSummary = PlanSummary(),
     val hints: List<Hint> = emptyList(),
     val ideas: List<Alternative> = emptyList(),
+    val goals: WeekGoals = WeekGoals(),
 )
 
 /** What each rating is called: a nudge, not a verdict. */

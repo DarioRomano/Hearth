@@ -164,6 +164,7 @@ type event struct {
 	User   string
 	Kind   string
 	Points int
+	Paws   int
 	Label  string
 	At     time.Time
 }
@@ -201,6 +202,7 @@ type FeedItem struct {
 	Kind   string `json:"kind"`
 	Label  string `json:"label"`
 	Points int    `json:"points"`
+	Paws   int    `json:"paws,omitempty"`
 	At     string `json:"at"`
 }
 
@@ -217,6 +219,10 @@ type Game struct {
 	QuestsDone   int            `json:"questsDone"`
 	TV           bool           `json:"tv"`
 	TotalPoints  int            `json:"totalPoints"`
+	// Paw points, the cats' shop and what they wear (paws.go).
+	Paws     Paws       `json:"paws"`
+	Shop     []ShopItem `json:"shop"`
+	Wardrobe Wardrobe   `json:"wardrobe"`
 }
 
 // weekStart is Monday 00:00 of the week t is in, in t's time zone.
@@ -410,7 +416,7 @@ func buildGame(household, householdName string, names map[string]string, memberI
 		if e.User == "" {
 			who = "The TV"
 		}
-		g.Feed = append(g.Feed, FeedItem{Who: who, Kind: e.Kind, Label: e.Label, Points: e.Points, At: e.At.UTC().Format(time.RFC3339)})
+		g.Feed = append(g.Feed, FeedItem{Who: who, Kind: e.Kind, Label: e.Label, Points: e.Points, Paws: e.Paws, At: e.At.UTC().Format(time.RFC3339)})
 	}
 	return g
 }

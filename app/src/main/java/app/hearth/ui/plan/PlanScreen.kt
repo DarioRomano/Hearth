@@ -122,14 +122,16 @@ class PlanViewModel(private val c: AppContainer, private val s: Session, today: 
     }
 
     fun vote(meal: PlanMeal) = launchSafely { c.plan.toggleVote(s.householdId, s.uid, meal) }
-    fun pick(meal: PlanMeal, picked: Boolean = true) = launchSafely { c.plan.pick(meal.id, picked) }
+    fun pick(meal: PlanMeal, picked: Boolean = true) = launchSafely {
+        val r = c.plan.pick(meal.id, picked)
+        if (r.earned.isNotEmpty()) say(r.earned)
+    }
     fun remove(meal: PlanMeal) = launchSafely { c.plan.remove(meal.id) }
 
     /** Puts a lighter recipe on the day of the meal it replaces (or on an open day), and picks it. */
-    fun use(alt: Alternative, day: String) = launchSafely {
-        val id = c.plan.suggest(s.householdId, s.uid, day, alt.title, alt.recipe)
-        c.plan.pick(id)
-        say("${alt.title} is on for ${dayName(day)}")
+    fun use(alt: Alternative, day: String, instead: String?) = launchSafely {
+        val r = c.plan.swap(alt.recipe, instead, if (instead == null) day else null)
+        say("${alt.title} is on for ${dayName(day)}" + if (r.earned.isNotEmpty()) ". ${r.earned}" else "")
     }
 
     fun shop(list: ShoppingList) = launchSafely {
@@ -211,6 +213,7 @@ fun PlanScreen(onOpenRecipe: (String) -> Unit, today: () -> LocalDate = { LocalD
                 return@LazyColumn
             }
             item { Balance(p) }
+            item { Goals(p.goals) }
             items(p.hints, key = { "hint-" + it.id }) { h ->
                 HintNote(h, p, todayIso, onOpenRecipe, vm::use)
             }
@@ -298,7 +301,7 @@ private fun Balance(p: Plan) {
 }
 
 @Composable
-private fun HintNote(h: Hint, p: Plan, todayIso: String, onOpenRecipe: (String) -> Unit, use: (Alternative, String) -> Unit) {
+private fun HintNote(h: Hint, p: Plan, todayIso: String, onOpenRecipe: (String) -> Unit, use: (Alternative, String, String?) -> Unit) {
     val insteadDay = p.days.firstOrNull { d -> d.meals.any { it.id == h.instead } }
     val insteadMeal = insteadDay?.meals?.firstOrNull { it.id == h.instead }
     val openDay = p.days.firstOrNull { it.chosen.isEmpty() && it.date >= todayIso }
@@ -321,7 +324,7 @@ private fun HintNote(h: Hint, p: Plan, todayIso: String, onOpenRecipe: (String) 
                         LevelLabel(a.level)
                         Text(a.why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    TextButton(onClick = { use(a, target.date) }) { Text(if (insteadDay != null) "Swap it in" else "Add to ${dayName(target.date)}") }
+                    TextButton(onClick = { use(a, target.date, if (insteadDay != null) h.instead else null) }) { Text(if (insteadDay != null) "Swap it in" else "Add to ${dayName(target.date)}") }
                 }
             }
         }
@@ -469,4 +472,43 @@ private fun SuggestDialog(day: String, recipes: List<Recipe>, onDismiss: () -> U
         confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { onSuggest(text, exact) }) { Text("Suggest") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/** Paw points for the cats: how the week's plan is doing on its bonuses. */
+@Composable
+private fun Goals(g: app.hearth.data.WeekGoals) {
+    @Composable
+    fun line(ok: Boolean, text: String) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(
+                Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)).background(if (ok) Leaf else Color.Transparent)
+                    .border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp)),
+                contentAlignment = Alignment.Center,
+            ) { if (ok) Icon(Icons.Outlined.Check, null, Modifier.size(12.dp)) }
+            Text(text, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    Column(
+        Modifier.fillMaxWidth().sticker(MaterialTheme.colorScheme.surfaceContainerLowest, offset = 2.dp).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            "Balanced week: " + if (g.balanced) "+${g.balancedPaws} earned" else "+${g.balancedPaws} paw points",
+            style = MaterialTheme.typography.titleSmall,
+        )
+        line(g.picked >= 5, "${minOf(g.picked, 5)} of 5 dinners picked")
+        line(g.treats <= 1, "${g.treats} ${if (g.treats == 1) "treat" else "treats"} (1 at most)")
+        line(g.everyday >= 3, "${minOf(g.everyday, 3)} of 3 everyday dinners")
+        Spacer(Modifier.size(4.dp))
+        Text(
+            "Fish and beans: " + if (g.fishBeans) "+${g.fishBeansPaws} earned" else "+${g.fishBeansPaws} paw points",
+            style = MaterialTheme.typography.titleSmall,
+        )
+        line(g.fish, "A fish dinner")
+        line(g.beans, "Beans, lentils or chickpeas")
+        Text(
+            "Everyday dinners earn ${g.everydayPaws} paw points when picked, lighter swaps ${g.swapPaws}. Spend them in the cats' shop.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }

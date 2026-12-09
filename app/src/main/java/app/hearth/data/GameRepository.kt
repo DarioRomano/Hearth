@@ -43,6 +43,16 @@ class GameRepository(private val pb: PocketBase) {
 
     val serverUrl: String get() = pb.serverUrl
 
+    /** Buys something for the cats with paw points. */
+    suspend fun buy(item: String) {
+        pb.hearth("shop/buy", buildJsonObject { put("item", item) })
+    }
+
+    /** Puts an outfit on a cat or gives it a favourite toy; an empty item takes it off. */
+    suspend fun wear(cat: String, item: String, kind: String? = null) {
+        pb.hearth("shop/wear", buildJsonObject { put("cat", cat); put("item", item); kind?.let { put("kind", it) } })
+    }
+
     /**
      * Connects the TV whose code was scanned: makes a key for it here and
      * hands PiDash this Hearth's address and that key, with the code from
@@ -101,7 +111,24 @@ data class Game(
     val questsDone: Int = 0,
     val tv: Boolean = false,
     val totalPoints: Int = 0,
+    val paws: Paws = Paws(),
+    val shop: List<ShopItem> = emptyList(),
+    /** cat -> what it wears and plays with */
+    val wardrobe: Map<String, Worn>? = null,
 )
+
+/** Paw points: earned by planning healthy dinners, spent on the cats. */
+@Serializable
+data class Paws(val balance: Int = 0, val earned: Int = 0, val spent: Int = 0, val week: Int = 0)
+
+@Serializable
+data class ShopItem(
+    val id: String, val kind: String, val name: String, val desc: String = "", val price: Int = 0,
+    val owned: Boolean = false, val wornBy: String? = null,
+)
+
+@Serializable
+data class Worn(val outfit: String = "", val toy: String = "")
 
 @Serializable
 data class GameMember(
@@ -126,4 +153,4 @@ data class Toy(val id: String, val pet: String, val name: String, val desc: Stri
 data class Achievement(val id: String, val title: String, val desc: String, val by: List<String> = emptyList())
 
 @Serializable
-data class FeedItem(val who: String, val kind: String, val label: String = "", val points: Int = 0, val at: String = "")
+data class FeedItem(val who: String, val kind: String, val label: String = "", val points: Int = 0, val paws: Int = 0, val at: String = "")

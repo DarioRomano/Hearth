@@ -82,7 +82,7 @@ var (
 	}
 	// Only in the title or tags: "chips" in the ingredients is more likely chocolate.
 	friedTitleWords = []string{"fried", "fries", "chips", "pommes", "schnitzel", "fish and chips"}
-	sweetWords = []string{
+	sweetWords      = []string{
 		"cake", "cookie", "brownie", "muffin", "cupcake", "tart", "pudding", "ice cream", "donut", "doughnut",
 		"waffle", "crumble", "cheesecake", "fudge", "dessert", "kuchen", "torte", "kekse", "gâteau", "gateau",
 		"dolce", "tiramisu",

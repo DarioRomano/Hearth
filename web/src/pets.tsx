@@ -3,7 +3,8 @@
 // Milo is busy: he runs, climbs onto whatever is on screen, chases Haku and
 // curls up next to him; click him for a cuddle.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Cat, type CatName, type Pose } from './cats';
+import { Cat, ToyPic, type CatName, type Pose } from './cats';
+import type { Wardrobe } from './lib/game';
 
 type CatState = {
   x: number; // left, px from the viewport's left edge
@@ -40,7 +41,11 @@ function perch(size: number): { x: number; y: number } | null {
   return { x: rand(r.left, r.right - size), y: window.innerHeight - r.top - 4 };
 }
 
-export function Pets({ hidden, onPet, toys }: { hidden: boolean; onPet: (cat: CatName) => void; toys: Set<string> }) {
+export function Pets({ hidden, onPet, toys, wardrobe }: {
+  hidden: boolean; onPet: (cat: CatName) => void; toys: Set<string>;
+  /** What each cat wears, and its favourite toy (bought with paw points). */
+  wardrobe?: Wardrobe | null;
+}) {
   const [haku, setHaku] = useState<CatState>(() => ({ x: bounds().right - 110, y: 0, pose: 'loaf', facing: 'left', ms: 0 }));
   const [milo, setMilo] = useState<CatState>(() => ({ x: bounds().right - 210, y: 0, pose: 'sleep', facing: 'right', ms: 0 }));
   const hakuRef = useRef(haku);
@@ -172,8 +177,8 @@ export function Pets({ hidden, onPet, toys }: { hidden: boolean; onPet: (cat: Ca
     const onCheer = (e: Event) => {
       if (busy.current.milo || hidden) return;
       const points = (e as CustomEvent<number>).detail;
-      say('milo', 'sit', `+${points}!`, 3);
-      setTimeout(() => setMilo((s) => (s.bubble?.startsWith('+') ? { ...s, bubble: undefined, hearts: undefined } : s)), 1800);
+      say('milo', 'sit', points > 0 ? `+${points}!` : 'for me?! ♥', 3);
+      setTimeout(() => setMilo((s) => ((s.bubble?.startsWith('+') || s.bubble?.startsWith('for me')) ? { ...s, bubble: undefined, hearts: undefined } : s)), 1800);
     };
     window.addEventListener('hearth:cheer', onCheer);
     return () => window.removeEventListener('hearth:cheer', onCheer);
@@ -199,6 +204,8 @@ export function Pets({ hidden, onPet, toys }: { hidden: boolean; onPet: (cat: Ca
     <div className="pets" aria-hidden={false}>
       <MiloBowl x={bowl()} size={size} />
       {toys.has('cushion') && <Cushion x={home() - 8} size={size} />}
+      {wardrobe?.haku?.toy && <span className="pet-prop toy-prop" style={{ left: home() - size * 0.55 }}><ToyPic toy={wardrobe.haku.toy} size={size * 0.42} /></span>}
+      {wardrobe?.milo?.toy && <span className="pet-prop toy-prop" style={{ left: bowl() + size * 0.75 }}><ToyPic toy={wardrobe.milo.toy} size={size * 0.42} /></span>}
       {(['milo', 'haku'] as const).map((name) => {
         const s = name === 'haku' ? haku : milo;
         return (
@@ -215,7 +222,7 @@ export function Pets({ hidden, onPet, toys }: { hidden: boolean; onPet: (cat: Ca
           >
             {s.bubble && <span className="bubble">{s.bubble}</span>}
             {!!s.hearts && <span className="hearts" aria-hidden>{'♥'.repeat(s.hearts)}</span>}
-            <Cat name={name} pose={s.pose} facing={s.facing} size={size} />
+            <Cat name={name} pose={s.pose} facing={s.facing} size={size} outfit={wardrobe?.[name]?.outfit} />
           </button>
         );
       })}

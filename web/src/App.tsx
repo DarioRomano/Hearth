@@ -77,7 +77,7 @@ function Shell() {
       <main className="main">
         <Outlet />
       </main>
-      <Pets hidden={!!user.hide_pets} toys={toys} onPet={(cat) => { petCat(cat).catch(() => {}); }} />
+      <Pets hidden={!!user.hide_pets} toys={toys} wardrobe={game?.wardrobe} onPet={(cat) => { petCat(cat).catch(() => {}); }} />
     </div>
   );
 }

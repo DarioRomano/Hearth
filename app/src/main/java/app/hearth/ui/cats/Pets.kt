@@ -61,8 +61,10 @@ private fun frames(cat: String, pose: Pose): IntArray =
 
 /** One cat, in pixel art, animated for poses with several frames. */
 @Composable
-fun CatImage(cat: String, pose: Pose, width: Dp, modifier: Modifier = Modifier, facingLeft: Boolean = false) {
+fun CatImage(cat: String, pose: Pose, width: Dp, modifier: Modifier = Modifier, facingLeft: Boolean = false, outfit: String? = null) {
     val ids = frames(cat, pose)
+    // The outfit is a layer of its own over each frame (CatFrames.kt).
+    val dressed = outfit?.takeIf { it.isNotBlank() }?.let { outfitFrames["${cat}_${pose.key}_$it"] ?: outfitFrames["${cat}_sit_$it"] }
     var frame by remember { mutableStateOf(0) }
     LaunchedEffect(pose, cat) {
         frame = 0
@@ -71,12 +73,36 @@ fun CatImage(cat: String, pose: Pose, width: Dp, modifier: Modifier = Modifier, 
             frame = (frame + 1) % ids.size
         }
     }
+    Box(modifier.width(width).graphicsLayer { scaleX = if (facingLeft) -1f else 1f }) {
+        Image(
+            bitmap = ImageBitmap.imageResource(ids[frame % ids.size]),
+            contentDescription = if (cat == "haku") "Haku" else "Milo",
+            filterQuality = FilterQuality.None,
+            contentScale = ContentScale.FillWidth,
+            modifier = Modifier.width(width),
+        )
+        if (dressed != null && dressed.size == ids.size) {
+            Image(
+                bitmap = ImageBitmap.imageResource(dressed[frame % dressed.size]),
+                contentDescription = null,
+                filterQuality = FilterQuality.None,
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier.width(width),
+            )
+        }
+    }
+}
+
+/** A toy from the cats' shop, as pixel art. */
+@Composable
+fun ToyImage(toy: String, width: Dp, modifier: Modifier = Modifier) {
+    val id = toyPictures[toy] ?: return
     Image(
-        bitmap = ImageBitmap.imageResource(ids[frame % ids.size]),
-        contentDescription = if (cat == "haku") "Haku" else "Milo",
+        bitmap = ImageBitmap.imageResource(id),
+        contentDescription = null,
         filterQuality = FilterQuality.None,
         contentScale = ContentScale.FillWidth,
-        modifier = modifier.width(width).graphicsLayer { scaleX = if (facingLeft) -1f else 1f },
+        modifier = modifier.width(width),
     )
 }
 
@@ -103,7 +129,7 @@ private class CatState(x: Float, pose: Pose) {
  * Tap Haku to bongo him, tap Milo for a cuddle.
  */
 @Composable
-fun Pets(onPet: (String) -> Unit, toys: Set<String>, modifier: Modifier = Modifier) {
+fun Pets(onPet: (String) -> Unit, toys: Set<String>, modifier: Modifier = Modifier, wardrobe: Map<String, app.hearth.data.Worn>? = null) {
     val context = LocalContext.current
     val still = remember {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
@@ -211,7 +237,7 @@ fun Pets(onPet: (String) -> Unit, toys: Set<String>, modifier: Modifier = Modifi
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     cat.bubble?.let { Bubble(it) }
                     if (cat.hearts) Text("♥ ♥ ♥", color = Magnet.Radish.strong, fontWeight = FontWeight.Bold)
-                    CatImage(name, cat.pose, size.dp, facingLeft = cat.facingLeft)
+                    CatImage(name, cat.pose, size.dp, facingLeft = cat.facingLeft, outfit = wardrobe?.get(name)?.outfit)
                 }
             }
         }

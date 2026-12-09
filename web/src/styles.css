@@ -641,3 +641,44 @@ dialog::backdrop { background: rgba(43, 27, 36, 0.4); }
 
 [data-theme='ledger'] .hint, [data-theme='ledger'] .day-card { transform: none; box-shadow: none; border-width: 1px; }
 [data-theme='strawberry'] .hint, [data-theme='strawberry'] .day-card, [data-theme='strawberry'] .meal.picked { border-style: dashed; box-shadow: none; }
+
+/* ---- Paw points and the cats' shop ---- */
+.portrait { position: relative; }
+.portrait-toy { position: absolute; right: -6px; bottom: 0; }
+.paw-shop { margin: 6px 0 34px; max-width: 1100px; }
+.paw-head { display: flex; gap: 28px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.paw-balance {
+  display: flex; align-items: baseline; gap: 10px; background: var(--leaf); border: 2px solid var(--ink); border-radius: var(--radius-m);
+  padding: 10px 18px; box-shadow: var(--pop); font-family: var(--display); font-weight: 700;
+}
+.paw-number { font-size: 2.6rem; line-height: 1; font-weight: 800; }
+.paw-earn { flex: 1; min-width: 280px; }
+.paw-earn ul { margin: 4px 0 0 1.1em; }
+.paw-earn li { margin: 2px 0; }
+.paw-pts { color: var(--leaf); font-weight: 800; }
+[data-theme='strawberry'] .paw-pts, [data-theme='ledger'] .paw-pts { color: var(--ink); }
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.shop-card {
+  background: var(--surface); border: 2px solid var(--ink); border-radius: var(--radius-m); padding: 12px; display: flex; flex-direction: column; gap: 6px;
+  box-shadow: 4px 4px 0 var(--blush);
+}
+.shop-card.owned { box-shadow: 4px 4px 0 var(--leaf); }
+.shop-card h3 { font-size: 1.05rem; }
+.shop-card p { flex: 1; }
+.shop-pic { height: 100px; display: grid; place-items: center; background: var(--paper); border-radius: var(--radius-s); }
+.shop-pic img { image-rendering: pixelated; }
+.btn.quiet.on { background: var(--leaf); }
+.toy-prop img { image-rendering: pixelated; display: block; }
+[data-theme='ledger'] .paw-balance, [data-theme='ledger'] .shop-card { box-shadow: none; border-width: 1px; }
+[data-theme='strawberry'] .paw-balance, [data-theme='strawberry'] .shop-card { box-shadow: none; border-style: dashed; }
+.goals { display: flex; gap: 14px; flex-wrap: wrap; align-items: stretch; margin: -6px 0 24px; max-width: 1100px; }
+.goal { border: 2px solid var(--ink); border-radius: var(--radius-m); background: var(--surface); padding: 10px 14px; min-width: 240px; }
+.goal h3 { font-size: 1rem; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; }
+.goal ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 3px; }
+.goal li { display: flex; align-items: center; gap: 7px; }
+.goal-tick { width: 16px; height: 16px; border: 2px solid var(--ink); border-radius: 4px; display: inline-grid; place-items: center; font-size: 11px; font-weight: 900; flex: none; }
+.goal-tick.ok { background: var(--leaf); }
+.goal-done { font-size: 0.8rem; font-weight: 800; background: var(--leaf); border: 2px solid var(--ink); border-radius: 999px; padding: 0 8px; }
+.goal-note { flex-basis: 100%; margin: 0; }
+[data-theme='ledger'] .goal { border-width: 1px; }
+[data-theme='strawberry'] .goal { border-style: dashed; }

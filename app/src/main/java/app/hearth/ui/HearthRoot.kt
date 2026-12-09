@@ -176,6 +176,7 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
             Pets(
                 onPet = { cat -> container.runDetached { container.game.pet(cat) } },
                 toys = toys,
+                wardrobe = game?.wardrobe,
                 modifier = Modifier.padding(bottom = 2.dp),
             )
         }

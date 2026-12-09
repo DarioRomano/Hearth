@@ -4,11 +4,11 @@ import { Check, ChevronLeft, ChevronRight, Heart, Plus, ShoppingBasket, X } from
 import { pb, type Recipe, type ShoppingList, type User } from '../lib/pb';
 import { useRecords, useUser } from '../lib/hooks';
 import {
-  isoDay, LEVEL, mondayOf, parseDay, pickMeal, shopWeek, suggestMeal, toggleVote, usePlan,
+  earned, isoDay, LEVEL, mondayOf, parseDay, pickMeal, shopWeek, suggestMeal, swapMeal, toggleVote, usePlan,
   type Alternative, type Hint, type Level, type Plan, type PlanDay, type PlanMeal,
 } from '../lib/plan';
 import { magnet } from '../doodles';
-import { Dialog, useAction } from '../ui';
+import { Dialog, useAction, useToast } from '../ui';
 import { cheer } from '../pets';
 
 const WEEKDAY = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
@@ -48,6 +48,7 @@ export function PlanPage() {
       {!plan ? <p className="muted">Loading the week…</p> : (
         <>
           <Balance plan={plan} />
+          <Goals plan={plan} />
           {plan.hints.length > 0 && (
             <div className="hints">
               {plan.hints.map((h) => <HintCard key={h.id} hint={h} plan={plan} done={reload} />)}
@@ -168,6 +169,7 @@ function DayCard({ day, members, recipes, done }: { day: PlanDay; members: User[
 function MealRow({ meal, chosen, members, done }: { meal: PlanMeal; chosen: boolean; members: User[]; done: () => void }) {
   const user = useUser()!;
   const act = useAction();
+  const toast = useToast();
   const mine = meal.votes.includes(user.id);
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? '';
   const voters = meal.votes.map(nameOf).filter(Boolean);
@@ -191,7 +193,11 @@ function MealRow({ meal, chosen, members, done }: { meal: PlanMeal; chosen: bool
           <button className="btn quiet pick picked" onClick={() => act(async () => { await pickMeal(meal.id, false); done(); })}
             aria-label={`Unpick ${meal.title}`}><Check size={15} aria-hidden />Picked</button>
         ) : (
-          <button className="btn quiet pick" onClick={() => act(async () => { await pickMeal(meal.id); cheer(2); done(); })}>Pick</button>
+          <button className="btn quiet pick" onClick={() => act(async () => {
+            const r = await pickMeal(meal.id);
+            if (r.paws > 0 || r.bonuses.length) { cheer(r.paws); toast(earned(r)); }
+            done();
+          })}>Pick</button>
         )}
         {meal.addedBy === user.id && (
           <button className="btn bare" aria-label={`Remove ${meal.title}`}
@@ -204,19 +210,20 @@ function MealRow({ meal, chosen, members, done }: { meal: PlanMeal; chosen: bool
 
 /** A nudge about the week, with lighter tips and recipes to swap in. */
 function HintCard({ hint, plan, done }: { hint: Hint; plan: Plan; done: () => void }) {
-  const user = useUser()!;
   const act = useAction();
   const insteadDay = plan.days.find((d) => d.meals.some((m) => m.id === hint.instead));
   const insteadMeal = insteadDay?.meals.find((m) => m.id === hint.instead);
   const today = isoDay(new Date());
   const openDay = plan.days.find((d) => !d.chosen && d.date >= today);
+  const toast = useToast();
   const use = (a: Alternative) => act(async () => {
     const day = insteadDay ?? openDay;
     if (!day) return;
-    const m = await suggestMeal(user.household, user.id, day.date, a.title, a.recipe);
-    await pickMeal(m.id);
+    const r = await swapMeal(a.recipe, insteadDay ? hint.instead : undefined, insteadDay ? undefined : day.date);
+    toast(`${a.title} is on for ${WEEKDAY.format(parseDay(day.date))}` + (earned(r) ? `. ${earned(r)}` : ''));
+    if (r.paws > 0) cheer(r.paws);
     done();
-  }, insteadDay ? `${a.title} is on for ${WEEKDAY.format(parseDay(insteadDay.date))}` : `${a.title} added`);
+  });
   return (
     <aside className={`hint ${hint.tone}`}>
       <p className="hint-text">{hint.text}</p>
@@ -322,5 +329,35 @@ function ShopWeek({ plan }: { plan: Plan }) {
         </Dialog>
       )}
     </div>
+  );
+}
+
+/** Paw points for the cats: how this week's plan is doing on its bonuses. */
+function Goals({ plan }: { plan: Plan }) {
+  const g = plan.goals;
+  if (!g) return null;
+  const tick = (ok: boolean) => <span className={'goal-tick' + (ok ? ' ok' : '')} aria-hidden>{ok ? '✓' : ''}</span>;
+  return (
+    <section className="goals" aria-label="Paw points this week">
+      <div className="goal">
+        <h3>Balanced week {g.balanced ? <span className="goal-done">+{g.balancedPaws} earned</span> : <span className="small muted">+{g.balancedPaws} paw points</span>}</h3>
+        <ul className="small">
+          <li>{tick(g.picked >= 5)}{Math.min(g.picked, 5)} of 5 dinners picked</li>
+          <li>{tick(g.treats <= 1)}{g.treats} {g.treats === 1 ? 'treat' : 'treats'} (1 at most)</li>
+          <li>{tick(g.everyday >= 3)}{Math.min(g.everyday, 3)} of 3 everyday dinners</li>
+        </ul>
+      </div>
+      <div className="goal">
+        <h3>Fish and beans {g.fishBeans ? <span className="goal-done">+{g.fishBeansPaws} earned</span> : <span className="small muted">+{g.fishBeansPaws} paw points</span>}</h3>
+        <ul className="small">
+          <li>{tick(g.fish)}A fish dinner</li>
+          <li>{tick(g.beans)}Beans, lentils or chickpeas</li>
+        </ul>
+      </div>
+      <p className="small muted goal-note">
+        Everyday dinners earn {g.everydayPaws} paw points when picked, lighter swaps {g.swapPaws}
+        {g.swapsLeft < 3 && ` (${g.swapsLeft} more this week)`}. Spend them on the cats on the <Link to="/cats">Haku &amp; Milo</Link> page.
+      </p>
+    </section>
   );
 }

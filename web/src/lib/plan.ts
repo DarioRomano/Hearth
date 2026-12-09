@@ -11,8 +11,13 @@ export type Alternative = { recipe: string; title: string; level: Level; why: st
 export type Hint = {
   id: string; tone: 'watch' | 'good'; text: string; meals?: string[]; tips?: string[]; alternatives?: Alternative[]; instead?: string;
 };
+export type WeekGoals = {
+  picked: number; treats: number; everyday: number; balanced: boolean; fish: boolean; beans: boolean; fishBeans: boolean;
+  balancedPaws: number; fishBeansPaws: number; swapsLeft: number; swapPaws: number; everydayPaws: number; sometimesPaws: number;
+};
+export type PickResult = { meal?: string; points: number; paws: number; bonuses: string[] };
 export type Plan = {
-  from: string; days: PlanDay[]; hints: Hint[]; ideas: Alternative[];
+  from: string; days: PlanDay[]; hints: Hint[]; ideas: Alternative[]; goals: WeekGoals;
   summary: { planned: number; everyday: number; sometimes: number; treat: number; redMeat: number; fish: number; legumes: number; unrated: number };
 };
 
@@ -78,7 +83,18 @@ export async function suggestMeal(household: string, user: string, day: string, 
 }
 
 export function pickMeal(meal: string, picked = true) {
-  return hearth('/plan/pick', { meal, picked });
+  return hearth<PickResult>('/plan/pick', { meal, picked });
+}
+
+/** Puts a lighter recipe on the plan instead of a meal (or on an open day), picked. */
+export function swapMeal(recipe: string, instead?: string, day?: string) {
+  return hearth<PickResult>('/plan/swap', { recipe, instead: instead ?? '', day: day ?? '' });
+}
+
+/** What picking earned, in words. */
+export function earned(r: PickResult): string {
+  const parts = [r.paws > 0 ? `+${r.paws} paw points for the cats` : '', ...r.bonuses].filter(Boolean);
+  return parts.join('. ');
 }
 
 export async function toggleVote(household: string, user: string, meal: PlanMeal) {

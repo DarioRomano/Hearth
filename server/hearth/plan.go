@@ -62,6 +62,8 @@ type Plan struct {
 	// Ideas are recipes from the book for days still open: everyday ones,
 	// not planned this week, those not had for longest first.
 	Ideas []Alternative `json:"ideas"`
+	// Goals is how the week is doing on the paw-point bonuses.
+	Goals WeekGoals `json:"goals"`
 }
 
 // PlanSummary counts the week's chosen meals.
@@ -79,6 +81,7 @@ type PlanSummary struct {
 func registerPlan(auth *router.RouterGroup[*core.RequestEvent]) {
 	auth.GET("/plan", readPlan)
 	auth.POST("/plan/pick", pickMeal)
+	auth.POST("/plan/swap", swapMeal)
 	auth.POST("/plan/shop", shopPlan)
 	auth.GET("/health", readHealth)
 }
@@ -226,6 +229,7 @@ func buildPlan(app core.App, hid string, from time.Time) (*Plan, error) {
 	}
 	plan.Hints = weekHints(*s, chosen, recipes, rates, planned, book)
 	plan.Ideas = ideas(app, hid, book, rates, planned)
+	plan.Goals = weekGoals(app, hid, plan, from)
 	return plan, nil
 }
 
@@ -364,7 +368,7 @@ func ideas(app core.App, hid string, book []*core.Record, rates map[string]Healt
 }
 
 // pickMeal settles a day on one meal (or, with picked false, unsettles it).
-// Picking one unpicks the others that day.
+// Picking one unpicks the others that day. Says what it earned.
 func pickMeal(e *core.RequestEvent) error {
 	hid, err := householdOf(e)
 	if err != nil {
@@ -377,14 +381,24 @@ func pickMeal(e *core.RequestEvent) error {
 	if err := e.BindBody(&body); err != nil {
 		return e.BadRequestError("Invalid body.", err)
 	}
-	pick := body.Picked == nil || *body.Picked
 	meal, err := e.App.FindRecordById("meals", body.Meal)
 	if err != nil || meal.GetString("household") != hid {
 		return e.NotFoundError("That meal isn't on the plan any more.", nil)
 	}
-	award1 := false
-	err = e.App.RunInTransaction(func(tx core.App) error {
-		if pick {
+	out, err := pick(e.App, hid, e.Auth.Id, meal, body.Picked == nil || *body.Picked)
+	if err != nil {
+		return e.InternalServerError("Couldn't pick it.", err)
+	}
+	return e.JSON(http.StatusOK, out)
+}
+
+// pick picks (or unpicks) a meal. The first time a meal is picked it earns
+// points and paw points by how healthy it is, and the week may earn a bonus.
+func pick(app core.App, hid, uid string, meal *core.Record, picked bool) (PickResult, error) {
+	out := PickResult{Bonuses: []string{}}
+	first := false
+	err := app.RunInTransaction(func(tx core.App) error {
+		if picked {
 			others, err := tx.FindAllRecords("meals", dbx.HashExp{"household": hid, "day": meal.GetString("day"), "picked": true})
 			if err != nil {
 				return err
@@ -398,24 +412,31 @@ func pickMeal(e *core.RequestEvent) error {
 				}
 			}
 		}
-		meal.Set("picked", pick)
-		if pick && !meal.GetBool("counted") {
+		meal.Set("picked", picked)
+		if picked && !meal.GetBool("counted") {
 			meal.Set("counted", true)
-			award1 = true
+			first = true
 		}
 		return tx.Save(meal)
 	})
-	if err != nil {
-		return e.InternalServerError("Couldn't pick it.", err)
+	if err != nil || !first {
+		return out, err
 	}
-	if award1 {
-		kind := kindPicked
-		if r, err := e.App.FindRecordById("recipes", meal.GetString("recipe")); err == nil && rate(r).Level == healthEveryday {
-			kind = kindPickedEveryday
+	kind, paws := kindPicked, 0
+	if r, err := app.FindRecordById("recipes", meal.GetString("recipe")); err == nil {
+		switch rate(r).Level {
+		case healthEveryday:
+			kind, paws = kindPickedEveryday, pawsFor[kindPickedEveryday]
+		case healthSometimes:
+			paws = pawsFor[kindPicked]
 		}
-		award(e.App, hid, e.Auth.Id, kind, pointsFor[kind], meal.GetString("title"))
 	}
-	return e.NoContent(http.StatusNoContent)
+	out.Points, out.Paws = pointsFor[kind], paws
+	awardPaws(app, hid, uid, kind, out.Points, paws, meal.GetString("title"))
+	if day, err := time.ParseInLocation(dayFormat, meal.GetString("day"), time.Local); err == nil {
+		out.Bonuses = planBonuses(app, hid, uid, weekStart(day))
+	}
+	return out, nil
 }
 
 // shopPlan adds the ingredients of the week's chosen meals to a list,

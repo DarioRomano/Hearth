@@ -61,6 +61,23 @@ in with one tap. Ideas for the open days suggest everyday meals you haven't had
 for a while. Picking dinners counts for the game, and two quests are about
 planning together.
 
+**Paw points** reward healthy planning, and the cats spend them. Everyone in
+the household fills the same pot:
+
+| What | Paw points |
+|---|---|
+| Pick an everyday dinner (a now-and-then one) | 3 (1) |
+| Swap in a lighter recipe from a hint (three times a week) | 5 |
+| Cook an everyday recipe | 3 |
+| A balanced week: 5 dinners picked, at most 1 treat, at least 3 everyday | 15 |
+| Fish and beans in the same week | 5 |
+
+The plan shows how the week is doing on its bonuses. On the Haku & Milo page,
+the cats' shop sells outfits (a bow tie, a beret, a flower crown and more) and
+toys; each cat wears one outfit and has a favourite toy, which you see on them
+wherever they wander. Paw points are separate from the leaderboard's points,
+so spending them never costs anyone a level.
+
 ## Haku & Milo
 
 Hearth is a little game too, centred on the household's two cats:
@@ -335,6 +352,9 @@ settings     anthropic_api_key, gemini_api_key, scan_with, signup_closed   (one 
 meals        household, day, recipe, title, note, added_by, picked   (picking goes through /api/hearth/plan/pick)
 meal_votes   household, meal, user   (one per person and meal)
 recipes      + health   (the household's own rating; empty: worked out)
+activity     + paws   (paw points earned)
+purchases    household, item, user, price   (bought through /api/hearth/shop/buy)
+households   + wardrobe   (what each cat wears and plays with; changed through /api/hearth/shop/wear)
 activity     household, user, kind, points, label   (written by the server; the game is worked out from it)
 users        + theme, hide_pets
 ```
