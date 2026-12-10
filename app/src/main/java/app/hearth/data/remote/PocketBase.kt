@@ -126,6 +126,11 @@ class PocketBase(
         val response = try {
             withContext(Dispatchers.IO) { http.newCall(request()).execute() }
         } catch (e: IOException) {
+            if (blockedByAndroid(e)) {
+                _online.value = false
+                throw ApiException(0, "Android isn't letting Hearth reach devices on your home network. Allow it under " +
+                    "Settings, Apps, Hearth, Permissions, Nearby devices.")
+            }
             // With QuickConnect the way to the NAS changes, e.g. on leaving home: find it again, once.
             val retried = if (store.quickConnectId.isNotBlank() && reresolve()) {
                 runCatching { withContext(Dispatchers.IO) { http.newCall(request()).execute() } }.getOrNull()
@@ -140,6 +145,12 @@ class PocketBase(
         }
         _online.value = true
         return response.use { handle(it) }
+    }
+
+    /** Android 17's local network protection refuses the connection, rather than the NAS. */
+    private fun blockedByAndroid(e: Throwable): Boolean {
+        val m = (e.message.orEmpty() + " " + e.cause?.message.orEmpty()).lowercase()
+        return "eperm" in m || "operation not permitted" in m
     }
 
     /** Looks up the QuickConnect ID again; true if that found a different way to the server. */

@@ -63,15 +63,24 @@ class QuickConnect(
     /** The address of Hearth on the NAS, e.g. "http://192.168.1.20:8090" or "https://….quickconnect.to/hearth". */
     suspend fun resolve(id: String): String {
         val info = serverInfo(id)
-        firstAnswering(directCandidates(info))?.let { return it }
+        val tried = mutableListOf<Pair<String, String>>()
+        firstAnswering(directCandidates(info), tried)?.let { return it }
         // Not at home and no public name that answers: QuickConnect's relay.
         val relayed = viaBrowser?.let { browse -> withTimeoutOrNull(30_000) { browse(portalUrl(id)) } }
         if (relayed != null) {
             val origin = originOf(relayed)
-            firstAnswering(listOf("$origin/hearth", origin))?.let { return it }
+            firstAnswering(listOf("$origin/hearth", origin), tried)?.let { return it }
+        } else if (viaBrowser != null) {
+            tried += "QuickConnect relay" to "didn't open"
         }
-        throw ApiException(0, "Found your NAS through QuickConnect, but not Hearth on it. Check that the Hearth package " +
-            "is running and up to date (it needs Web Station, which Package Center installs with it).")
+        val blocked = tried.any { it.second == BLOCKED }
+        throw ApiException(0, buildString {
+            append("Found your NAS through QuickConnect, but not Hearth on it.")
+            if (blocked) append(" Android isn't letting Hearth reach devices on your home network: allow it under Settings, Apps, Hearth, Permissions, Nearby devices.")
+            else append(" Check that the Hearth package is running and up to date (it needs Web Station, which Package Center installs with it).")
+            append("\n\nTried:\n")
+            tried.forEach { (where, what) -> append("• ${where.removePrefix("http://").removePrefix("https://")}: $what\n") }
+        }.trim())
     }
 
     /** Asks QuickConnect about an ID; follows it to the regional server it names, if it does. */
@@ -140,6 +149,7 @@ class QuickConnect(
     internal fun directCandidates(info: ServerInfo): List<String> = buildList {
         val publicPort = info.httpsExtPort ?: info.httpsPort
         info.lanIps.forEach { add("http://$it:$hearthPort") } // Hearth itself, at home
+        info.lanIps.forEach { add("http://$it/hearth") } // Web Station's own port, at home
         info.smartLan.forEach { add("https://$it:${info.httpsPort}/hearth") } // DSM at home, by a name with a certificate
         info.lanIps.forEach { add("http://$it:${info.httpPort}/hearth") } // DSM at home
         info.hosts.forEach { add("https://$it:$publicPort/hearth") } // DSM by its public name
@@ -147,19 +157,38 @@ class QuickConnect(
     }.distinct()
 
     /** Tries all at once and returns the best one that turned out to be Hearth. */
-    private suspend fun firstAnswering(candidates: List<String>): String? = coroutineScope {
-        candidates.map { c -> async(Dispatchers.IO) { c.takeIf { isHearth(it) } } }.awaitAll().firstOrNull { it != null }
+    /** Tries all at once and returns the best one that turned out to be Hearth; notes why the others didn't. */
+    private suspend fun firstAnswering(candidates: List<String>, tried: MutableList<Pair<String, String>>): String? = coroutineScope {
+        val results = candidates.map { c -> async(Dispatchers.IO) { c to probe(c) } }.awaitAll()
+        results.forEach { (c, why) -> if (why != null) tried += c to why }
+        results.firstOrNull { it.second == null }?.first
     }
 
-    private fun isHearth(base: String): Boolean = try {
+    /** Null when Hearth answers at base; otherwise what happened, in a few words. */
+    private fun probe(base: String): String? = try {
         probeHttp.newCall(Request.Builder().url("$base/api/hearth/config").build()).execute().use { r ->
-            r.isSuccessful && (json.parseToJsonElement(r.body.string()) as? JsonObject)?.containsKey("signupEnabled") == true
+            when {
+                !r.isSuccessful -> "answered ${r.code}, not Hearth"
+                (json.parseToJsonElement(r.body.string()) as? JsonObject)?.containsKey("signupEnabled") == true -> null
+                else -> "answered, but not as Hearth"
+            }
         }
-    } catch (_: Exception) {
-        false
+    } catch (e: Exception) {
+        val m = (e.message ?: "").lowercase() + " " + (e.cause?.message ?: "").lowercase()
+        when {
+            "eperm" in m || "operation not permitted" in m || e is SecurityException -> BLOCKED
+            e is java.net.SocketTimeoutException || "timeout" in m -> "no answer"
+            e is java.net.ConnectException || "refused" in m -> "refused"
+            e is javax.net.ssl.SSLException || "certificate" in m || "hostname" in m -> "its certificate wasn't accepted"
+            e is java.net.UnknownHostException -> "name not found"
+            else -> e.javaClass.simpleName
+        }
     }
 
     companion object {
+        /** What probe says when Android blocks the home network (Android 17's local network permission). */
+        const val BLOCKED = "blocked by Android (local network permission)"
+
         private val ID = Regex("^[a-z0-9][a-z0-9-]{1,62}$")
 
         /**

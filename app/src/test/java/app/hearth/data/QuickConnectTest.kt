@@ -77,6 +77,7 @@ class QuickConnectTest {
         assertEquals(
             listOf(
                 "http://192.168.1.20:8090",
+                "http://192.168.1.20/hearth",
                 "https://192-168-1-20.myhome.direct.quickconnect.to:5001/hearth",
                 "http://192.168.1.20:5000/hearth",
                 "https://nas.example.com:443/hearth",
@@ -138,6 +139,8 @@ class QuickConnectTest {
             fail("expected an error")
         } catch (e: ApiException) {
             assertTrue(e.message!!, e.message!!.contains("not Hearth on it"))
+            // It says where it looked, and what happened there.
+            assertTrue(e.message!!, e.message!!.contains("Tried:") && e.message!!.contains("127.0.0.1:1/hearth: refused"))
         }
     }
 
