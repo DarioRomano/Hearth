@@ -1,0 +1,82 @@
+# Publishes a release of Hearth on GitHub: the Synology package and the
+# Android app, built from the commit it's started on, with notes made from
+# the changes since the last release.
+#
+# Start it on GitHub: Actions, Release, "Run workflow", and enter the version
+# (the same as in the VERSION file, with a v in front: v1.1.0). The workflow
+# creates the tag itself. Pushing a tag like v1.1.0 starts it too.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, like v1.1.0 (VERSION must say 1.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.version || github.ref_name }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.version || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # tags and history, for the checks and the notes
+
+      - name: Check the version
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::'$TAG' is not a version like v1.1.0"; exit 1
+          fi
+          if [ "v$(cat VERSION)" != "$TAG" ]; then
+            echo "::error::VERSION says $(cat VERSION); set it to ${TAG#v} first, or release v$(cat VERSION)"; exit 1
+          fi
+          if [ "${{ github.event_name }}" = workflow_dispatch ] && git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "::error::$TAG already exists. Choose the next version number."; exit 1
+          fi
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Synology package
+        run: |
+          pip install pillow
+          VERSION="${TAG#v}" BUILD="${{ github.run_number }}" synology/build.sh
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Android app
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-37.2" > /dev/null
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          ./gradlew --no-daemon assembleRelease
+
+      - name: Publish
+        run: |
+          mkdir -p out
+          cp dist/hearth-*.spk "out/hearth-${TAG#v}.spk"
+          cp app/build/outputs/apk/release/app-release.apk "out/hearth-${TAG#v}.apk"
+          # --target makes the tag at this commit when started by hand; a pushed tag is used as it is.
+          gh release create "$TAG" out/* --target "$GITHUB_SHA" --title "Hearth $TAG" --generate-notes
+          echo "Published: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"

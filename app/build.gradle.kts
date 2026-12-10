@@ -14,8 +14,10 @@ android {
         applicationId = "app.hearth"
         minSdk = 28
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        // The version is the one in VERSION (1.1.0); the code counts up with it (10100).
+        val version = rootProject.file("VERSION").readText().trim()
+        versionName = version
+        versionCode = version.split('.').map(String::toInt).let { (a, b, c) -> a * 10000 + b * 100 + c }
     }
 
     buildTypes {
