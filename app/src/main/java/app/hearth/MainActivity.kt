@@ -17,7 +17,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             HearthTheme { HearthRoot(application as HearthApp) }
         }
-        askForLocalNetwork()
+        // Only on a fresh start: Android recreates the screen on turning the phone
+        // or switching dark mode, and the question mustn't pop up each time.
+        if (savedInstanceState == null) askForLocalNetwork()
     }
 
     /**
@@ -30,6 +32,10 @@ class MainActivity : ComponentActivity() {
     private fun askForLocalNetwork() {
         if (Build.VERSION.SDK_INT < 37) return
         if (checkSelfPermission(LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) return
+        // Once is enough: after an answer, the messages say where to allow it.
+        val prefs = getSharedPreferences("session", MODE_PRIVATE)
+        if (prefs.getBoolean("asked_local_network", false)) return
+        prefs.edit().putBoolean("asked_local_network", true).apply()
         localNetwork.launch(LOCAL_NETWORK)
     }
 

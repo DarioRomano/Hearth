@@ -144,7 +144,17 @@ class PocketBase(
             retried
         }
         _online.value = true
-        return response.use { handle(it) }
+        // Reading the answer can fail too (the connection drops halfway, or something
+        // other than Hearth answers): say so, like any other failure, rather than crash.
+        return try {
+            response.use { handle(it) }
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: IOException) {
+            throw ApiException(0, "The connection to the Hearth server broke off. Try again.")
+        } catch (e: kotlinx.serialization.SerializationException) {
+            throw ApiException(response.code, "Something other than Hearth answered at ${store.serverUrl}.")
+        }
     }
 
     /** Android 17's local network protection refuses the connection, rather than the NAS. */
@@ -338,12 +348,19 @@ class PocketBase(
                 .filter { it == ALL || it in collections }
                 .debounce(60)
                 .collect {
-                    try {
-                        emit(fetch())
-                    } catch (e: ApiException) {
-                        // Keep showing the last result; the next change or reconnect fetches again.
+                    val result = try {
+                        Result.success(fetch())
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // Whatever went wrong (no connection, an answer that can't be read),
+                        // keep showing the last result; the next change or reconnect fetches
+                        // again. An error here must never reach the screen's coroutine: that
+                        // would close the app.
                         log("Fetching ${collections.joinToString()} failed: ${e.message}", e)
+                        null
                     }
+                    result?.let { emit(it.getOrThrow()) }
                 }
         } finally {
             watch(-1)
