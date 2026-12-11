@@ -15,3 +15,7 @@ server/pb_data/
 
 # Build output (Synology package)
 /dist/
+
+# Signing keys never go in the repository.
+*.jks
+*.keystore

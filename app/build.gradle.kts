@@ -20,14 +20,26 @@ android {
         versionCode = version.split('.').map(String::toInt).let { (a, b, c) -> a * 10000 + b * 100 + c }
     }
 
+    // Releases are signed with Hearth's own key, so each new version installs over
+    // the last. The release workflow writes it from the HEARTH_KEYSTORE secret;
+    // without it (a build on your own computer) the debug key is used instead.
+    val keystore = System.getenv("HEARTH_KEYSTORE_FILE")?.let(::file)?.takeIf { it.exists() }
+    signingConfigs {
+        if (keystore != null) create("hearth") {
+            storeFile = keystore
+            storePassword = System.getenv("HEARTH_KEYSTORE_PASSWORD")
+            keyAlias = "hearth"
+            keyPassword = System.getenv("HEARTH_KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
-            // Shrunk, and signed with the debug key so it can be installed directly
-            // (the download page offers this APK). Use your own key for a store release.
+            // Shrunk, and signed so it can be installed directly (the download page offers this APK).
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (keystore != null) "hearth" else "debug")
             // Phones are ARM; the x86 builds of the text-recognition library are for emulators only.
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }

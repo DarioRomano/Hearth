@@ -293,7 +293,12 @@ synology/build.sh                 # dist/hearth-<version>.spk (needs Node, Go, P
 
 The Synology package bundles the server for x86-64, ARM64 and ARMv7; the
 installer keeps the one that fits. The release APK is shrunk and signed with
-the debug key so it installs directly; use your own key for a store release.
+Hearth's own key, so each version installs over the last. The release workflow
+reads it from two repository secrets (Settings → Secrets and variables →
+Actions): `HEARTH_KEYSTORE`, the keystore in base64 (alias `hearth`), and
+`HEARTH_KEYSTORE_PASSWORD`. It refuses to publish without them. Locally, set
+`HEARTH_KEYSTORE_FILE` and `HEARTH_KEYSTORE_PASSWORD` to sign the same way;
+otherwise the debug key is used.
 The workflow in `.github/workflows/pages.yml` builds both and publishes them
 with the website in `site/` to GitHub Pages (enable it once under Settings →
 Pages → Source: GitHub Actions). The version is in `VERSION`.

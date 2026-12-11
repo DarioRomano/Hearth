@@ -65,12 +65,26 @@ jobs:
           distribution: temurin
           java-version: 21
       - name: Android app
+        env:
+          HEARTH_KEYSTORE: ${{ secrets.HEARTH_KEYSTORE }}
+          HEARTH_KEYSTORE_PASSWORD: ${{ secrets.HEARTH_KEYSTORE_PASSWORD }}
         run: |
+          # Signed with Hearth's own key, so phones update without uninstalling.
+          if [ -z "$HEARTH_KEYSTORE" ] || [ -z "$HEARTH_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Add the HEARTH_KEYSTORE and HEARTH_KEYSTORE_PASSWORD secrets (Settings, Secrets and variables, Actions) first"; exit 1
+          fi
+          export HEARTH_KEYSTORE_FILE="$RUNNER_TEMP/hearth.jks"
+          printf '%s' "$HEARTH_KEYSTORE" | base64 -d > "$HEARTH_KEYSTORE_FILE"
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platforms;android-37.2" > /dev/null
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           ./gradlew --no-daemon assembleRelease
+          rm -f "$HEARTH_KEYSTORE_FILE"
+          # Stop here rather than publish an app signed with any other key.
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -q "CN=Hearth" \
+            || { echo "::error::The app was not signed with Hearth's key"; exit 1; }
 
       - name: Publish
         run: |
