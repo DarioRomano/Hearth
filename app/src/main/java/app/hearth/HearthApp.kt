@@ -12,8 +12,10 @@ import app.hearth.data.RecipeRepository
 import app.hearth.data.SessionPrefs
 import app.hearth.data.ShoppingRepository
 import app.hearth.data.BrowserQuickConnect
+import app.hearth.data.WebViewCookies
 import app.hearth.data.remote.PocketBase
 import app.hearth.data.remote.QuickConnect
+import okhttp3.OkHttpClient
 import app.hearth.recognition.RecipeScanner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +37,7 @@ class HearthApp : Application() {
 class AppContainer(app: Application) {
     val pb = PocketBase(
         SessionPrefs(app),
+        http = OkHttpClient.Builder().cookieJar(WebViewCookies()).build(),
         log = { msg, e -> Log.w("Hearth", msg, e) },
         quickConnect = { http -> QuickConnect(http, viaBrowser = BrowserQuickConnect(app)::resolve) },
     )

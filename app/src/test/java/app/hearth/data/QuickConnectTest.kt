@@ -114,6 +114,30 @@ class QuickConnectTest {
         assertEquals("http://127.0.0.1:$relay/hearth", found)
     }
 
+    @Test fun `waits for Synology's page to reach the NAS`() {
+        // Still Synology's own page, working out the way:
+        assertTrue(!QuickConnect.arrived("quickconnect.to", "myhome"))
+        assertTrue(!QuickConnect.arrived("myhome.quickconnect.to", "myhome"))
+        assertTrue(!QuickConnect.arrived("global.quickconnect.to", "myhome"))
+        assertTrue(!QuickConnect.arrived("other.de3.quickconnect.to", "myhome"))
+        // At the NAS: a relay, a direct name, or an address of its own.
+        assertTrue(QuickConnect.arrived("myhome.de3.quickconnect.to", "myhome"))
+        assertTrue(QuickConnect.arrived("MYHOME.direct.quickconnect.to", "myhome"))
+        assertTrue(QuickConnect.arrived("192.168.0.190", "myhome"))
+        assertTrue(QuickConnect.arrived("myhome.synology.me", "myhome"))
+    }
+
+    @Test fun `a page instead of Hearth is named as such`() = runBlocking {
+        val relay = serve(mapOf("/hearth/api/hearth/config" to (200 to "<!DOCTYPE html>\n<html><head><title>QuickConnect</title></head></html>")))
+        val control = serve(mapOf("/Serv.php" to info(httpPort = 1)))
+        try {
+            qc(control) { "http://127.0.0.1:$relay/" }.resolve("myhome")
+            fail("expected an error")
+        } catch (e: ApiException) {
+            assertTrue(e.message!!, e.message!!.contains("127.0.0.1:$relay/hearth: answered with a web page, not Hearth"))
+        }
+    }
+
     @Test fun `follows QuickConnect to its regional server`() = runBlocking {
         val hearth = serve(mapOf("/api/hearth/config" to hearthConfig))
         val regional = serve(mapOf("/Serv.php" to info()))

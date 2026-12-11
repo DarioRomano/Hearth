@@ -153,6 +153,9 @@ class PocketBase(
         } catch (e: IOException) {
             throw ApiException(0, "The connection to the Hearth server broke off. Try again.")
         } catch (e: kotlinx.serialization.SerializationException) {
+            // QuickConnect's relay answers with its own page once its session runs out:
+            // find the way to the NAS again, once, and repeat the request there.
+            if (store.quickConnectId.isNotBlank() && reresolve()) return send(method, path, body, query)
             throw ApiException(response.code, "Something other than Hearth answered at ${store.serverUrl}.")
         }
     }

@@ -47,7 +47,7 @@ class QuickConnect(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val control = http.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
-    private val probeHttp = http.newBuilder().connectTimeout(3, TimeUnit.SECONDS).callTimeout(5, TimeUnit.SECONDS).build()
+    private val probeHttp = http.newBuilder().connectTimeout(3, TimeUnit.SECONDS).callTimeout(8, TimeUnit.SECONDS).build()
 
     /** What QuickConnect knows about a NAS: where it might be reached. */
     data class ServerInfo(
@@ -156,7 +156,6 @@ class QuickConnect(
         info.smartHost?.let { add("https://$it:$publicPort/hearth") }
     }.distinct()
 
-    /** Tries all at once and returns the best one that turned out to be Hearth. */
     /** Tries all at once and returns the best one that turned out to be Hearth; notes why the others didn't. */
     private suspend fun firstAnswering(candidates: List<String>, tried: MutableList<Pair<String, String>>): String? = coroutineScope {
         val results = candidates.map { c -> async(Dispatchers.IO) { c to probe(c) } }.awaitAll()
@@ -181,7 +180,8 @@ class QuickConnect(
             e is java.net.ConnectException || "refused" in m -> "refused"
             e is javax.net.ssl.SSLException || "certificate" in m || "hostname" in m -> "its certificate wasn't accepted"
             e is java.net.UnknownHostException -> "name not found"
-            else -> e.javaClass.simpleName
+            e is kotlinx.serialization.SerializationException -> "answered with a web page, not Hearth"
+            else -> "failed (${e.message?.take(80) ?: "no reason given"})"
         }
     }
 
@@ -201,6 +201,31 @@ class QuickConnect(
             Regex("^(?:[a-z]+\\.)?quickconnect\\.(?:to|cn)/([^/?#]+)").find(a)?.let { m -> return m.groupValues[1].takeIf { ID.matches(it) } }
             Regex("^([a-z0-9-]+)\\.quickconnect\\.(?:to|cn)$").find(a)?.let { m -> return m.groupValues[1].takeIf { ID.matches(it) && it != "global" } }
             return a.takeIf { ID.matches(it) && !it.all(Char::isDigit) }
+        }
+
+        fun isSynologyHost(host: String): Boolean {
+            val h = host.lowercase()
+            return h == "quickconnect.to" || h.endsWith(".quickconnect.to") || h == "quickconnect.cn" || h.endsWith(".quickconnect.cn")
+        }
+
+        /** <ID>.quickconnect.to: Synology's page for this NAS, which works out where to go. */
+        fun ownHost(host: String, id: String): Boolean {
+            val h = host.lowercase()
+            return id.isNotEmpty() && (h == "$id.quickconnect.to" || h == "$id.quickconnect.cn")
+        }
+
+        /**
+         * Whether Synology's page has moved on to the NAS: a home or public
+         * address of its own, a direct name (….direct.quickconnect.to) or a relay
+         * (<ID>.<relay>.quickconnect.to). Not quickconnect.to itself, and not
+         * <ID>.quickconnect.to, where the page is still working it out.
+         */
+        fun arrived(host: String, id: String): Boolean {
+            val h = host.lowercase()
+            if (!isSynologyHost(h)) return true
+            if (id.isEmpty() || ownHost(h, id)) return false
+            val labels = h.split('.')
+            return labels.size >= 4 && (labels[0] == id || id in labels)
         }
 
         internal fun isPrivate(ip: String): Boolean {
