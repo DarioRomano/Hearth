@@ -31,7 +31,11 @@ export type PantryItem = RecordModel & {
   household: string; name: string; key: string; out_of_stock: boolean; flagged_by: string; flagged_at: string;
 };
 /** scanWith names what reads recipe photos on the server: "Claude" or "Gemini" ("" when off). */
-export type ServerConfig = { scanEnabled: boolean; signupEnabled: boolean; scanWith?: string; news?: boolean };
+export type ServerConfig = {
+  scanEnabled: boolean; signupEnabled: boolean; scanWith?: string; news?: boolean;
+  /** The NAS's Hearth ("1.3.0-0045"), and the newest version when the NAS is behind it. */
+  version?: string; serverUpdate?: string; latest?: { version: string; notes: string };
+};
 
 export function currentUser(): User | null {
   return pb.authStore.record as User | null;

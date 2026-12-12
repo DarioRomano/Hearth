@@ -12,6 +12,7 @@ import app.hearth.data.RecipeRepository
 import app.hearth.data.SessionPrefs
 import app.hearth.data.ShoppingRepository
 import app.hearth.data.BrowserQuickConnect
+import app.hearth.data.AppUpdater
 import app.hearth.data.OfflineShopping
 import app.hearth.widget.ShoppingWidget
 import app.hearth.data.WebViewCookies
@@ -82,6 +83,9 @@ class AppContainer(app: Application) {
             try { block() } catch (e: Exception) { Log.w("Hearth", "Background operation failed", e) }
         }
     }
+
+    /** The app's own updates, from Hearth's releases on GitHub. */
+    val updater = AppUpdater(app)
 
     /** A screen to open, asked for from outside the app (the widget): "list/<id>", "pantry". */
     val openRoute = MutableStateFlow<String?>(null)

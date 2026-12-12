@@ -83,6 +83,8 @@ class HouseholdViewModel(private val c: AppContainer, private val s: Session) : 
     val scanOnServer = MutableStateFlow<Boolean?>(null)
     /** "Claude" or "Gemini": what reads photos on the server. */
     val scanWith = MutableStateFlow("Claude")
+    /** The newest Hearth, when the NAS runs an older one. */
+    val serverUpdate = MutableStateFlow<String?>(null)
     val serverLabel: String = c.auth.serverLabel
 
     init {
@@ -90,6 +92,7 @@ class HouseholdViewModel(private val c: AppContainer, private val s: Session) : 
             val cfg = c.auth.serverConfig()
             scanWith.value = cfg.scanWith
             scanOnServer.value = cfg.scanEnabled
+            serverUpdate.value = cfg.serverUpdate
         }
     }
 
@@ -206,6 +209,14 @@ fun HouseholdScreen(onBack: () -> Unit = {}) {
                 }
             }
 
+            val serverUpdate by vm.serverUpdate.collectAsStateWithLifecycle()
+            serverUpdate?.let { v ->
+                Text(
+                    "Hearth $v is out for the NAS. Whoever looks after it can update it in DSM's Package Center.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.fillMaxWidth().sticker(MaterialTheme.colorScheme.surfaceContainerLowest, offset = 3.dp).padding(16.dp),
+                )
+            }
             LookCard(vm)
             TvCard(vm)
 

@@ -63,14 +63,20 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 
 		g.GET("/config", func(e *core.RequestEvent) error {
 			scanner, service := settings.scannerFor(e.App)
-			return e.JSON(http.StatusOK, map[string]any{
+			out := map[string]any{
 				"scanEnabled":   scanner != nil,
 				"scanWith":      map[string]string{scanClaude: "Claude", scanGemini: "Gemini"}[service], // "" when off
 				"signupEnabled": settings.signupOpen(e.App),
 				// Whether news goes to phones (ntfy), e.g. "at the shop".
 				"news": strings.HasPrefix(ntfyURL(e.App), "http"),
-			})
+			}
+			// This version, the newest one, and whether the NAS is behind (updates.go).
+			for k, v := range updateInfo() {
+				out[k] = v
+			}
+			return e.JSON(http.StatusOK, out)
 		})
+		registerUpdates(g)
 
 		auth := g.Group("")
 		auth.Bind(apis.RequireAuth("users"))

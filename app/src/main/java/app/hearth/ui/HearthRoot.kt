@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -149,6 +150,7 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
     ) { padding ->
       Column(Modifier.padding(bottom = padding.calculateBottomPadding())) {
         if (!online) OfflineBanner()
+        UpdateBanner()
         Box(Modifier.weight(1f)) {
         // A screen asked for from the home-screen widget.
         val container = (androidx.compose.ui.platform.LocalContext.current.applicationContext as app.hearth.HearthApp).container
@@ -233,12 +235,48 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
     }
 }
 
+/** A newer app is out: one tap downloads and installs it (Android asks to confirm). */
+@Composable
+private fun UpdateBanner() {
+    val updater = (androidx.compose.ui.platform.LocalContext.current.applicationContext as app.hearth.HearthApp).container.updater
+    val state by updater.state.collectAsStateWithLifecycle()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.runtime.LaunchedEffect(Unit) { updater.check() }
+    val release = when (val s = state) {
+        is app.hearth.data.AppUpdater.State.Available -> s.release.takeUnless { updater.putOff(it) }
+        is app.hearth.data.AppUpdater.State.Downloading -> s.release
+        is app.hearth.data.AppUpdater.State.Failed -> s.release
+        else -> null
+    } ?: return
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+        androidx.compose.foundation.layout.Row(
+            Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            Text(
+                when (val s = state) {
+                    is app.hearth.data.AppUpdater.State.Downloading -> "Downloading Hearth ${release.version}… ${s.percent}%"
+                    is app.hearth.data.AppUpdater.State.Failed -> s.why
+                    else -> "Hearth ${release.version} is ready to install."
+                },
+                style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f),
+            )
+            if (state !is app.hearth.data.AppUpdater.State.Downloading) {
+                androidx.compose.material3.TextButton(onClick = updater::later) { Text("Later") }
+                androidx.compose.material3.TextButton(onClick = { scope.launch { updater.install(release) } }) {
+                    Text(if (state is app.hearth.data.AppUpdater.State.Failed) "Try again" else "Update")
+                }
+            }
+        }
+    }
+}
+
 /** Shown while the Hearth server can't be reached; lists show what was last loaded. */
 @Composable
 private fun OfflineBanner() {
     Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
         Text(
-            "Can't reach your Hearth server. Showing what was last loaded; changes won't save until you're back on the home network.",
+            "Can't reach your Hearth server. Showing what was last loaded. Shopping changes are kept and sent when it's back; other changes need the connection.",
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
         )

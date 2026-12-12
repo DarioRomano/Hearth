@@ -21,7 +21,7 @@ mkdir -p "$WORK/package/bin"
 for target in amd64:amd64: arm64:arm64: armv7:arm:7; do
     name="${target%%:*}"; rest="${target#*:}"; goarch="${rest%%:*}"; goarm="${rest#*:}"
     (cd "$ROOT/server" && CGO_ENABLED=0 GOOS=linux GOARCH="$goarch" GOARM="$goarm" \
-        go build -trimpath -ldflags="-s -w" -o "$WORK/package/bin/hearth-$name" .)
+        go build -trimpath -ldflags="-s -w -X hearth/hearth.Version=$PKGVER" -o "$WORK/package/bin/hearth-$name" .)
 done
 cp "$ROOT/synology/hearth.sc" "$WORK/package/"
 
@@ -36,5 +36,6 @@ CHECKSUM="$(md5sum "$SPK/package.tgz" | cut -d' ' -f1)"
 sed -e "s/@VERSION@/$PKGVER/" -e "s/@CHECKSUM@/$CHECKSUM/" "$ROOT/synology/INFO.in" > "$SPK/INFO"
 
 mkdir -p "$OUT"
+cp "$SPK/PACKAGE_ICON_256.PNG" "$OUT/hearth-icon.png"   # for Package Center (a release asset)
 (cd "$SPK" && tar cf "$OUT/hearth-$PKGVER.spk" INFO package.tgz scripts conf WIZARD_UIFILES PACKAGE_ICON.PNG PACKAGE_ICON_256.PNG)
 echo "Built $OUT/hearth-$PKGVER.spk ($(du -h "$OUT/hearth-$PKGVER.spk" | cut -f1))"

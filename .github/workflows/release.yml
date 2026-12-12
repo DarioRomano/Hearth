@@ -97,6 +97,21 @@ jobs:
           mkdir -p out
           cp dist/hearth-*.spk "out/hearth-${TAG#v}.spk"
           cp app/build/outputs/apk/release/app-release.apk "out/hearth-${TAG#v}.apk"
+          cp dist/hearth-icon.png out/hearth-icon.png
+          # What the newest release is, for Package Center (through the NAS's Hearth)
+          # and the Android app's own update: always at releases/latest/download/hearth-release.json.
+          V="${TAG#v}"
+          DL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG"
+          PKGVER="$(tar xOf "out/hearth-$V.spk" INFO | sed -n 's/^version="\(.*\)"$/\1/p')"
+          jq -n --arg v "$V" --arg pkg "$PKGVER" --arg dl "$DL" --arg notes "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG" \
+            --arg spkMd5 "$(md5sum "out/hearth-$V.spk" | cut -d' ' -f1)" --argjson spkSize "$(stat -c %s "out/hearth-$V.spk")" \
+            --arg apkSha "$(sha256sum "out/hearth-$V.apk" | cut -d' ' -f1)" --argjson apkSize "$(stat -c %s "out/hearth-$V.apk")" \
+            --argjson code "$(printf '%s' "$V" | awk -F. '{print $1*10000 + $2*100 + $3}')" \
+            '{version: $v, package: $pkg, notes: $notes,
+              spk: "\($dl)/hearth-\($v).spk", spkMd5: $spkMd5, spkSize: $spkSize,
+              apk: "\($dl)/hearth-\($v).apk", apkSize: $apkSize, apkSha256: $apkSha, versionCode: $code,
+              icon: "\($dl)/hearth-icon.png"}' > out/hearth-release.json
+          cat out/hearth-release.json
           # --target makes the tag at this commit when started by hand; a pushed tag is used as it is.
           gh release create "$TAG" out/* --target "$GITHUB_SHA" --title "Hearth $TAG" --generate-notes
           echo "Published: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"

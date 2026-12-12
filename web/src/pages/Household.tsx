@@ -22,6 +22,12 @@ export function HouseholdPage() {
   return (
     <div style={{ maxWidth: 720 }}>
       <div className="page-head"><h1>{household.name}</h1></div>
+      {config?.serverUpdate && (
+        <p className="sheet small" role="status" style={{ marginBottom: 18 }}>
+          <b>Hearth {config.serverUpdate} is out.</b> Whoever looks after the NAS can update it in DSM's Package Center
+          {' '}(<a href={config.latest?.notes} target="_blank" rel="noreferrer">what's new</a>).
+        </p>
+      )}
       <div className="stack">
         <section className="sheet stack">
           <h2>Invite someone</h2>

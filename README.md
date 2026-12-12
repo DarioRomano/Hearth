@@ -210,9 +210,22 @@ ntfy on the NAS (it's a Docker container) and use its address instead.
 
 ### Updating
 
-Download the new `hearth.spk` and install it with **Manual Install** again.
-Your data and settings are kept; database changes are applied when Hearth
-starts.
+Let Package Center tell you about new versions: Hearth is its own package
+source. Once:
+
+1. Package Center → **Settings** → **General**: set **Trust level** to
+   *Any publisher* (Hearth isn't signed by Synology).
+2. Package Center → **Settings** → **Package Sources** → **Add**: name it
+   *Hearth*, location `http://127.0.0.1:8090/api/hearth/packages`.
+
+From then on a new release shows up under **Installed** with an **Update**
+button, like any package; your data stays. Hearth reads what the newest
+release is from GitHub (`hearth-release.json` on the release page), and the
+web and Android apps mention it on the Household page when the NAS is behind.
+
+Or update by hand: download the newest `.spk` from the
+[releases](https://github.com/DarioRomano/Hearth/releases) and choose **Manual
+Install** in Package Center.
 
 ### Uninstalling
 
@@ -292,8 +305,15 @@ or Tailscale address), or your NAS's **QuickConnect ID**, which works at home
 and away (see [Using Hearth away from home](#using-hearth-away-from-home)).
 Then sign in with the account you made on the web, or create one.
 
-The app needs to reach the server to save changes. When it can't, it shows a
-banner and keeps showing what it last loaded.
+Without a connection the app shows a banner and what it last loaded. Shopping
+goes on as usual: ticking, adding and removing are sent when it's back. Other
+changes need the connection.
+
+**Updates.** The app looks for a new version twice a day and offers it in a
+banner: **Update** downloads it from the release, checks it is exactly the
+file the release lists, and opens Android's installer. The first time, Android
+asks you to let Hearth install updates. Android only installs it over your app
+if it is signed with the same key, so nothing else can be slipped in.
 
 ## Other NAS: Docker
 

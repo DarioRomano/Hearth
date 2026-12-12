@@ -51,6 +51,7 @@ class AuthRepository(private val pb: PocketBase) {
             scanEnabled = o["scanEnabled"]?.jsonPrimitive?.content == "true",
             scanWith = o["scanWith"]?.jsonPrimitive?.content.orEmpty().ifBlank { "Claude" },
             signupEnabled = o["signupEnabled"]?.jsonPrimitive?.content == "true",
+            serverUpdate = (o["serverUpdate"] as? kotlinx.serialization.json.JsonPrimitive)?.content,
         )
     }
 
@@ -58,4 +59,8 @@ class AuthRepository(private val pb: PocketBase) {
 }
 
 /** [scanWith] names the service that reads photos on the server: "Claude" or "Gemini". */
-data class ServerConfig(val scanEnabled: Boolean, val signupEnabled: Boolean, val scanWith: String = "Claude")
+data class ServerConfig(
+    val scanEnabled: Boolean, val signupEnabled: Boolean, val scanWith: String = "Claude",
+    /** The newest Hearth, when the NAS runs an older one. */
+    val serverUpdate: String? = null,
+)
