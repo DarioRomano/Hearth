@@ -419,6 +419,13 @@ func pick(app core.App, hid, uid string, meal *core.Record, picked bool) (PickRe
 		}
 		return tx.Save(meal)
 	})
+	if err == nil && picked && meal.GetString("day") == time.Now().Format(dayFormat) {
+		who := ""
+		if u, err := app.FindRecordById("users", uid); err == nil {
+			who = "Picked by " + nameOf(u) + "."
+		}
+		notify(app, hid, "Dinner tonight: "+meal.GetString("title"), who, "fork_and_knife")
+	}
 	if err != nil || !first {
 		return out, err
 	}

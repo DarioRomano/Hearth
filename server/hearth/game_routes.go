@@ -165,6 +165,7 @@ func loadGame(app core.App, hid string, now time.Time) (Game, error) {
 		unlocked[t.ID] = t.Unlocked
 	}
 	g.Paws, g.Shop, g.Wardrobe, err = loadShop(app, household, unlocked, now)
+	g.Recap = recapFor(app, hid, names, events, now)
 	return g, err
 }
 

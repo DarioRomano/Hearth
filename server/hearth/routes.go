@@ -23,6 +23,8 @@ type Config struct {
 	GeminiAPIKey    string
 	GeminiModel     string // empty for the default
 	AllowSignup     bool
+	// NtfyURL is an ntfy topic for news to phones (see more.go); the admin page can set it too.
+	NtfyURL string
 }
 
 func ConfigFromEnv() Config {
@@ -35,6 +37,7 @@ func ConfigFromEnv() Config {
 		GeminiAPIKey:    gemini,
 		GeminiModel:     strings.TrimSpace(os.Getenv("HEARTH_GEMINI_MODEL")),
 		AllowSignup:     os.Getenv("HEARTH_ALLOW_SIGNUP") != "false",
+		NtfyURL:         strings.TrimSpace(os.Getenv("HEARTH_NTFY_URL")),
 	}
 }
 
@@ -47,6 +50,7 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 	settings := &settingsState{cfg: cfg, newScanner: scanners}
 	registerBasePath(app)
 	registerGameHooks(app)
+	registerMoreHooks(app, cfg)
 	app.OnRecordCreateRequest("users").BindFunc(func(e *core.RecordRequestEvent) error {
 		if !settings.signupOpen(e.App) && !e.HasSuperuserAuth() {
 			return e.ForbiddenError("Sign-ups are turned off on this server. Ask the owner to create your account.", nil)
@@ -83,6 +87,7 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 		registerGame(g, auth)
 		registerPlan(auth)
 		registerShop(auth)
+		registerMore(auth)
 		return se.Next()
 	})
 }
@@ -337,6 +342,7 @@ func flagRanOut(e *core.RequestEvent) error {
 		return e.InternalServerError("Couldn't save that.", err)
 	}
 	if !wasOut {
+		notify(e.App, hid, item.GetString("name")+" ran out", nameOf(e.Auth)+" noticed. It's on the Ran out list.", "warning")
 		awardOnce(e.App, hid, e.Auth.Id, kindFlagged, pointsFor[kindFlagged], item.GetString("name"), "pantry:"+item.Id)
 	}
 	return e.JSON(http.StatusOK, item)

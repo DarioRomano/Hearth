@@ -223,6 +223,8 @@ type Game struct {
 	Paws     Paws       `json:"paws"`
 	Shop     []ShopItem `json:"shop"`
 	Wardrobe Wardrobe   `json:"wardrobe"`
+	// Recap is how last week went (more.go); nil before there was one.
+	Recap *Recap `json:"recap,omitempty"`
 }
 
 // weekStart is Monday 00:00 of the week t is in, in t's time zone.

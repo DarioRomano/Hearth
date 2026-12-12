@@ -412,3 +412,22 @@ func TestInviteCodesCannotBeGuessed(t *testing.T) {
 	bob := signUp(t, srv.URL, "Bob")
 	bob.must(200, "POST", "/api/hearth/join", map[string]any{"code": house["invite_code"]})
 }
+
+// getJSON decodes a GET's answer into v.
+func (c *client) getJSON(path string, v any) {
+	c.t.Helper()
+	req, _ := http.NewRequest("GET", c.base+path, nil)
+	req.Header.Set("Authorization", c.token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		b, _ := io.ReadAll(resp.Body)
+		c.t.Fatalf("GET %s: %d %s", path, resp.StatusCode, b)
+	}
+	if err := json.NewDecoder(resp.Body).Decode(v); err != nil {
+		c.t.Fatal(err)
+	}
+}
