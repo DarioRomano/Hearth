@@ -53,6 +53,9 @@ func publicOnly(_, address string, _ syscall.RawConn) error {
 	return nil
 }
 
+// importTries counts each person's imports (20 an hour).
+var importTries = &tries{max: 20, window: time.Hour, failures: map[string][]time.Time{}}
+
 // importClient fetches pages; tests may swap it for one that reaches a local server.
 var importClient = &http.Client{
 	Timeout: 20 * time.Second,
@@ -106,6 +109,11 @@ func importRecipe(e *core.RequestEvent) error {
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return e.BadRequestError("Paste the address of a recipe page, starting with https://.", nil)
 	}
+	// The NAS fetches the page: plenty for a person, but not a fetching service.
+	if !importTries.allowed(e.Auth.Id) {
+		return e.TooManyRequestsError("That's a lot of recipe pages for one hour. Try again a little later.", nil)
+	}
+	importTries.failed(e.Auth.Id)
 	ctx, cancel := context.WithTimeout(e.Request.Context(), 40*time.Second)
 	defer cancel()
 	page, _, err := fetch(ctx, u.String(), 4<<20)

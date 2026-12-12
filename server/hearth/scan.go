@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
 	"image/jpeg"
 	"io"
 	"net/http"
@@ -184,10 +185,22 @@ func (u userError) Error() string { return string(u) }
 
 const maxEdge = 1568
 
+// maxPixels is the largest picture decoded (a 50-megapixel camera's).
+const maxPixels = 50_000_000
+
 // prepareImage decodes an uploaded photo, turns it upright and scales it
 // down to what Claude and Gemini read best, re-encoded as JPEG.
 func prepareImage(r io.Reader) ([]byte, error) {
-	img, err := imaging.Decode(r, imaging.AutoOrientation(true))
+	// Look at the size first: a small file can claim a huge picture, and
+	// decoding that would take more memory than a NAS has.
+	data, err := io.ReadAll(io.LimitReader(r, 40<<20))
+	if err != nil {
+		return nil, err
+	}
+	if cfg, _, err := image.DecodeConfig(bytes.NewReader(data)); err == nil && cfg.Width*cfg.Height > maxPixels {
+		return nil, userError("That picture is too large. Use a photo of at most about 50 megapixels.")
+	}
+	img, err := imaging.Decode(bytes.NewReader(data), imaging.AutoOrientation(true))
 	if err != nil {
 		return nil, userError("That file isn't a photo Hearth can read (use JPEG, PNG or WebP).")
 	}

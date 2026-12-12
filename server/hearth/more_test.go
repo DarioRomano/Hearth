@@ -1,7 +1,10 @@
 package hearth
 
 import (
+	"bytes"
+	"encoding/binary"
 	"fmt"
+	"hash/crc32"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -105,7 +108,7 @@ func TestShoppingAndCookingExtras(t *testing.T) {
 	ntfy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		mu.Lock()
-		news = append(news, r.Header.Get("Title")+" | "+string(b))
+		news = append(news, r.URL.Query().Get("title")+" | "+string(b))
 		mu.Unlock()
 	}))
 	defer ntfy.Close()
@@ -191,13 +194,13 @@ func TestShoppingAndCookingExtras(t *testing.T) {
 	if r := bob.must(200, "POST", "/api/hearth/at-shop", map[string]any{"list": weekly}); r["sent"] != false {
 		t.Errorf("at shop twice %v", r)
 	}
-	bob.must(200, "POST", "/api/hearth/pantry/flag", map[string]any{"name": "coffee"})
+	bob.must(200, "POST", "/api/hearth/pantry/flag", map[string]any{"name": "Crème fraîche"})
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		mu.Lock()
 		got := strings.Join(news, "\n")
 		mu.Unlock()
-		if strings.Contains(got, "Home: Bob is at the shop | Need anything? Add it to Weekly in Hearth now.") && strings.Contains(got, "Home: coffee ran out") {
+		if strings.Contains(got, "Home: Bob is at the shop | Need anything? Add it to Weekly in Hearth now.") && strings.Contains(got, "Home: Crème fraîche ran out") {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -232,5 +235,20 @@ func TestShoppingAndCookingExtras(t *testing.T) {
 	recap := alice.must(200, "GET", "/api/hearth/game", nil)["recap"].(map[string]any)
 	if recap["cooked"] != 2.0 || recap["points"] != 13.0 || recap["star"] != "Bob" {
 		t.Errorf("recap %v", recap)
+	}
+}
+
+// A small file that claims a gigantic picture is turned away before decoding.
+func TestHugePictureRefused(t *testing.T) {
+	// A PNG whose header says 60000 x 60000; what follows hardly matters.
+	var buf bytes.Buffer
+	buf.WriteString("\x89PNG\r\n\x1a\n")
+	ihdr := []byte("IHDR\x00\x00\xea\x60\x00\x00\xea\x60\x08\x02\x00\x00\x00")
+	binary.Write(&buf, binary.BigEndian, uint32(len(ihdr)-4))
+	buf.Write(ihdr)
+	binary.Write(&buf, binary.BigEndian, crc32.ChecksumIEEE(ihdr))
+	buf.Write(make([]byte, 64))
+	if _, err := prepareImage(&buf); err == nil || !strings.Contains(err.Error(), "too large") {
+		t.Fatalf("got %v", err)
 	}
 }

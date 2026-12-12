@@ -397,6 +397,7 @@ func pickMeal(e *core.RequestEvent) error {
 func pick(app core.App, hid, uid string, meal *core.Record, picked bool) (PickResult, error) {
 	out := PickResult{Bonuses: []string{}}
 	first := false
+	wasPicked := meal.GetBool("picked")
 	err := app.RunInTransaction(func(tx core.App) error {
 		if picked {
 			others, err := tx.FindAllRecords("meals", dbx.HashExp{"household": hid, "day": meal.GetString("day"), "picked": true})
@@ -419,7 +420,10 @@ func pick(app core.App, hid, uid string, meal *core.Record, picked bool) (PickRe
 		}
 		return tx.Save(meal)
 	})
-	if err == nil && picked && meal.GetString("day") == time.Now().Format(dayFormat) {
+	// Tonight's dinner, to the household's phones: when it's newly picked, and
+	// not again for a while when someone changes their mind.
+	if err == nil && picked && !wasPicked && meal.GetString("day") == time.Now().Format(dayFormat) && dinnerNews.allowed(hid) {
+		dinnerNews.failed(hid)
 		who := ""
 		if u, err := app.FindRecordById("users", uid); err == nil {
 			who = "Picked by " + nameOf(u) + "."

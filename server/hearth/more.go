@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 	"time"
@@ -307,6 +308,9 @@ func atShop(e *core.RequestEvent) error {
 	return e.JSON(http.StatusOK, map[string]any{"sent": true})
 }
 
+// dinnerNews: "dinner tonight" at most every quarter of an hour per household.
+var dinnerNews = &tries{max: 1, window: 15 * time.Minute, failures: map[string][]time.Time{}}
+
 // shopNews: "at the shop" at most once every ten minutes per person.
 var shopNews = &tries{max: 1, window: 10 * time.Minute, failures: map[string][]time.Time{}}
 
@@ -338,15 +342,23 @@ func notify(app core.App, hid, title, message, tags string) bool {
 	if h, err := app.FindRecordById("households", hid); err == nil && h.GetString("name") != "" {
 		title = h.GetString("name") + ": " + title
 	}
+	// Title and tags go in the address: headers can't carry "Käse" or "Crème
+	// fraîche" reliably, the address (encoded) can.
+	u, err := url.Parse(topic)
+	if err != nil {
+		return false
+	}
+	q := u.Query()
+	q.Set("title", title)
+	q.Set("tags", tags)
+	u.RawQuery = q.Encode()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, topic, bytes.NewReader([]byte(message)))
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader([]byte(message)))
 		if err != nil {
 			return
 		}
-		req.Header.Set("Title", title)
-		req.Header.Set("Tags", tags)
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			app.Logger().Warn("ntfy: not sent", "error", err)
