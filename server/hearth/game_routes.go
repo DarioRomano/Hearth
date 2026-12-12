@@ -17,6 +17,10 @@ import (
 // award writes a line to the household's activity log. The game is a bonus:
 // a failure here is logged, never shown to the person who ticked something.
 func award(app core.App, household, user, kind string, points int, label string) {
+	saveAward(app, household, user, kind, points, label, "")
+}
+
+func saveAward(app core.App, household, user, kind string, points int, label, ref string) {
 	col, err := app.FindCollectionByNameOrId("activity")
 	if err != nil {
 		app.Logger().Warn("activity: no collection", "error", err)
@@ -31,6 +35,7 @@ func award(app core.App, household, user, kind string, points int, label string)
 		label = label[:200]
 	}
 	r.Set("label", label)
+	r.Set("ref", ref)
 	if err := app.Save(r); err != nil {
 		app.Logger().Warn("activity: not saved", "kind", kind, "error", err)
 	}
@@ -52,7 +57,7 @@ func registerGameHooks(app core.App) {
 				if list, err := e.App.FindRecordById("lists", e.Record.GetString("list")); err != nil || !list.GetBool("shared") {
 					label = "something on a private list"
 				}
-				award(e.App, hid, e.Auth.Id, kindBought, pointsFor[kindBought], label)
+				awardOnce(e.App, hid, e.Auth.Id, kindBought, pointsFor[kindBought], label, "item:"+e.Record.Id)
 			}
 		}
 		return nil
@@ -63,7 +68,7 @@ func registerGameHooks(app core.App) {
 			return err
 		}
 		if was && !e.Record.GetBool("out_of_stock") && e.Auth != nil {
-			award(e.App, e.Record.GetString("household"), e.Auth.Id, kindRestocked, pointsFor[kindRestocked], e.Record.GetString("name"))
+			awardOnce(e.App, e.Record.GetString("household"), e.Auth.Id, kindRestocked, pointsFor[kindRestocked], e.Record.GetString("name"), "pantry:"+e.Record.Id)
 		}
 		return nil
 	})

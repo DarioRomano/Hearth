@@ -159,6 +159,7 @@ fun NoteEditorScreen(noteId: String?, onBack: () -> Unit) {
     val session = LocalSession.current
     val vm = hearthViewModel(key = "note-${noteId ?: "new"}") { NoteEditorViewModel(it, session, noteId) }
     val snackbar = remember { SnackbarHostState() }
+    var askDelete by remember { mutableStateOf(false) }
     MessageEffect(vm, snackbar)
     val context = LocalContext.current
 
@@ -192,7 +193,11 @@ fun NoteEditorScreen(noteId: String?, onBack: () -> Unit) {
                         Icon(Icons.Outlined.Share, "Share note")
                     }
                     if (noteId != null) {
-                        IconButton(onClick = { vm.delete(onBack) }) { Icon(Icons.Outlined.Delete, "Delete note") }
+                        IconButton(onClick = { askDelete = true }) { Icon(Icons.Outlined.Delete, "Delete note") }
+                        app.hearth.ui.common.ConfirmDialog(
+                            if (askDelete) "Delete this note?" else null, "Delete",
+                            onDismiss = { askDelete = false }, onYes = { vm.delete(onBack) },
+                        )
                     }
                     TextButton(onClick = saveAndClose) { Text("Save") }
                 },

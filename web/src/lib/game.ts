@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { hearth, pb } from './pb';
+import { useLive } from './hooks';
 
 export type Quest = {
   id: string; title: string; desc: string; target: number; perMember: boolean;
@@ -35,22 +36,14 @@ export function wearItem(cat: 'haku' | 'milo', item: string, kind?: 'outfit' | '
 /** The household's game, kept up to date as anyone does anything. */
 export function useGame(enabled = true): { game: Game | null; reload: () => void } {
   const [game, setGame] = useState<Game | null>(null);
-  const timer = useRef<number>(undefined);
   const load = useCallback(() => {
     pb.send<Game>('/api/hearth/game', {}).then(setGame).catch(() => {});
   }, []);
   useEffect(() => {
-    if (!enabled) return;
-    load();
-    const unsubscribe = pb.collection('activity').subscribe('*', () => {
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(load, 300);
-    });
-    return () => {
-      window.clearTimeout(timer.current);
-      unsubscribe.then((fn) => fn()).catch(() => {});
-    };
+    if (enabled) load();
   }, [enabled, load]);
+  // Purchases spend paw points; the household's wardrobe is what the cats wear.
+  useLive(['activity', 'purchases', 'households', 'users'], load, 300, enabled);
   return { game, reload: load };
 }
 

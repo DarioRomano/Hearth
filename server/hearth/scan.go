@@ -228,6 +228,13 @@ func scanRecipe(e *core.RequestEvent, scanner recognizer) error {
 		return respondScanError(e, err)
 	}
 
+	// Every scan is paid for with the server's API key: a household gets
+	// plenty, but not without end.
+	if !scanTries.allowed(hid) {
+		return e.TooManyRequestsError("That's a lot of photos for one hour. Try again a little later.", nil)
+	}
+	scanTries.failed(hid)
+
 	recipes, _ := e.App.FindAllRecords("recipes", dbxHousehold(hid))
 	known := KnownTags(recipes)
 
@@ -241,7 +248,7 @@ func scanRecipe(e *core.RequestEvent, scanner recognizer) error {
 		return e.Error(http.StatusUnprocessableEntity, "That photo doesn't look like a recipe.", nil)
 	}
 	recipe.Tags = normalizeTags(recipe.Tags)
-	award(e.App, hid, e.Auth.Id, kindScanned, pointsFor[kindScanned], recipe.Title)
+	awardOnce(e.App, hid, e.Auth.Id, kindScanned, pointsFor[kindScanned], recipe.Title, "scan:"+Key(recipe.Title))
 	return e.JSON(http.StatusOK, recipe)
 }
 

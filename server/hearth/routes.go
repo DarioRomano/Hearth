@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/apis"
@@ -85,6 +87,47 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 	})
 }
 
+// joinTries keeps invite codes from being guessed: an account gets a few
+// wrong codes an hour.
+var joinTries = &tries{max: 10, window: time.Hour, failures: map[string][]time.Time{}}
+
+// scanTries counts a household's recipe photos (each is paid for).
+var scanTries = &tries{max: 30, window: time.Hour, failures: map[string][]time.Time{}}
+
+type tries struct {
+	mu       sync.Mutex
+	max      int
+	window   time.Duration
+	failures map[string][]time.Time
+}
+
+func (t *tries) recent(who string, now time.Time) []time.Time {
+	kept := t.failures[who][:0]
+	for _, at := range t.failures[who] {
+		if now.Sub(at) < t.window {
+			kept = append(kept, at)
+		}
+	}
+	if len(kept) == 0 {
+		delete(t.failures, who)
+		return nil
+	}
+	t.failures[who] = kept
+	return kept
+}
+
+func (t *tries) allowed(who string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return len(t.recent(who, time.Now())) < t.max
+}
+
+func (t *tries) failed(who string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.failures[who] = append(t.recent(who, time.Now()), time.Now())
+}
+
 const inviteAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789" // no 0/O, 1/I/L
 
 func newInviteCode() string {
@@ -160,8 +203,12 @@ func joinHousehold(e *core.RequestEvent) error {
 	if e.Auth.GetString("household") != "" {
 		return e.BadRequestError("Leave your current household first.", nil)
 	}
+	if !joinTries.allowed(e.Auth.Id) {
+		return e.TooManyRequestsError("Too many wrong codes. Try again in an hour, or ask for a new code.", nil)
+	}
 	household, err := e.App.FindFirstRecordByData("households", "invite_code", code)
 	if err != nil {
+		joinTries.failed(e.Auth.Id)
 		return e.NotFoundError("No household uses the code "+code+".", nil)
 	}
 	user, err := e.App.FindRecordById("users", e.Auth.Id)
@@ -290,7 +337,7 @@ func flagRanOut(e *core.RequestEvent) error {
 		return e.InternalServerError("Couldn't save that.", err)
 	}
 	if !wasOut {
-		award(e.App, hid, e.Auth.Id, kindFlagged, pointsFor[kindFlagged], item.GetString("name"))
+		awardOnce(e.App, hid, e.Auth.Id, kindFlagged, pointsFor[kindFlagged], item.GetString("name"), "pantry:"+item.Id)
 	}
 	return e.JSON(http.StatusOK, item)
 }
@@ -319,7 +366,7 @@ func markBought(e *core.RequestEvent) error {
 	if err := e.App.Save(item); err != nil {
 		return e.InternalServerError("Couldn't save that.", err)
 	}
-	award(e.App, hid, e.Auth.Id, kindRestocked, pointsFor[kindRestocked], item.GetString("name"))
+	awardOnce(e.App, hid, e.Auth.Id, kindRestocked, pointsFor[kindRestocked], item.GetString("name"), "pantry:"+item.Id)
 	return e.JSON(http.StatusOK, item)
 }
 

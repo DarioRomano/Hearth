@@ -47,9 +47,17 @@ func TestPawPoints(t *testing.T) {
 	}
 
 	// An everyday dinner earns 3, a now-and-then one 1, a treat none; and only the first time.
-	if r := pickIt(bob, suggest(0, salmon, "Salmon traybake")); r["paws"] != 3.0 {
+	first := suggest(0, salmon, "Salmon traybake")
+	if r := pickIt(bob, first); r["paws"] != 3.0 {
 		t.Fatalf("everyday: %v", r)
 	}
+	// Another everyday dinner for the same day, picked instead, earns nothing more.
+	other := suggest(0, stirfry, "Veg stir-fry")
+	if r := pickIt(bob, other); r["paws"] != 0.0 || r["points"] != 0.0 {
+		t.Fatalf("second everyday dinner on one day: %v", r)
+	}
+	alice.must(204, "DELETE", "/api/collections/meals/records/"+other, nil)
+	pickIt(bob, first)
 	m := suggest(1, bolognese, "Spaghetti bolognese")
 	if r := pickIt(alice, m); r["paws"] != 1.0 {
 		t.Fatalf("now and then: %v", r)

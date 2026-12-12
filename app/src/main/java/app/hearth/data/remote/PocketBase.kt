@@ -433,7 +433,10 @@ class PocketBase(
     companion object {
         /** Not a collection: tells observers to fetch everything again. */
         const val ALL = "*"
-        val TOPICS = listOf("users", "households", "lists", "items", "notes", "recipes", "pantry", "activity")
+        val TOPICS = listOf(
+            "users", "households", "lists", "items", "notes", "recipes", "pantry", "activity",
+            "meals", "meal_votes", "purchases",
+        )
         private val JSON = "application/json".toMediaType()
         private val EMPTY_JSON = "{}".toRequestBody(JSON)
 

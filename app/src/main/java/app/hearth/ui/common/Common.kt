@@ -118,3 +118,23 @@ fun relativeTime(millis: Long?, now: Long = System.currentTimeMillis()): String 
         else -> java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(millis))
     }
 }
+
+/**
+ * Asks before something that can't be undone. [question] holds the question while
+ * it is open (null when closed); [onYes] runs on the confirming button.
+ */
+@Composable
+fun ConfirmDialog(question: String?, yes: String, onDismiss: () -> Unit, onYes: () -> Unit, detail: String? = null) {
+    if (question == null) return
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(question) },
+        text = detail?.let { { Text(it) } },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { onDismiss(); onYes() }) {
+                Text(yes, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}

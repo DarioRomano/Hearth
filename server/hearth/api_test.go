@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/png"
 	"io"
@@ -394,4 +395,20 @@ func TestBasePath(t *testing.T) {
 	if res.Header.Get("X-Accel-Buffering") != "no" {
 		t.Errorf("realtime headers: %v", res.Header)
 	}
+}
+
+// Invite codes can't be guessed: after ten wrong ones an account has to wait.
+func TestInviteCodesCannotBeGuessed(t *testing.T) {
+	srv := server(t, nil, Config{AllowSignup: true})
+	alice := signUp(t, srv.URL, "Alice")
+	house := alice.must(200, "POST", "/api/hearth/household", map[string]any{"name": "Home"})
+	eve := signUp(t, srv.URL, "Eve")
+	for i := 0; i < 10; i++ {
+		eve.must(404, "POST", "/api/hearth/join", map[string]any{"code": fmt.Sprintf("WRONG%d", i)})
+	}
+	// Even the right code waits now.
+	eve.must(429, "POST", "/api/hearth/join", map[string]any{"code": house["invite_code"]})
+	// Others are not held up.
+	bob := signUp(t, srv.URL, "Bob")
+	bob.must(200, "POST", "/api/hearth/join", map[string]any{"code": house["invite_code"]})
 }

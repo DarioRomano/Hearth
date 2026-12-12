@@ -139,7 +139,8 @@ func init() {
 }
 
 // awardPaws logs something that earns paw points (and points, if any).
-func awardPaws(app core.App, household, user, kind string, points, paws int, label string) {
+// awardPaws awards points and paw points; ref, if given, notes what for (see fair.go).
+func awardPaws(app core.App, household, user, kind string, points, paws int, label string, ref ...string) {
 	col, err := app.FindCollectionByNameOrId("activity")
 	if err != nil {
 		return
@@ -154,6 +155,9 @@ func awardPaws(app core.App, household, user, kind string, points, paws int, lab
 		label = label[:200]
 	}
 	r.Set("label", label)
+	if len(ref) > 0 {
+		r.Set("ref", ref[0])
+	}
 	if err := app.Save(r); err != nil {
 		app.Logger().Warn("activity: not saved", "kind", kind, "error", err)
 	}

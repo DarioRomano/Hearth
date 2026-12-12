@@ -21,7 +21,8 @@ import kotlinx.serialization.json.put
 
 /** The Haku & Milo game (server/hearth/game.go works it out; this reads it). */
 class GameRepository(private val pb: PocketBase) {
-    fun game(): Flow<Game?> = pb.observe("activity", "users") {
+    // Purchases spend paw points; the household holds what the cats wear.
+    fun game(): Flow<Game?> = pb.observe("activity", "users", "purchases", "households") {
         pb.send("GET", "api/hearth/game")?.let { pb.json.decodeFromJsonElement(Game.serializer(), it) }
     }
 

@@ -237,3 +237,34 @@ func decodeGame(t *testing.T, m map[string]any) Game {
 	}
 	return g
 }
+
+// Ticking the same item on and off, or flagging and restocking the same
+// thing over and over, earns its points once a day.
+func TestPointsOncePerThing(t *testing.T) {
+	srv := server(t, nil, Config{AllowSignup: true})
+	alice := signUp(t, srv.URL, "Alice")
+	house := alice.must(200, "POST", "/api/hearth/household", map[string]any{"name": "Home"})
+	hid := house["id"].(string)
+	list := alice.must(200, "POST", "/api/collections/lists/records", map[string]any{"household": hid, "owner": alice.id, "name": "Weekly", "shared": true})
+	alice.must(204, "POST", "/api/hearth/lists/"+list["id"].(string)+"/add", map[string]any{"ingredients": []any{map[string]any{"name": "milk"}, map[string]any{"name": "eggs"}}})
+	items := alice.items("/api/collections/items/records")
+	for i := 0; i < 3; i++ {
+		alice.must(200, "PATCH", "/api/collections/items/records/"+items[0]["id"].(string), map[string]any{"checked": true})
+		alice.must(200, "PATCH", "/api/collections/items/records/"+items[0]["id"].(string), map[string]any{"checked": false})
+	}
+	alice.must(200, "PATCH", "/api/collections/items/records/"+items[1]["id"].(string), map[string]any{"checked": true})
+	for i := 0; i < 3; i++ {
+		alice.must(200, "POST", "/api/hearth/pantry/flag", map[string]any{"name": "coffee"})
+		alice.must(200, "POST", "/api/hearth/pantry/bought", map[string]any{"name": "coffee"})
+	}
+	count := map[string]int{}
+	for _, a := range alice.items("/api/collections/activity/records?perPage=200") {
+		count[a["kind"].(string)]++
+		if _, shown := a["ref"]; shown {
+			t.Error("what an award was for is not shown")
+		}
+	}
+	if count[kindBought] != 2 || count[kindFlagged] != 1 || count[kindRestocked] != 1 {
+		t.Errorf("awards %v, want 2 ticked (one per item), 1 flagged, 1 restocked", count)
+	}
+}

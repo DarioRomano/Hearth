@@ -129,6 +129,7 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
 
     var newItem by rememberSaveable { mutableStateOf("") }
     var menuOpen by remember { mutableStateOf(false) }
+    var askDelete by remember { mutableStateOf(false) }
     var editingList by rememberSaveable { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<Item?>(null) }
 
@@ -152,8 +153,12 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
                             enabled = inCart.isNotEmpty(),
                             onClick = { menuOpen = false; vm.clearChecked() },
                         )
-                        DropdownMenuItem(text = { Text("Delete list") }, onClick = { menuOpen = false; vm.deleteList(onBack) })
+                        DropdownMenuItem(text = { Text("Delete list") }, onClick = { menuOpen = false; askDelete = true })
                     }
+                    app.hearth.ui.common.ConfirmDialog(
+                        if (askDelete) "Delete \"${list?.name.orEmpty()}\" and everything on it?" else null, "Delete",
+                        onDismiss = { askDelete = false }, onYes = { vm.deleteList(onBack) },
+                    )
                 },
             )
         },

@@ -122,6 +122,7 @@ fun shareableRecipe(r: Recipe): String = buildString {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit) {
+    var askDelete by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val session = LocalSession.current
     val vm = hearthViewModel(key = "recipe-$recipeId") { RecipeDetailViewModel(it, session, recipeId) }
     val recipe by vm.recipe.collectAsStateWithLifecycle()
@@ -156,8 +157,13 @@ fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit)
                         IconButton(onClick = { shareText(context, r.title, shareableRecipe(r)) }) { Icon(Icons.Outlined.Share, "Share recipe") }
                     }
                     IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, "Edit recipe") }
-                    IconButton(onClick = { vm.delete(onBack) }) { Icon(Icons.Outlined.Delete, "Delete recipe") }
+                    IconButton(onClick = { askDelete = true }) { Icon(Icons.Outlined.Delete, "Delete recipe") }
                 },
+            )
+            app.hearth.ui.common.ConfirmDialog(
+                if (askDelete) "Delete \"${recipe?.title.orEmpty()}\"?" else null, "Delete",
+                onDismiss = { askDelete = false }, onYes = { vm.delete(onBack) },
+                detail = "It goes for everyone in the household, with its photo.",
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },

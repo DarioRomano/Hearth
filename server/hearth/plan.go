@@ -431,8 +431,16 @@ func pick(app core.App, hid, uid string, meal *core.Record, picked bool) (PickRe
 			paws = pawsFor[kindPicked]
 		}
 	}
+	// One dinner a day: suggesting more meals for the day and picking each in
+	// turn earns nothing more (whoever picked first). Changing to a healthier
+	// one still earns what that is worth.
+	day := "day:" + meal.GetString("day")
+	if _, err := app.FindFirstRecordByFilter("activity", "household = {:h} && ref = {:r} && kind = {:k}",
+		dbx.Params{"h": hid, "r": day, "k": kind}); err == nil {
+		return out, nil
+	}
 	out.Points, out.Paws = pointsFor[kind], paws
-	awardPaws(app, hid, uid, kind, out.Points, paws, meal.GetString("title"))
+	awardPaws(app, hid, uid, kind, out.Points, paws, meal.GetString("title"), day)
 	if day, err := time.ParseInLocation(dayFormat, meal.GetString("day"), time.Local); err == nil {
 		out.Bonuses = planBonuses(app, hid, uid, weekStart(day))
 	}
@@ -507,7 +515,7 @@ func shopPlan(e *core.RequestEvent) error {
 		return e.InternalServerError("Couldn't add to the list.", err)
 	}
 	if added > 0 {
-		award(e.App, hid, e.Auth.Id, kindAdded, 5, fmt.Sprintf("the week's shopping (%d meals)", added))
+		awardOnce(e.App, hid, e.Auth.Id, kindAdded, 5, fmt.Sprintf("the week's shopping (%d meals)", added), "week:"+from.Format(dayFormat))
 	}
 	return e.JSON(http.StatusOK, map[string]int{"meals": added})
 }

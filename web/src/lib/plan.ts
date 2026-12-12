@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { hearth, pb } from './pb';
+import { useLive } from './hooks';
 
 export type Level = 'everyday' | 'sometimes' | 'treat';
 export type Health = { level: Level; good?: string[]; watch?: string[]; manual?: boolean; score: number };
@@ -53,28 +54,19 @@ export function usePlan(from: string): { plan: Plan | null; reload: () => void }
   useEffect(() => {
     setPlan(null);
     load();
-    let timer: number | undefined;
-    const again = () => { window.clearTimeout(timer); timer = window.setTimeout(load, 120); };
-    const subs = ['meals', 'meal_votes', 'recipes'].map((c) => pb.collection(c).subscribe('*', again));
-    window.addEventListener('focus', load);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('focus', load);
-      subs.forEach((s) => s.then((fn) => fn()).catch(() => {}));
-    };
   }, [load]);
+  useLive(['meals', 'meal_votes', 'recipes'], load);
   return { plan, reload: load };
 }
 
 /** Every recipe's rating, for badges in the recipe book. */
 export function useHealth(): Record<string, Health> {
   const [health, setHealth] = useState<Record<string, Health>>({});
-  useEffect(() => {
-    const load = () => pb.send<Record<string, Health>>('/api/hearth/health', {}).then(setHealth).catch(() => {});
-    load();
-    const sub = pb.collection('recipes').subscribe('*', () => load());
-    return () => { sub.then((fn) => fn()).catch(() => {}); };
+  const load = useCallback(() => {
+    pb.send<Record<string, Health>>('/api/hearth/health', {}).then(setHealth).catch(() => {});
   }, []);
+  useEffect(load, [load]);
+  useLive(['recipes'], load);
   return health;
 }
 

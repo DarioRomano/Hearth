@@ -141,6 +141,7 @@ fun HouseholdScreen(onBack: () -> Unit = {}) {
 
     var renaming by rememberSaveable { mutableStateOf(false) }
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    var askNewCode by remember { mutableStateOf(false) }
     var renamingMe by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
@@ -182,7 +183,12 @@ fun HouseholdScreen(onBack: () -> Unit = {}) {
                                 "Join \"${h?.name}\" on Hearth: open the app, choose Join household and enter ${h?.inviteCode}",
                             )
                         }) { Icon(Icons.Outlined.Share, "Share code") }
-                        IconButton(onClick = vm::newCode) { Icon(Icons.Outlined.Refresh, "Make a new code") }
+                        IconButton(onClick = { askNewCode = true }) { Icon(Icons.Outlined.Refresh, "Make a new code") }
+                        app.hearth.ui.common.ConfirmDialog(
+                            if (askNewCode) "Make a new invite code?" else null, "Make a new code",
+                            onDismiss = { askNewCode = false }, onYes = vm::newCode,
+                            detail = "The old one stops working.",
+                        )
                     }
                 }
             }
