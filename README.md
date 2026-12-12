@@ -20,8 +20,17 @@ stays at home.
   six-character code. Everyone in it sees the same data, live, on the web and
   on their phones.
 - **Shopping lists.** As many as you like. Each is either shared with the
-  household or private to you. Type "2 l milk" and the quantity is split out.
-  Tick items into the cart, clear them when done, share or copy the list as text.
+  household or private to you. Type "2 l milk" and the quantity is split out,
+  or paste a whole list at once (one item per line). Things to buy are sorted
+  by aisle (fruit & veg, bakery, dairy & eggs, ...) in the order you walk a
+  shop, and what the household often buys is one tap away. Tick items into the
+  cart, clear them when done (with Undo), share or copy the list as text.
+  **"I'm at the shop"** tells the others' phones, so they can add what's
+  missing (see [News on your phone](#news-on-your-phone)).
+- **Shopping without signal (Android).** Lists are kept on the phone: they
+  open in a shop with no connection, and ticking, adding and removing are sent
+  to Hearth when the connection is back. A **home-screen widget** shows
+  what's left on the list; tap a thing to tick it off.
 - **Ran out.** Flag anything that ran out ("eggs"). Flagged items appear at the
   top of *every* shopping list until someone buys them. Hearth remembers them
   as staples, so next time it's one tap.
@@ -29,7 +38,16 @@ stays at home.
 - **Recipes.** Search by text (title, ingredients, description) and filter by
   tags. On a recipe, tick the ingredients you need and add them to a list.
   Staples you have at home start unticked, and ingredients already on the list
-  are merged ("1 + 2 onions") instead of duplicated.
+  are merged ("1 + 2 onions") instead of duplicated. Cooking for more or fewer?
+  **Serves − / +** scales every quantity.
+- **Cooking mode.** One step at a time in large type, the screen kept on, and
+  the times in a step ("simmer for 20 minutes") one tap from a timer that rings.
+- **Recipe from a link.** Paste the address of a recipe page and Hearth reads
+  the recipe most sites carry for search engines, with its picture, into the
+  editor. No AI, no cost. The server never fetches addresses on your home
+  network.
+- **Use it up.** "What can I make with spinach and eggs?" lists the recipes in
+  your book that use them, and what else each needs.
 - **Scan a recipe.** Photograph a cookbook page, card or handwritten note (on
   the phone), or drop a photo onto the web page. Hearth reads the title,
   ingredients, steps and servings, suggests tags, and opens it in the editor
@@ -103,6 +121,10 @@ climbing and running about, and a big cuddler. They chase each other.
 - The **Haku & Milo** page (web) and the **Cats** tab (Android) show it all:
   how the cats are doing and who they like best this week, the quests, a
   leaderboard, points per day, toys, achievements and what everyone did lately.
+- Points are fair: ticking the same thing on and off, flagging and restocking
+  it again, or picking a second dinner for the same day earns nothing more.
+- **Last week's recap** (dinners planned and cooked, things bought, points
+  and the week's star) is at the top of that page, and on the TV.
 
 Private lists and notes stay private in the game: they show up as "a private
 list" or "a private note", never by name.
@@ -169,7 +191,22 @@ password from the installer. There you can:
   Claude if it's empty); tick `signup_closed` once everyone has an account, so
   nobody else can sign up;
 - **make backups:** Settings → Backups, now or on a schedule. Download them to
-  keep them with your other backups.
+  keep them with your other backups;
+- **send news to phones:** Collections → settings → `ntfy_url` (see below).
+
+### News on your phone
+
+Hearth can tell the household's phones when someone is at the shop, when
+something ran out, and what's for dinner tonight once it's picked. It sends
+these through [ntfy](https://ntfy.sh), a free notification service (or your
+own ntfy server):
+
+1. Make up a topic name nobody would guess, like `our-hearth-7f3k9q`.
+2. On the admin page, set `ntfy_url` to `https://ntfy.sh/our-hearth-7f3k9q`.
+3. Everyone installs the ntfy app and subscribes to that topic.
+
+Anyone who knows the topic can read it, so keep the name to yourselves, or run
+ntfy on the NAS (it's a Docker container) and use its address instead.
 
 ### Updating
 
@@ -279,6 +316,7 @@ and `docker compose up -d --build`. The settings in `.env`:
 | `GEMINI_API_KEY` | *(empty)* | Or with Gemini (`GOOGLE_API_KEY` works too). |
 | `HEARTH_GEMINI_MODEL` | `gemini-flash-latest` | The Gemini model to read photos with. |
 | `HEARTH_ALLOW_SIGNUP` | `true` | `false` stops new accounts from being created. |
+| `HEARTH_NTFY_URL` | *(empty)* | An ntfy topic for news to phones (see [News on your phone](#news-on-your-phone)). |
 
 The admin page's settings collection works here too and wins over `.env`.
 
@@ -366,8 +404,9 @@ users        + theme, hide_pets
 
 ## Not done yet
 
-- No push notifications when someone else changes a list.
-- The Android app doesn't work offline; changes need the server.
+- News to phones goes through ntfy, not Android's own notifications; every
+  change to a list isn't announced, only the moments above.
+- Only shopping works offline on Android; recipes, notes and the plan need
+  the server.
 - Removing another member from a household isn't supported; members can only
   leave themselves.
-- Scaling recipe quantities by servings.
