@@ -85,6 +85,12 @@ jobs:
           APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
           "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -q "CN=Hearth" \
             || { echo "::error::The app was not signed with Hearth's key"; exit 1; }
+          # ML Kit (QR scanner, recipe reading) breaks if shrinking drops its registrars' constructors.
+          DEXDUMP="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)dexdump"
+          unzip -q -o app/build/outputs/apk/release/app-release.apk 'classes*.dex' -d "$RUNNER_TEMP/dex"
+          for f in "$RUNNER_TEMP"/dex/*.dex; do "$DEXDUMP" "$f"; done \
+            | awk '/Class descriptor/{p=($0 ~ /CommonComponentRegistrar;/)} p&&/<init>/{found=1} END{exit !found}' \
+            || { echo "::error::ML Kit's registrars lost their constructors; check proguard-rules.pro"; exit 1; }
 
       - name: Publish
         run: |

@@ -8,3 +8,8 @@
 
 # Shrunk, but names kept, so the crash details the app shows can be read.
 -dontobfuscate
+
+# ML Kit (the QR scanner and on-phone recipe reading) sets itself up by creating
+# its registrars by name, from the manifest. Without their constructors it starts
+# half-empty and the scanner fails with a NullPointerException.
+-keep class * implements com.google.firebase.components.ComponentRegistrar { public <init>(); }
