@@ -22,6 +22,13 @@ export type Game = {
   pets: { haku: PetMood; milo: PetMood }; toys: Toy[]; achievements: Achievement[]; feed: FeedItem[];
   questsDone: number; tv: boolean; totalPoints: number;
   paws: Paws; shop: ShopItem[]; wardrobe: Wardrobe | null;
+  /** How last week went; absent before there was one. */
+  recap?: Recap;
+};
+
+export type Recap = {
+  week: string; dinners: number; everyday: number; treats: number; healthiest?: string;
+  cooked: number; bought: number; ranOut: number; points: number; paws: number; star?: string; starPoints?: number;
 };
 
 export function buyItem(item: string) {

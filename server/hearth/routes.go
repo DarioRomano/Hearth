@@ -67,6 +67,8 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 				"scanEnabled":   scanner != nil,
 				"scanWith":      map[string]string{scanClaude: "Claude", scanGemini: "Gemini"}[service], // "" when off
 				"signupEnabled": settings.signupOpen(e.App),
+				// Whether news goes to phones (ntfy), e.g. "at the shop".
+				"news": strings.HasPrefix(ntfyURL(e.App), "http"),
 			})
 		})
 

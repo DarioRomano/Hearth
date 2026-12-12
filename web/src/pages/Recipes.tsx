@@ -1,8 +1,10 @@
 import { useHealth, type Level } from '../lib/plan';
 import { LevelBadge } from './Plan';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Camera, PenLine, Search } from 'lucide-react';
+import { Camera, Link2, PenLine, Search, Sparkles } from 'lucide-react';
+import { Dialog } from '../ui';
+import { ImportFromLink, UseItUp } from './RecipeTools';
 import { photoUrl, type Recipe } from '../lib/pb';
 import { useRecords, useUser } from '../lib/hooks';
 import { allTags, filterRecipes, recipeTags } from '../lib/search';
@@ -17,6 +19,7 @@ export function RecipesPage() {
   const selected = useMemo(() => new Set(params.getAll('tag')), [params]);
   const tags = useMemo(() => allTags(recipes ?? []), [recipes]);
   const shown = useMemo(() => filterRecipes(recipes ?? [], query, selected), [recipes, query, selected]);
+  const [tool, setTool] = useState<'link' | 'use' | null>(null);
 
   function update(q: string, t: Set<string>) {
     const next = new URLSearchParams();
@@ -35,8 +38,18 @@ export function RecipesPage() {
       <div className="page-head">
         <h1>Recipes</h1>
         <Link className="btn quiet" to="/recipes/new"><PenLine size={18} aria-hidden />Write a recipe</Link>
+        <button className="btn quiet" onClick={() => setTool('link')}><Link2 size={18} aria-hidden />From a link</button>
         <Link className="btn" to="/recipes/scan"><Camera size={18} aria-hidden />Scan a recipe</Link>
       </div>
+      {!!recipes?.length && (
+        <button className="btn bare small" style={{ marginBottom: 12 }} onClick={() => setTool('use')}>
+          <Sparkles size={16} aria-hidden /> Use it up: what can I make with what's at home?
+        </button>
+      )}
+      <Dialog open={tool !== null} onClose={() => setTool(null)}>
+        {tool === 'link' && <ImportFromLink onClose={() => setTool(null)} />}
+        {tool === 'use' && <UseItUp onClose={() => setTool(null)} />}
+      </Dialog>
       {recipes && recipes.length === 0 ? (
         <Empty art={<Pot />} title="Your recipe book is empty">
           Snap a cookbook page or grandma's handwritten card and Hearth copies it out for you. Or type one in.

@@ -1,22 +1,34 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { errorMessage } from './lib/pb';
 
-type Toast = (message: string) => void;
+/** Shows a message; with undo, the message offers to take the action back for a few seconds. */
+type Toast = (message: string, undo?: () => unknown) => void;
 const ToastContext = createContext<Toast>(() => {});
 
 /** A short message at the bottom of the screen, e.g. after an action or on failure. */
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [message, setMessage] = useState<string | null>(null);
+  const [shown, setShown] = useState<{ message: string; undo?: () => unknown } | null>(null);
   const timer = useRef<number>(undefined);
-  const show = useCallback((m: string) => {
-    setMessage(m);
+  const show = useCallback((message: string, undo?: () => unknown) => {
+    setShown({ message, undo });
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setMessage(null), 4000);
+    timer.current = window.setTimeout(() => setShown(null), undo ? 7000 : 4000);
   }, []);
   return (
     <ToastContext.Provider value={show}>
       {children}
-      {message && <div className="toast" role="status">{message}</div>}
+      {shown && (
+        <div className="toast" role="status">
+          {shown.message}
+          {shown.undo && (
+            <button className="toast-undo" onClick={() => {
+              const undo = shown.undo!;
+              setShown(null);
+              Promise.resolve(undo()).catch((e) => show(errorMessage(e)));
+            }}>Undo</button>
+          )}
+        </div>
+      )}
     </ToastContext.Provider>
   );
 }

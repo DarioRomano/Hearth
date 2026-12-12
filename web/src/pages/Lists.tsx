@@ -1,10 +1,13 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type ClipboardEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Copy, Lock, Plus, Settings2, Trash2, Users, X } from 'lucide-react';
+import { Copy, Lock, Plus, Settings2, ShoppingCart, Trash2, Users, X } from 'lucide-react';
 import { hearth, pb, relativeTime, type Item, type PantryItem, type ShoppingList } from '../lib/pb';
 import { useRecord, useRecords, useUser } from '../lib/hooks';
 import { parseIngredient } from '../lib/ingredients';
-import { copyText, Dialog, SharedToggle, useAction } from '../ui';
+import { copyText, Dialog, SharedToggle, useAction, useToast } from '../ui';
+import { byAisle, pastedLines } from '../lib/cooking';
+import { useFrequent } from '../lib/shopping';
+import { useServerConfig } from '../App';
 import { Basket, Empty } from '../doodles';
 import { cheer } from '../pets';
 
@@ -101,6 +104,10 @@ function ListView({ id }: { id: string }) {
   const [text, setText] = useState('');
   const [editingList, setEditingList] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
+  const toast = useToast();
+  const [order, setOrder] = useState(() => localStorage.getItem('hearth.listOrder') ?? 'aisle');
+  const quick = useFrequent(id, items);
+  const config = useServerConfig();
 
   if (list === undefined) return <p className="muted">This list was deleted.</p>;
   if (!list) return null;
@@ -113,6 +120,37 @@ function ListView({ id }: { id: string }) {
     if (!parsed.name) return;
     setText('');
     await act(() => hearth(`/lists/${id}/add`, { ingredients: [parsed] }));
+  }
+
+  // A whole list pasted at once: one item per line.
+  function paste(e: ClipboardEvent<HTMLInputElement>) {
+    const lines = pastedLines(e.clipboardData.getData('text'));
+    if (lines.length < 2) return;
+    e.preventDefault();
+    const ingredients = lines.map(parseIngredient).filter((p) => p.name);
+    act(() => hearth(`/lists/${id}/add`, { ingredients }), `Added ${ingredients.length} items`);
+  }
+
+  // Taken off by mistake? Put back as it was.
+  const putBack = (gone: Item[]) => () => Promise.all(gone.map((i) => pb.collection('items').create({
+    list: i.list, name: i.name, quantity: i.quantity, checked: i.checked, recipe_title: i.recipe_title, added_by: i.added_by,
+  })));
+  async function remove(gone: Item[]) {
+    if (!gone.length) return;
+    const ok = await act(() => Promise.all(gone.map((i) => pb.collection('items').delete(i.id))));
+    if (ok) toast(gone.length === 1 ? `Removed ${gone[0].name}` : `Cleared ${gone.length} items`, putBack(gone));
+  }
+
+  async function atShop() {
+    await act(async () => {
+      const r = await hearth<{ sent: boolean; why?: string }>('/at-shop', { list: id });
+      toast(r.sent ? 'Told the household you are at the shop' : r.why ?? 'Not sent');
+    });
+  }
+
+  function setOrderTo(o: string) {
+    localStorage.setItem('hearth.listOrder', o);
+    setOrder(o);
   }
 
   async function toggle(item: Item) {
@@ -148,7 +186,7 @@ function ListView({ id }: { id: string }) {
         )}
         {item.recipe_title && <div className="small muted">for {item.recipe_title}</div>}
       </div>
-      <button className="btn bare del" onClick={() => act(() => pb.collection('items').delete(item.id))} aria-label={`Remove ${item.name}`}>
+      <button className="btn bare del" onClick={() => remove([item])} aria-label={`Remove ${item.name}`}>
         <X size={18} />
       </button>
     </div>
@@ -158,6 +196,11 @@ function ListView({ id }: { id: string }) {
     <section className="sheet" aria-label={list.name}>
       <div className="row">
         <h2 className="grow">{list.name}</h2>
+        {list.shared && config?.news && (
+          <button className="btn bare" title="Tell the household you're at the shop" aria-label="I'm at the shop" onClick={atShop}>
+            <ShoppingCart size={18} />
+          </button>
+        )}
         <button className="btn bare" title="Copy as text" aria-label="Copy list as text"
           onClick={() => act(() => copyText(listAsText(list.name, items ?? [], ranOut ?? [])), 'List copied')}><Copy size={18} /></button>
         <button className="btn bare" title="Rename or change sharing" aria-label="List settings" onClick={() => setEditingList(true)}><Settings2 size={18} /></button>
@@ -168,9 +211,17 @@ function ListView({ id }: { id: string }) {
       <p className="small muted">{list.shared ? 'Shared with the household' : 'Private'}</p>
 
       <form className="row" onSubmit={add} style={{ marginTop: 16 }}>
-        <input className="field" value={text} onChange={(e) => setText(e.target.value)} placeholder='Add an item, e.g. "2 l milk"' aria-label="Add an item" />
+        <input className="field" value={text} onChange={(e) => setText(e.target.value)} onPaste={paste}
+          placeholder='Add an item, e.g. "2 l milk", or paste a whole list' aria-label="Add an item" />
         <button className="btn" disabled={!text.trim()}><Plus size={18} aria-hidden />Add</button>
       </form>
+      {quick.length > 0 && (
+        <div className="quick-add" aria-label="Often bought">
+          {quick.map((q) => (
+            <button key={q} onClick={() => act(() => hearth(`/lists/${id}/add`, { ingredients: [{ quantity: '', name: q }] }))}>+ {q}</button>
+          ))}
+        </div>
+      )}
 
       {!!ranOut?.length && (
         <div className="ran-out">
@@ -186,8 +237,25 @@ function ListView({ id }: { id: string }) {
         </div>
       )}
 
-      {toBuy.length > 0 && <div className="section-title">To buy</div>}
-      {toBuy.map(row)}
+      {toBuy.length > 0 && (
+        <div className="row">
+          <div className="section-title grow">To buy</div>
+          <label className="small muted row" style={{ gap: 6 }}>
+            <select className="field" style={{ width: 'auto', padding: '3px 8px' }} value={order} onChange={(e) => setOrderTo(e.target.value)} aria-label="Order">
+              <option value="aisle">By aisle</option>
+              <option value="added">As added</option>
+            </select>
+          </label>
+        </div>
+      )}
+      {order === 'aisle'
+        ? byAisle(toBuy).map(([aisle, its]) => (
+          <div key={aisle}>
+            <div className="aisle-title">{aisle}</div>
+            {its.map(row)}
+          </div>
+        ))
+        : toBuy.map(row)}
       {items && toBuy.length === 0 && !ranOut?.length && (
         <p className="muted" style={{ padding: '16px 0' }}>{inCart.length ? 'All done. Off you go!' : 'Nothing on here yet. Add the first thing above.'}</p>
       )}
@@ -195,7 +263,7 @@ function ListView({ id }: { id: string }) {
         <>
           <div className="row">
             <div className="section-title grow">In the cart</div>
-            <button className="btn bare small" onClick={() => act(() => Promise.all(inCart.map((i) => pb.collection('items').delete(i.id))))}>
+            <button className="btn bare small" onClick={() => remove(inCart)}>
               Clear ticked items
             </button>
           </div>

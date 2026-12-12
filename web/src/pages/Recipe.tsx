@@ -2,7 +2,9 @@ import { LEVEL, useHealth, type Level } from '../lib/plan';
 import { LevelBadge } from './Plan';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Copy, Pencil, ShoppingBasket, Trash2 } from 'lucide-react';
+import { ChefHat, Copy, Pencil, ShoppingBasket, Trash2 } from 'lucide-react';
+import { scaleQuantity, servingsOf } from '../lib/cooking';
+import { CookMode } from './CookMode';
 import { hearth, pb, photoUrl, type PantryItem, type Recipe, type ShoppingList } from '../lib/pb';
 import { useRecord, useRecords, useUser } from '../lib/hooks';
 import { formatIngredient } from '../lib/ingredients';
@@ -36,6 +38,9 @@ export function RecipePage() {
   const { records: pantry } = useRecords<PantryItem>('pantry', `household = "${user.household}"`, 'name');
   const [ticked, setTicked] = useState<Set<number> | null>(null);
   const [adding, setAdding] = useState(false);
+  const [cooking, setCooking] = useState(false);
+  // Cooking for more (or fewer) than the recipe says: every quantity follows.
+  const [serves, setServes] = useState<number | null>(null);
 
   // Ingredients you keep in stock at home start unticked; wait for the pantry before choosing.
   const inStock = useMemo(() => new Set((pantry ?? []).filter((p) => !p.out_of_stock).map((p) => p.key)), [pantry]);
@@ -47,7 +52,10 @@ export function RecipePage() {
 
   if (recipe === undefined) return <p className="muted">This recipe was deleted. <Link to="/recipes">Back to recipes</Link></p>;
   if (!recipe) return null;
-  const ingredients = recipe.ingredients ?? [];
+  const base = servingsOf(recipe.servings);
+  const people = serves ?? base;
+  const factor = base && people ? people / base : 1;
+  const ingredients = (recipe.ingredients ?? []).map((i) => ({ ...i, quantity: scaleQuantity(i.quantity, factor) }));
   const chosen = ingredients.filter((_, n) => ticked?.has(n));
   const photo = photoUrl(recipe);
   const tags = recipeTags(recipe);
@@ -58,6 +66,9 @@ export function RecipePage() {
         <h1>{recipe.title || 'Untitled recipe'}</h1>
         <button className="btn bare" aria-label="Copy recipe as text" title="Copy as text"
           onClick={() => act(() => copyText(recipeAsText(recipe)), 'Recipe copied')}><Copy size={18} /></button>
+        {!!recipe.steps?.some((s) => s.trim()) && (
+          <button className="btn" onClick={() => setCooking(true)}><ChefHat size={18} aria-hidden />Start cooking</button>
+        )}
         <Link className="btn quiet" to={`/recipes/${recipe.id}/edit`}><Pencil size={18} aria-hidden />Edit</Link>
         <button className="btn bare" aria-label="Delete recipe" title="Delete recipe" onClick={async () => {
           if (confirm(`Delete "${recipe.title}"?`) && await act(() => pb.collection('recipes').delete(recipe.id))) navigate('/recipes');
@@ -67,7 +78,7 @@ export function RecipePage() {
         <div className="stack" style={{ marginBottom: 24, maxWidth: '68ch' }}>
           {recipe.description && <p>{recipe.description}</p>}
           <p className="small muted">
-            {recipe.servings && <>Serves {recipe.servings}. </>}
+            {recipe.servings && !base && <>Serves {recipe.servings}. </>}
             {tags.map((t) => (
               <Link key={t} to={`/recipes?tag=${encodeURIComponent(t)}`} className={`tag ${magnet(t)}`} style={{ marginRight: 6 }}>{t}</Link>
             ))}
@@ -78,6 +89,15 @@ export function RecipePage() {
       <div className="spread">
         <section className="ingredients" aria-label="Ingredients">
           <h2>Ingredients</h2>
+          {base > 0 && (
+            <div className="servings small" style={{ marginBottom: 10 }}>
+              Serves
+              <button onClick={() => setServes(Math.max(1, people - 1))} aria-label="Fewer people">−</button>
+              <b aria-live="polite">{people}</b>
+              <button onClick={() => setServes(Math.min(40, people + 1))} aria-label="More people">+</button>
+              {people !== base && <button className="btn bare small" style={{ width: 'auto', border: 0 }} onClick={() => setServes(null)}>as written ({base})</button>}
+            </div>
+          )}
           {ingredients.length === 0 && <p className="muted">No ingredients yet.</p>}
           {ingredients.map((ing, n) => (
             <label key={n} className="ing">
@@ -111,6 +131,7 @@ export function RecipePage() {
           {recipe.source && <p className="small muted">From {recipe.source}</p>}
         </section>
       </div>
+      {cooking && <CookMode recipe={recipe} factor={factor} onClose={() => setCooking(false)} />}
       <Dialog open={adding} onClose={() => setAdding(false)}>
         <AddToList recipe={recipe} ingredients={chosen} onDone={() => setAdding(false)} />
       </Dialog>

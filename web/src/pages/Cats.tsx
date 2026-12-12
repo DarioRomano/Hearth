@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Cat, ToyPic } from '../cats';
-import { buyItem, DID, petCat, useGame, wearItem, type Game, type Member, type PetMood, type ShopItem } from '../lib/game';
+import { buyItem, DID, petCat, useGame, wearItem, type Game, type Member, type PetMood, type Recap, type ShopItem } from '../lib/game';
 import { relativeTime, type User } from '../lib/pb';
 import { useRecords, useUser } from '../lib/hooks';
 import { magnet } from '../doodles';
@@ -20,6 +20,7 @@ export function CatsPage() {
   return (
     <>
       <div className="page-head"><h1>Haku &amp; Milo</h1></div>
+      {game.recap && <RecapCard recap={game.recap} />}
       <div className="pet-cards">
         <PetCard cat="haku" mood={game.pets.haku} verb="Bongo Haku" done={reload} outfit={game.wardrobe?.haku?.outfit} toy={game.wardrobe?.haku?.toy} />
         <PetCard cat="milo" mood={game.pets.milo} verb="Cuddle Milo" done={reload} outfit={game.wardrobe?.milo?.outfit} toy={game.wardrobe?.milo?.toy} />
@@ -285,4 +286,26 @@ function ShopCard({ item, balance, preview, act, done }: {
 
 function cheerShop() {
   window.dispatchEvent(new CustomEvent('hearth:cheer', { detail: 0 }));
+}
+
+/** Last week in a few numbers, and who earned the most. */
+function RecapCard({ recap }: { recap: Recap }) {
+  const lines = [
+    recap.star && `${recap.star} was the week's star with ${recap.starPoints} points.`,
+    recap.healthiest && `Healthiest pick: ${recap.healthiest}.`,
+  ].filter(Boolean);
+  return (
+    <section className="sheet" aria-label="Last week" style={{ marginBottom: 20 }}>
+      <h2 style={{ marginBottom: 2 }}>Last week</h2>
+      <p className="small muted">{recap.week[0].toUpperCase() + recap.week.slice(1)}</p>
+      <div className="recap">
+        <div><b>{recap.dinners}</b>dinners planned{recap.dinners > 0 && <span className="small muted"> ({recap.everyday} everyday, {recap.treats} {recap.treats === 1 ? 'treat' : 'treats'})</span>}</div>
+        <div><b>{recap.cooked}</b>cooked</div>
+        <div><b>{recap.bought}</b>bought</div>
+        <div><b>{recap.points}</b>points</div>
+        <div><b>{recap.paws}</b>paw points</div>
+      </div>
+      {lines.length > 0 && <p style={{ marginTop: 10 }}>{lines.join(' ')}</p>}
+    </section>
+  );
 }

@@ -322,6 +322,38 @@ dialog::backdrop { background: rgba(43, 27, 36, 0.4); }
   padding: 11px 20px; border-radius: 999px; z-index: 10; font-weight: 600; animation: toast 0.25s ease;
 }
 @keyframes toast { from { transform: translate(-50%, 16px); opacity: 0; } }
+.toast { display: flex; align-items: center; gap: 14px; }
+.toast-undo {
+  background: none; border: 0; color: #ffd76a; font: inherit; font-weight: 800; cursor: pointer; padding: 2px 4px;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+
+/* Lists: aisles, quick add */
+.aisle-title { font-size: 0.78rem; font-weight: 700; color: var(--muted, #7a6470); margin: 14px 0 2px; letter-spacing: 0.02em; }
+.quick-add { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.quick-add button {
+  border: 1.5px dashed var(--ink); background: var(--surface, #fff); color: var(--ink); border-radius: 999px;
+  padding: 3px 11px; font: inherit; font-size: 0.86rem; cursor: pointer;
+}
+.quick-add button:hover { border-style: solid; }
+
+/* Cooking mode: one step at a time, large */
+.cook-mode { position: fixed; inset: 0; z-index: 30; background: var(--paper); display: flex; flex-direction: column; padding: 22px clamp(16px, 5vw, 64px); }
+.cook-mode .cook-step { flex: 1; display: flex; flex-direction: column; justify-content: center; max-width: 46ch; margin: 0 auto; width: 100%; }
+.cook-mode .cook-step p { font-size: clamp(1.4rem, 3.4vw, 2.3rem); line-height: 1.35; font-weight: 600; }
+.cook-mode .cook-count { font-weight: 700; color: var(--muted, #7a6470); }
+.cook-mode .cook-nav { display: flex; gap: 12px; justify-content: space-between; }
+.cook-mode .cook-nav .btn { min-width: 140px; justify-content: center; font-size: 1.1rem; padding: 12px 18px; }
+.timer-chip { border: 2px solid var(--ink); background: #fdeba8; color: var(--ink); border-radius: 999px; padding: 4px 12px; font: inherit; font-weight: 700; cursor: pointer; }
+.timer-chip.running { background: #d6eedc; }
+.timer-chip.done { background: #f49ac1; animation: ring 0.6s ease infinite alternate; }
+@keyframes ring { to { transform: rotate(-4deg) scale(1.05); } }
+.timers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.servings { display: inline-flex; align-items: center; gap: 6px; }
+.servings button { width: 30px; height: 30px; border: 2px solid var(--ink); border-radius: 50%; background: var(--surface, #fff); color: var(--ink); font-weight: 800; cursor: pointer; }
+.recap { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 10px; }
+.recap div { border: 2px solid var(--ink); border-radius: var(--radius-s); padding: 8px 10px; background: var(--surface, #fff); }
+.recap b { display: block; font-size: 1.5rem; }
 
 @media (max-width: 860px) {
   .shell { grid-template-columns: 1fr; }
@@ -682,3 +714,5 @@ dialog::backdrop { background: rgba(43, 27, 36, 0.4); }
 .goal-note { flex-basis: 100%; margin: 0; }
 [data-theme='ledger'] .goal { border-width: 1px; }
 [data-theme='strawberry'] .goal { border-style: dashed; }
+/* The cats keep out of the way while someone cooks. */
+body.cooking .pets { display: none; }

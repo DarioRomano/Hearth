@@ -13,6 +13,8 @@ export type ShoppingList = RecordModel & {
 };
 export type Item = RecordModel & {
   list: string; name: string; quantity: string; checked: boolean; added_by: string; recipe_title: string; created: string;
+  /** Where in a shop it is, worked out by the server from the name. */
+  aisle?: string;
 };
 export type Note = RecordModel & {
   household: string; owner: string; title: string; body: string; shared: boolean; pinned: boolean; updated: string;
@@ -29,7 +31,7 @@ export type PantryItem = RecordModel & {
   household: string; name: string; key: string; out_of_stock: boolean; flagged_by: string; flagged_at: string;
 };
 /** scanWith names what reads recipe photos on the server: "Claude" or "Gemini" ("" when off). */
-export type ServerConfig = { scanEnabled: boolean; signupEnabled: boolean; scanWith?: string };
+export type ServerConfig = { scanEnabled: boolean; signupEnabled: boolean; scanWith?: string; news?: boolean };
 
 export function currentUser(): User | null {
   return pb.authStore.record as User | null;
