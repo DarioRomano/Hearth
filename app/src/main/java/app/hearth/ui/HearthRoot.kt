@@ -1,6 +1,18 @@
 package app.hearth.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import app.hearth.CrashLog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -64,6 +76,7 @@ fun HearthRoot(app: HearthApp) {
     val online by vm.online.collectAsStateWithLifecycle()
     val user by vm.user.collectAsStateWithLifecycle()
     HearthTheme(user?.theme) {
+    LastCrash()
     when (val s = state) {
         SessionState.SignedOut -> AuthScreen()
         is SessionState.NeedsHousehold -> HouseholdSetupScreen(s.uid, s.displayName)
@@ -72,6 +85,31 @@ fun HearthRoot(app: HearthApp) {
         }
     }
     }
+}
+
+/** After the app closed by itself: says so, and lets the details be copied to send on. */
+@Composable
+private fun LastCrash() {
+    val context = LocalContext.current
+    var report by remember { mutableStateOf(CrashLog.last(context)) }
+    val r = report ?: return
+    val clipboard = LocalClipboardManager.current
+    fun done() { CrashLog.clear(context); report = null }
+    AlertDialog(
+        onDismissRequest = { done() },
+        title = { Text("Hearth closed unexpectedly") },
+        text = {
+            Column {
+                Text("Copy the details and send them on, so it can be fixed.")
+                Text(
+                    r, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.padding(top = 8.dp).heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { clipboard.setText(AnnotatedString(r)); done() }) { Text("Copy details") } },
+        dismissButton = { TextButton(onClick = { done() }) { Text("Close") } },
+    )
 }
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {

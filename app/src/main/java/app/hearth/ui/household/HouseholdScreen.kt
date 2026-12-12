@@ -316,10 +316,17 @@ private fun TvCard(vm: HouseholdViewModel) {
             Button(
                 enabled = !pairing,
                 onClick = {
-                    val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
-                    GmsBarcodeScanning.getClient(context, options).startScan()
-                        .addOnSuccessListener { code -> vm.pairTv(code.rawValue.orEmpty()) }
-                        .addOnFailureListener { e -> vm.scannerFailed(e.message) }
+                    // Google Play services shows the camera; anything that goes wrong
+                    // there comes back as a message, never as a closed app.
+                    try {
+                        val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
+                        GmsBarcodeScanning.getClient(context, options).startScan()
+                            .addOnSuccessListener { code -> vm.pairTv(code?.rawValue.orEmpty()) }
+                            .addOnCanceledListener { }
+                            .addOnFailureListener { e -> vm.scannerFailed(e.message) }
+                    } catch (e: Exception) {
+                        vm.scannerFailed(e.message)
+                    }
                 },
             ) { Text(if (pairing) "Connecting the TV…" else "Scan the code on the TV") }
             Text(

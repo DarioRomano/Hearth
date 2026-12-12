@@ -5,3 +5,6 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
+
+# Shrunk, but names kept, so the crash details the app shows can be read.
+-dontobfuscate
