@@ -34,7 +34,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.hearth.ui.theme.HearthLight
 import app.hearth.ui.theme.Ink
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.luminance
 import app.hearth.ui.theme.LocalHearthStyle
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
@@ -134,8 +138,7 @@ fun StickyNote(
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
                 .padding(18.dp, 20.dp, 18.dp, 14.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
-            content = content,
-        )
+        ) { OnPaper(color) { content() } }
         val flowers = LocalHearthStyle.current.flowers
         if (flowers) {
             Box(Modifier.align(Alignment.TopCenter).offset(y = (-6).dp).size(26.dp).drawBehind { flower(center, size.minDimension / 2, Color(0xFFF7B6CC)) })
@@ -148,6 +151,30 @@ fun StickyNote(
         }
     }
 }
+
+/**
+ * Content on a coloured background, in colours that can be read on it. A
+ * pastel note stays pastel in dark mode, so its text switches to the light
+ * palette's dark ink; on dark paper the theme's own colours are kept.
+ */
+@Composable
+fun OnPaper(background: Color, content: @Composable () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val lightPaper = background.alpha > 0.5f && background.luminance() > 0.45f
+    val darkTheme = scheme.onSurface.luminance() > 0.5f
+    if (lightPaper && darkTheme) {
+        MaterialTheme(colorScheme = HearthLight.copy(onSurface = Ink, onBackground = Ink)) {
+            CompositionLocalProvider(LocalContentColor provides Ink, content = content)
+        }
+    } else {
+        CompositionLocalProvider(LocalContentColor provides scheme.onSurface, content = content)
+    }
+}
+
+/** Ink or the theme's text colour, whichever can be read on [background]. */
+@Composable
+fun readableOn(background: Color): Color =
+    if (background.alpha > 0.5f && background.luminance() > 0.45f) Ink else MaterialTheme.colorScheme.onSurface
 
 /** The main action on a screen, as a sticker button. */
 @Composable

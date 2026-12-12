@@ -52,7 +52,8 @@ private val HearthShapes = Shapes(
 
 // The same palette as the web app: aubergine to hold it together, butter
 // yellow for what ran out at home (tertiary), warm blush paper, tomato for errors.
-private val Light = lightColorScheme(
+/** The light palette; also what text on pastel paper uses in dark mode (see OnPaper). */
+val HearthLight = lightColorScheme(
     primary = Color(0xFF4B2142),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFF2DCEB),
@@ -199,7 +200,7 @@ fun HearthTheme(theme: String? = null, content: @Composable () -> Unit) {
             ),
             HearthStyle(shadow = Color.Transparent, outline = Color(0xFFF2C2D3), outlineWidth = 1.5f, flowers = true),
         )
-        else -> Triple(if (dark) Dark else Light, HearthTypography, HearthStyle())
+        else -> Triple(if (dark) Dark else HearthLight, HearthTypography, HearthStyle())
     }
     CompositionLocalProvider(LocalHearthStyle provides style) {
         MaterialTheme(colorScheme = scheme, typography = typography, shapes = HearthShapes, content = content)

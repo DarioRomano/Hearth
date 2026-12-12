@@ -281,7 +281,10 @@ private fun Balance(p: Plan) {
                         .border(2.dp, if (m == null) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.outline, RoundedCornerShape(9.dp))
                         .semantics { contentDescription = desc },
                     contentAlignment = Alignment.Center,
-                ) { Text(name.take(2), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color(0xFF2B1B24)) }
+                ) {
+                    val fill = if (m == null) Color.Transparent else levelColor(level)
+                    Text(name.take(2), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = app.hearth.ui.common.readableOn(fill))
+                }
             }
         }
         val parts = listOfNotNull(
