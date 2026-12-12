@@ -68,4 +68,23 @@ class ShoppingRepository(private val pb: PocketBase) {
     suspend fun clearChecked(hid: String, listId: String) {
         pb.list("items", "list = ${quote(listId)} && checked = true").forEach { pb.delete("items", it.str("id")) }
     }
+
+    /** Puts back an item that was removed (Undo), as it was. */
+    suspend fun restore(listId: String, item: ListItem) {
+        pb.create("items", buildJsonObject {
+            put("list", listId); put("name", item.name); put("quantity", item.quantity); put("checked", item.checked)
+            put("added_by", item.addedBy); item.recipeTitle?.let { put("recipe_title", it) }
+        })
+    }
+
+    /** What the household often buys and isn't on this list yet, best first. */
+    suspend fun frequent(listId: String): List<String> =
+        (pb.send("GET", "api/hearth/frequent", query = mapOf("list" to listId)) as? kotlinx.serialization.json.JsonArray)
+            ?.mapNotNull { (it as? kotlinx.serialization.json.JsonObject)?.str("name")?.ifBlank { null } }.orEmpty()
+
+    /** Tells the household's phones that someone is at the shop; null when sent, else why not. */
+    suspend fun atShop(listId: String): String? {
+        val r = pb.hearth("at-shop", buildJsonObject { put("list", listId) }) as? kotlinx.serialization.json.JsonObject
+        return if (r?.get("sent")?.toString() == "true") null else r?.str("why")?.ifBlank { null } ?: "Not sent"
+    }
 }

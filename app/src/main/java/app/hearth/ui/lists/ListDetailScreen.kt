@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -38,6 +39,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +71,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 class ListDetailViewModel(
     private val c: AppContainer,
@@ -78,27 +81,56 @@ class ListDetailViewModel(
     private val hid = s.householdId
     val list: StateFlow<ShoppingList?> = c.shopping.list(hid, listId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-    val items: StateFlow<List<Item>> = c.shopping.items(hid, listId)
+    // What the phone keeps opens first (also without signal); changes made
+    // offline show straight away and go to Hearth when it can be reached.
+    val items: StateFlow<List<Item>> = kotlinx.coroutines.flow.combine(
+        c.offline.items(listId, c.shopping.items(hid, listId)), c.offline.pending,
+    ) { items, waiting -> c.offline.overlay(listId, items, waiting) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** What the household often buys and isn't on the list yet. */
+    val quick = kotlinx.coroutines.flow.MutableStateFlow<List<String>>(emptyList())
+    private var quickFor = ""
+    fun refreshQuick(open: List<Item>) {
+        val key = open.map { it.name }.sorted().joinToString("|")
+        if (key == quickFor) return
+        quickFor = key
+        viewModelScope.launch { quick.value = runCatching { c.shopping.frequent(listId) }.getOrDefault(quick.value).take(10) }
+    }
     val ranOut: StateFlow<List<PantryItem>> = c.pantry.pantry(hid).map { all -> all.filter { it.outOfStock } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** "2 l milk" becomes quantity "2 l", name "milk". */
+    /** "2 l milk" becomes quantity "2 l", name "milk". A pasted list: one item per line. */
     fun add(text: String) = launchSafely {
-        val parsed = IngredientParser.parse(text)
-        if (parsed.name.isNotBlank()) c.shopping.addItem(hid, listId, s.uid, parsed.name, parsed.quantity)
+        for (line in app.hearth.data.Cooking.pastedLines(text)) {
+            val parsed = IngredientParser.parse(line)
+            if (parsed.name.isNotBlank()) c.offline.add(listId, parsed.name, parsed.quantity)
+        }
     }
 
-    fun toggle(item: Item) = launchSafely {
-        c.shopping.setChecked(hid, listId, item.id, !item.checked)
-        // Buying something that was flagged as run out puts it back in stock.
-        if (!item.checked) c.pantry.markBoughtByName(hid, item.name)
-    }
+    /** Ticks it off (or on); buying something that had run out puts it back in stock. */
+    fun toggle(item: Item) = launchSafely { c.offline.setChecked(listId, item, !item.checked) }
+
+    fun atShop() = launchSafely { say(c.shopping.atShop(listId) ?: "Told the household you're at the shop") }
 
     fun boughtRanOut(item: PantryItem) = launchSafely { c.pantry.markRestocked(hid, item.id) }
     fun edit(item: Item, name: String, quantity: String) = launchSafely { c.shopping.updateItem(hid, listId, item.id, name, quantity) }
-    fun delete(item: Item) = launchSafely { c.shopping.deleteItem(hid, listId, item.id) }
-    fun clearChecked() = launchSafely { c.shopping.clearChecked(hid, listId) }
+    fun delete(item: Item) = remove(listOf(item))
+    fun clearChecked() = remove(items.value.filter { it.checked })
+
+    /** Takes things off the list, offering Undo; also works without signal. */
+    private fun remove(gone: List<Item>) = launchSafely {
+        if (gone.isEmpty()) return@launchSafely
+        gone.forEach { c.offline.delete(listId, it) }
+        sayWithUndo(if (gone.size == 1) "Removed ${gone[0].name}" else "Cleared ${gone.size} items") {
+            launchSafely {
+                for (it in gone) {
+                    if (it.pending) c.offline.add(listId, it.name, it.quantity)
+                    else if (!c.offline.cancelDelete(it.id)) c.shopping.restore(listId, it)
+                }
+            }
+        }
+    }
     fun update(name: String, shared: Boolean) = launchSafely {
         c.shopping.updateList(hid, listId, name, shared.takeIf { list.value?.ownerId == s.uid })
     }
@@ -135,6 +167,12 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
 
     val toBuy = items.filter { !it.checked }
     val inCart = items.filter { it.checked }
+    val quick by vm.quick.collectAsStateWithLifecycle()
+    LaunchedEffect(toBuy) { vm.refreshQuick(toBuy) }
+    // The widget shows the list last opened here.
+    LaunchedEffect(listId) { app.hearth.widget.ShoppingWidget.showList(context, listId) }
+    val prefs = remember { context.getSharedPreferences("lists", android.content.Context.MODE_PRIVATE) }
+    var byAisle by remember { mutableStateOf(prefs.getBoolean("by_aisle", true)) }
 
     Scaffold(
         topBar = {
@@ -142,12 +180,19 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
                 title = { Text(list?.name.orEmpty()) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") } },
                 actions = {
+                    if (list?.shared == true) {
+                        IconButton(onClick = vm::atShop) { Icon(Icons.Outlined.ShoppingCart, "I'm at the shop") }
+                    }
                     IconButton(onClick = {
                         shareText(context, list?.name ?: "Shopping list", shareableList(list?.name.orEmpty(), items, ranOut))
                     }) { Icon(Icons.Outlined.Share, "Share list") }
                     IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, "More") }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(text = { Text("Rename / sharing") }, onClick = { menuOpen = false; editingList = true })
+                        DropdownMenuItem(
+                            text = { Text(if (byAisle) "Show as added" else "Show by aisle") },
+                            onClick = { menuOpen = false; byAisle = !byAisle; prefs.edit().putBoolean("by_aisle", byAisle).apply() },
+                        )
                         DropdownMenuItem(
                             text = { Text("Clear ticked items") },
                             enabled = inCart.isNotEmpty(),
@@ -173,9 +218,12 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
                 ) {
                     val submit = { if (newItem.isNotBlank()) { vm.add(newItem); newItem = "" } }
                     OutlinedTextField(
-                        value = newItem, onValueChange = { newItem = it },
+                        // A whole list pasted in is added at once, one item per line.
+                        value = newItem, onValueChange = { v ->
+                            if (v.contains('\n') && app.hearth.data.Cooking.pastedLines(v).size > 1) { vm.add(v); newItem = "" } else newItem = v
+                        },
                         placeholder = { Text("Add item, e.g. \"2 l milk\"") },
-                        singleLine = true,
+                        singleLine = false, maxLines = 3,
                         keyboardOptions = KeyboardOptions(
                             capitalization = KeyboardCapitalization.Sentences,
                             imeAction = ImeAction.Done,
@@ -184,6 +232,18 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
                         modifier = Modifier.weight(1f),
                     )
                     FilledIconButton(onClick = submit, enabled = newItem.isNotBlank()) { Icon(Icons.Outlined.Add, "Add") }
+                }
+            }
+            if (quick.isNotEmpty()) {
+                item(key = "quick") {
+                    androidx.compose.foundation.layout.FlowRow(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        quick.forEach { name ->
+                            androidx.compose.material3.SuggestionChip(onClick = { vm.add(name) }, label = { Text("+ $name") })
+                        }
+                    }
                 }
             }
             if (ranOut.isNotEmpty()) {
@@ -204,8 +264,22 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
                 }
             }
             if (toBuy.isNotEmpty()) section("To buy")
-            items(toBuy, key = { it.id }) { item ->
-                ItemRow(item, onToggle = { vm.toggle(item) }, onEdit = { editingItem = item }, onDelete = { vm.delete(item) })
+            if (byAisle) {
+                app.hearth.data.Cooking.byAisle(toBuy) { it.aisle }.forEach { (aisle, inAisle) ->
+                    item(key = "aisle-$aisle") {
+                        Text(
+                            aisle, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 20.dp, top = 10.dp, bottom = 2.dp),
+                        )
+                    }
+                    items(inAisle, key = { it.id }) { item ->
+                        ItemRow(item, onToggle = { vm.toggle(item) }, onEdit = { editingItem = item }, onDelete = { vm.delete(item) })
+                    }
+                }
+            } else {
+                items(toBuy, key = { it.id }) { item ->
+                    ItemRow(item, onToggle = { vm.toggle(item) }, onEdit = { editingItem = item }, onDelete = { vm.delete(item) })
+                }
             }
             if (toBuy.isEmpty() && ranOut.isEmpty()) {
                 item {

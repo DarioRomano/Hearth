@@ -20,6 +20,21 @@ class MainActivity : ComponentActivity() {
         // Only on a fresh start: Android recreates the screen on turning the phone
         // or switching dark mode, and the question mustn't pop up each time.
         if (savedInstanceState == null) askForLocalNetwork()
+        opened(intent)
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        opened(intent)
+    }
+
+    /** The widget opens a list, or Ran out. */
+    private fun opened(intent: android.content.Intent?) {
+        val route = intent?.getStringExtra(OPEN) ?: return
+        if (route == "pantry" || Regex("^list/[a-z0-9]{1,30}$").matches(route)) {
+            (application as HearthApp).container.openRoute.value = route
+        }
+        intent.removeExtra(OPEN)
     }
 
     /**
@@ -41,5 +56,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+        /** Extra: the screen to open ("list/<id>", "pantry"). */
+        const val OPEN = "app.hearth.OPEN"
     }
 }

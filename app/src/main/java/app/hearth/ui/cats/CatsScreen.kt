@@ -110,6 +110,7 @@ fun CatsScreen(onOpenHousehold: () -> Unit) {
         ) {
             g.pets["haku"]?.let { item { PetCard("haku", it, "Bongo Haku", g.wardrobe?.get("haku")) { vm.pet("haku") } } }
             g.pets["milo"]?.let { item { PetCard("milo", it, "Cuddle Milo", g.wardrobe?.get("milo")) { vm.pet("milo") } } }
+            g.recap?.let { r -> item { RecapPanel(r) } }
             item { PawPanel(g.paws) }
             item { Heading("The cats' shop") }
             items(g.shop, key = { "shop-" + it.id }) { s -> ShopRow(s, g.paws.balance, vm::buy, vm::wear) }
@@ -312,5 +313,21 @@ private fun ShopRow(
                 }
             }
         }
+    }
+}
+
+/** Last week: dinners, cooking, shopping, points, and the week's star. */
+@Composable
+private fun RecapPanel(r: app.hearth.data.Recap) {
+    StickyNote(Color(0xFFEBDFFB), tilt = -0.5f) {
+        Text("Last week", style = MaterialTheme.typography.titleLarge)
+        Text(r.week.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall)
+        Text(
+            "${r.dinners} dinners planned (${r.everyday} everyday, ${r.treats} ${if (r.treats == 1) "treat" else "treats"}), " +
+                "${r.cooked} cooked, ${r.bought} bought. ${r.points} points and ${r.paws} paw points.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        r.star?.let { Text("$it was the week's star with ${r.starPoints} points.", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold) }
+        r.healthiest?.let { Text("Healthiest pick: $it.", style = MaterialTheme.typography.bodySmall) }
     }
 }

@@ -150,6 +150,15 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
       Column(Modifier.padding(bottom = padding.calculateBottomPadding())) {
         if (!online) OfflineBanner()
         Box(Modifier.weight(1f)) {
+        // A screen asked for from the home-screen widget.
+        val container = (androidx.compose.ui.platform.LocalContext.current.applicationContext as app.hearth.HearthApp).container
+        val asked by container.openRoute.collectAsStateWithLifecycle()
+        androidx.compose.runtime.LaunchedEffect(asked) {
+            asked?.let { route ->
+                container.openRoute.value = null
+                nav.navigate(route) { launchSingleTop = true }
+            }
+        }
         NavHost(nav, startDestination = Tab.Lists.route, modifier = Modifier.fillMaxSize()) {
             composable(Tab.Lists.route) {
                 ListsScreen(onOpenList = { nav.navigate("list/$it") }, onOpenPantry = { nav.navigate("pantry") })
@@ -162,6 +171,7 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
                     onOpen = { nav.navigate("recipe/$it") },
                     onWrite = { nav.navigate("recipe-edit") },
                     onScan = { nav.navigate("scan") },
+                    onImported = { nav.navigate("recipe-edit?scan=true") },
                 )
             }
             composable("recipe/{id}") { entry ->

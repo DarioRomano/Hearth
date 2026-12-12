@@ -72,7 +72,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 class ListsViewModel(private val c: AppContainer, private val s: Session) : HearthViewModel() {
-    val lists: StateFlow<List<ShoppingList>?> = c.shopping.lists(s.householdId, s.uid)
+    // Kept on the phone too, so the lists open without signal.
+    val lists: StateFlow<List<ShoppingList>?> = c.offline.lists(c.shopping.lists(s.householdId, s.uid))
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val ranOut: StateFlow<List<PantryItem>> = c.pantry.pantry(s.householdId).map { all -> all.filter { it.outOfStock } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

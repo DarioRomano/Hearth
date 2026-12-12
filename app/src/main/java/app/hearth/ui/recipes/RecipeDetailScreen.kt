@@ -94,8 +94,9 @@ class RecipeDetailViewModel(private val c: AppContainer, private val s: Session,
         say(if (points == null) "Already counted today. Enjoy it!" else "Cooked! +$points points, and Haku is eyeing the leftovers.")
     }
 
-    fun addToList(recipe: Recipe, indices: Set<Int>, listId: String?, newListName: String?) = launchSafely {
+    fun addToList(recipe: Recipe, indices: Set<Int>, listId: String?, newListName: String?, factor: Double = 1.0) = launchSafely {
         val chosen = recipe.ingredients.filterIndexed { i, _ -> i in indices }
+            .map { it.copy(quantity = app.hearth.data.Cooking.scaleQuantity(it.quantity, factor)) }
         val target = listId ?: c.shopping.createList(s.householdId, s.uid, newListName ?: "Shopping", shared = true)
         val name = lists.value.firstOrNull { it.id == target }?.name ?: newListName ?: "the list"
         c.shopping.addIngredients(s.householdId, target, s.uid, chosen, recipe.title)
@@ -122,6 +123,8 @@ fun shareableRecipe(r: Recipe): String = buildString {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit) {
+    var serves by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<Int?>(null) }
+    var cooking by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     var askDelete by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val session = LocalSession.current
     val vm = hearthViewModel(key = "recipe-$recipeId") { RecipeDetailViewModel(it, session, recipeId) }
@@ -174,6 +177,11 @@ fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit)
         },
     ) { padding ->
         val r = recipe ?: return@Scaffold
+        // Cooking for more (or fewer) than the recipe says: every quantity follows.
+        val base = app.hearth.data.Cooking.servingsOf(r.servings)
+        val people = serves ?: base
+        val factor = if (base > 0 && people > 0) people.toDouble() / base else 1.0
+        if (cooking) CookMode(r, factor, onClose = { cooking = false })
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 96.dp)) {
             r.photoUrl?.let { url ->
                 item {
@@ -190,7 +198,15 @@ fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit)
                     if (r.source.isNotBlank()) {
                         Text("From ${r.source}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (r.servings.isNotBlank()) {
+                    if (base > 0) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Serves", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+                            IconButton(onClick = { serves = (people - 1).coerceAtLeast(1) }) { Text("−", style = MaterialTheme.typography.titleLarge) }
+                            Text("$people", style = MaterialTheme.typography.titleMedium)
+                            IconButton(onClick = { serves = (people + 1).coerceAtMost(40) }) { Text("+", style = MaterialTheme.typography.titleLarge) }
+                            if (people != base) TextButton(onClick = { serves = null }) { Text("as written ($base)") }
+                        }
+                    } else if (r.servings.isNotBlank()) {
                         Text("Serves ${r.servings}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
                     }
                     if (r.tags.isNotEmpty()) {
@@ -199,7 +215,12 @@ fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit)
                         }
                     }
                     health?.let { h -> HealthRow(h, vm::rate) }
-                    androidx.compose.material3.OutlinedButton(onClick = vm::cooked) { Text("I cooked this") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (r.steps.any { it.isNotBlank() }) {
+                            androidx.compose.material3.Button(onClick = { cooking = true }) { Text("Start cooking") }
+                        }
+                        androidx.compose.material3.OutlinedButton(onClick = vm::cooked) { Text("I cooked this") }
+                    }
                 }
             }
             item {
@@ -217,7 +238,8 @@ fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit)
                     modifier = Modifier.clickable { if (i in selected) selected.remove(i) else selected += i },
                     headlineContent = { Text(ingredient.name) },
                     supportingContent = {
-                        val parts = listOfNotNull(ingredient.quantity.ifBlank { null }, if (home) "you have this at home" else null)
+                        val qty = app.hearth.data.Cooking.scaleQuantity(ingredient.quantity, factor)
+                        val parts = listOfNotNull(qty.ifBlank { null }, if (home) "you have this at home" else null)
                         if (parts.isNotEmpty()) Text(parts.joinToString(", "))
                     },
                     leadingContent = {
@@ -246,7 +268,7 @@ fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit)
                 lists = lists,
                 onPick = { listId, newName ->
                     picking = false
-                    vm.addToList(r, selected.toSet(), listId, newName)
+                    vm.addToList(r, selected.toSet(), listId, newName, factor)
                 },
                 onDismiss = { picking = false },
             )

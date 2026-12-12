@@ -1,5 +1,7 @@
 package app.hearth.data.model
 
+import kotlinx.serialization.Serializable
+
 data class UserProfile(
     val uid: String,
     val displayName: String,
@@ -16,6 +18,7 @@ data class Household(
 )
 
 /** A shopping list. Private lists are only visible to their owner. */
+@Serializable
 data class ShoppingList(
     val id: String,
     val name: String,
@@ -24,6 +27,7 @@ data class ShoppingList(
     val updatedAt: Long,
 )
 
+@Serializable
 data class ListItem(
     val id: String,
     val name: String,
@@ -33,6 +37,10 @@ data class ListItem(
     /** Set when the item came from a recipe, so the list shows why it is there. */
     val recipeTitle: String?,
     val createdAt: Long,
+    /** Where in a shop it is (the server works it out from the name); "" until it has. */
+    val aisle: String = "",
+    /** Made on this phone while offline, not on the server yet. */
+    val pending: Boolean = false,
 )
 
 data class Note(

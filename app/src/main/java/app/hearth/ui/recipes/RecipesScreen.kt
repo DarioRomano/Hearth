@@ -15,6 +15,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Search
@@ -73,8 +75,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
-class RecipesViewModel(c: AppContainer, s: Session) : HearthViewModel() {
+class RecipesViewModel(private val c: AppContainer, s: Session) : HearthViewModel() {
     private val all = c.recipes.recipes(s.householdId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val query = MutableStateFlow("")
@@ -91,11 +94,39 @@ class RecipesViewModel(c: AppContainer, s: Session) : HearthViewModel() {
     fun toggleTag(tag: String) {
         selectedTags.value = selectedTags.value.let { if (tag in it) it - tag else it + tag }
     }
+
+    /** True while a page is being read. */
+    val importing = MutableStateFlow(false)
+    val importError = MutableStateFlow<String?>(null)
+
+    /** Reads a recipe page; the editor opens with it to check before saving. */
+    fun importFrom(url: String, then: () -> Unit) {
+        importing.value = true
+        importError.value = null
+        viewModelScope.launch {
+            try {
+                c.scanDraft.value = c.recipes.importFrom(url)
+                then()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                importError.value = e.message ?: "Couldn't read that page."
+            } finally {
+                importing.value = false
+            }
+        }
+    }
+
+    /** What's in stock at home, to pick from. */
+    val atHome: StateFlow<List<String>> = c.pantry.pantry(s.householdId).map { all -> all.filter { !it.outOfStock }.map { it.name } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val ideas = MutableStateFlow<List<app.hearth.data.RecipeRepository.UseUp>?>(null)
+    fun useUp(have: List<String>) = launchSafely { ideas.value = c.recipes.useUp(have) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun RecipesScreen(onOpen: (String) -> Unit, onWrite: () -> Unit, onScan: () -> Unit) {
+fun RecipesScreen(onOpen: (String) -> Unit, onWrite: () -> Unit, onScan: () -> Unit, onImported: () -> Unit = {}) {
     val session = LocalSession.current
     val vm = hearthViewModel { RecipesViewModel(it, session) }
     val results by vm.results.collectAsStateWithLifecycle()
@@ -104,8 +135,25 @@ fun RecipesScreen(onOpen: (String) -> Unit, onWrite: () -> Unit, onScan: () -> U
     val query by vm.query.collectAsStateWithLifecycle()
     val hasRecipes by vm.hasRecipes.collectAsStateWithLifecycle()
 
+    var tool by rememberSaveable { mutableStateOf<String?>(null) }
+    when (tool) {
+        "link" -> ImportDialog(vm, onDone = { tool = null; onImported() }, onDismiss = { tool = null })
+        "use" -> UseItUpDialog(vm, onOpen = { tool = null; onOpen(it) }, onDismiss = { tool = null })
+    }
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Recipes") }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Recipes") },
+                actions = {
+                    if (hasRecipes == true) {
+                        androidx.compose.material3.IconButton(onClick = { vm.ideas.value = null; tool = "use" }) {
+                            Icon(Icons.Outlined.Lightbulb, "Use it up: what can I make?")
+                        }
+                    }
+                    androidx.compose.material3.IconButton(onClick = { tool = "link" }) { Icon(Icons.Outlined.Link, "Recipe from a link") }
+                },
+            )
+        },
         floatingActionButton = {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 StickerButton("Write", Icons.Outlined.Edit, onClick = onWrite, color = Color.White)
@@ -200,4 +248,81 @@ fun RecipesScreen(onOpen: (String) -> Unit, onWrite: () -> Unit, onScan: () -> U
             }
         }
     }
+}
+
+@Composable
+private fun ImportDialog(vm: RecipesViewModel, onDone: () -> Unit, onDismiss: () -> Unit) {
+    var url by rememberSaveable { mutableStateOf("") }
+    val busy by vm.importing.collectAsStateWithLifecycle()
+    val error by vm.importError.collectAsStateWithLifecycle()
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Recipe from a link") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Paste the address of a recipe page. Most recipe sites work; you check it before it's saved.")
+                OutlinedTextField(
+                    url, { url = it }, singleLine = true, placeholder = { Text("https://…") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(enabled = url.isNotBlank() && !busy, onClick = { vm.importFrom(url, onDone) }) {
+                Text(if (busy) "Reading the page…" else "Get the recipe")
+            }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun UseItUpDialog(vm: RecipesViewModel, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
+    var have by rememberSaveable { mutableStateOf("") }
+    val atHome by vm.atHome.collectAsStateWithLifecycle()
+    val ideas by vm.ideas.collectAsStateWithLifecycle()
+    val words = have.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Use it up") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.heightIn(max = 480.dp)) {
+                Text("What needs using? Hearth finds recipes in your book that use it.")
+                OutlinedTextField(have, { have = it }, singleLine = true, placeholder = { Text("spinach, eggs, feta") }, modifier = Modifier.fillMaxWidth())
+                if (atHome.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        atHome.take(12).forEach { name ->
+                            val on = words.any { it.equals(name, ignoreCase = true) }
+                            androidx.compose.material3.FilterChip(
+                                selected = on,
+                                onClick = { have = (if (on) words.filterNot { it.equals(name, true) } else words + name).joinToString(", ") },
+                                label = { Text(name) },
+                            )
+                        }
+                    }
+                }
+                ideas?.let { list ->
+                    if (list.isEmpty()) Text("Nothing in your book uses that yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    LazyColumn {
+                        items(list.size) { i ->
+                            val idea = list[i]
+                            Column(Modifier.fillMaxWidth().clickable { onOpen(idea.id) }.padding(vertical = 6.dp)) {
+                                Text(idea.title, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "Uses ${idea.uses.joinToString(", ")}" +
+                                        if (idea.missing.isEmpty()) ". Nothing else needed!" else ". Also needs ${idea.missing.take(5).joinToString(", ")}",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(enabled = words.isNotEmpty(), onClick = { vm.useUp(words) }) { Text("Find") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Close") } },
+    )
 }

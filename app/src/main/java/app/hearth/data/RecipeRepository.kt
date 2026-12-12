@@ -48,4 +48,36 @@ class RecipeRepository(private val pb: PocketBase) {
     }
 
     suspend fun delete(hid: String, recipeId: String) = pb.delete("recipes", recipeId)
+
+    /**
+     * A recipe from a web page (the server reads the recipe the page carries
+     * for search engines), ready for the editor; with the page's picture.
+     */
+    suspend fun importFrom(url: String): app.hearth.recognition.RecipeScanner.Result {
+        val o = pb.hearth("import", kotlinx.serialization.json.buildJsonObject { put("url", JsonPrimitive(url.trim())) }) as? JsonObject
+            ?: throw app.hearth.data.remote.ApiException(0, "Hearth didn't send a recipe back.")
+        val site = runCatching { java.net.URI(url.trim()).host.orEmpty().removePrefix("www.") }.getOrDefault("")
+        val photo = o.str("photo").substringAfter("base64,", "").takeIf { it.isNotEmpty() }
+            ?.let { runCatching { java.util.Base64.getDecoder().decode(it) }.getOrNull() }
+        val recipe = Recipe(
+            title = o.str("title"), description = o.str("description"), servings = o.str("servings"),
+            ingredients = (o["ingredients"] as? JsonArray).orEmpty().mapNotNull { e ->
+                (e as? JsonObject)?.let { app.hearth.data.model.Ingredient(it.str("quantity"), it.str("name")) }
+            },
+            steps = (o["steps"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content },
+            tags = (o["tags"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content },
+            source = site.take(50),
+        )
+        return app.hearth.recognition.RecipeScanner.Result(recipe, "From $site. Check it, then save.", photo)
+    }
+
+    /** A recipe that uses what's at home, and what else it needs. */
+    data class UseUp(val id: String, val title: String, val uses: List<String>, val missing: List<String>)
+
+    suspend fun useUp(have: List<String>): List<UseUp> =
+        (pb.send("GET", "api/hearth/use-up", query = mapOf("have" to have.joinToString(","))) as? JsonArray).orEmpty().mapNotNull { e ->
+            val o = e as? JsonObject ?: return@mapNotNull null
+            fun list(k: String) = (o[k] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content }
+            UseUp(o.str("id"), o.str("title"), list("uses"), list("missing"))
+        }
 }

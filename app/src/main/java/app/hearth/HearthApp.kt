@@ -12,6 +12,8 @@ import app.hearth.data.RecipeRepository
 import app.hearth.data.SessionPrefs
 import app.hearth.data.ShoppingRepository
 import app.hearth.data.BrowserQuickConnect
+import app.hearth.data.OfflineShopping
+import app.hearth.widget.ShoppingWidget
 import app.hearth.data.WebViewCookies
 import app.hearth.data.remote.PocketBase
 import app.hearth.data.remote.QuickConnect
@@ -50,6 +52,23 @@ class AppContainer(app: Application) {
     val pantry = PantryRepository(pb)
     val game = GameRepository(pb)
     val plan = PlanRepository(pb)
+
+    /** Lists kept on the phone, and changes waiting for a connection (shopping without signal). */
+    val offline = OfflineShopping(
+        java.io.File(app.filesDir, "shopping"),
+        object : OfflineShopping.Sender {
+            override suspend fun setChecked(listId: String, itemId: String, checked: Boolean, name: String) {
+                shopping.setChecked("", listId, itemId, checked)
+                // Buying something that had run out puts it back in stock.
+                if (checked) pantry.markBoughtByName("", name)
+            }
+            override suspend fun add(listId: String, name: String, quantity: String) = shopping.addItem("", listId, "", name, quantity)
+            override suspend fun delete(listId: String, itemId: String) = shopping.deleteItem("", listId, itemId)
+        },
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        changed = { listId -> ShoppingWidget.listChanged(app, listId) },
+        log = { msg, e -> Log.w("Hearth", msg, e) },
+    )
     val scanner = RecipeScanner(app, pb, auth)
 
     /**
@@ -63,6 +82,9 @@ class AppContainer(app: Application) {
             try { block() } catch (e: Exception) { Log.w("Hearth", "Background operation failed", e) }
         }
     }
+
+    /** A screen to open, asked for from outside the app (the widget): "list/<id>", "pantry". */
+    val openRoute = MutableStateFlow<String?>(null)
 
     /** A recognised recipe waiting for review in the editor. */
     val scanDraft = MutableStateFlow<RecipeScanner.Result?>(null)

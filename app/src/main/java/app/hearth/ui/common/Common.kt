@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,9 +55,13 @@ inline fun <reified VM : ViewModel> hearthViewModel(
 abstract class HearthViewModel : ViewModel() {
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
+    /** Takes back what the message is about ("Removed milk"), offered as Undo. */
+    var undo: (() -> Unit)? = null
+        private set
 
-    fun clearMessage() { _message.value = null }
-    protected fun say(text: String) { _message.value = text }
+    fun clearMessage() { _message.value = null; undo = null }
+    protected fun say(text: String) { undo = null; _message.value = text }
+    protected fun sayWithUndo(text: String, takeBack: () -> Unit) { undo = takeBack; _message.value = text }
 
     protected fun launchSafely(block: suspend () -> Unit): Job = viewModelScope.launch {
         try {
@@ -74,8 +80,13 @@ fun MessageEffect(vm: HearthViewModel, host: SnackbarHostState) {
     val message by vm.message.collectAsStateWithLifecycle()
     LaunchedEffect(message) {
         message?.let {
-            host.showSnackbar(it)
+            val takeBack = vm.undo
+            val result = host.showSnackbar(
+                it, actionLabel = if (takeBack != null) "Undo" else null,
+                duration = if (takeBack != null) SnackbarDuration.Long else SnackbarDuration.Short,
+            )
             vm.clearMessage()
+            if (result == SnackbarResult.ActionPerformed) takeBack?.invoke()
         }
     }
 }

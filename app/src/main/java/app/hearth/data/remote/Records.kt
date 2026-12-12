@@ -27,6 +27,7 @@ internal fun JsonObject.toShoppingList() = ShoppingList(
 internal fun JsonObject.toListItem() = ListItem(
     id = str("id"), name = str("name"), quantity = str("quantity"), checked = bool("checked"),
     addedBy = str("added_by"), recipeTitle = str("recipe_title").ifBlank { null }, createdAt = time("created"),
+    aisle = str("aisle"),
 )
 
 internal fun JsonObject.toNote() = Note(

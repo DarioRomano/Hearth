@@ -62,7 +62,7 @@ class ScreenshotTest {
         waitFor("Weekly shop")
         shot("02-lists")
         compose.onNode(hasText("Weekly shop")).performClick()
-        waitFor("spaghetti")
+        waitFor("To buy")
         shot("03-shopping-list")
         back()
 

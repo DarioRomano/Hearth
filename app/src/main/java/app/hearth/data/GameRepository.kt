@@ -116,6 +116,16 @@ data class Game(
     val shop: List<ShopItem> = emptyList(),
     /** cat -> what it wears and plays with */
     val wardrobe: Map<String, Worn>? = null,
+    /** How last week went; null before there was one. */
+    val recap: Recap? = null,
+)
+
+/** Last week in a few numbers (server/hearth/more.go). */
+@Serializable
+data class Recap(
+    val week: String = "", val dinners: Int = 0, val everyday: Int = 0, val treats: Int = 0, val healthiest: String? = null,
+    val cooked: Int = 0, val bought: Int = 0, val ranOut: Int = 0, val points: Int = 0, val paws: Int = 0,
+    val star: String? = null, val starPoints: Int = 0,
 )
 
 /** Paw points: earned by planning healthy dinners, spent on the cats. */
