@@ -28,8 +28,13 @@ export function recipeAsText(r: Recipe): string {
   ].join('\n').replace(/\n{3,}/g, '\n\n');
 }
 
+/** One recipe; a fresh page for each, so ticks and servings don't carry over to the next. */
 export function RecipePage() {
   const { id } = useParams();
+  return <RecipeView key={id} id={id} />;
+}
+
+function RecipeView({ id }: { id: string | undefined }) {
   const user = useUser()!;
   const navigate = useNavigate();
   const act = useAction();

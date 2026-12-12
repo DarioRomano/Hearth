@@ -5,10 +5,21 @@ import { clock, scaleQuantity, timersIn } from '../lib/cooking';
 
 type Timer = { id: number; label: string; endsAt: number; total: number; done: boolean };
 
+// Browsers only let a page make sound it was allowed to by a tap: the sound
+// is set up when a timer is started (a tap) and used when it rings.
+let audio: AudioContext | null = null;
+function allowSound() {
+  try {
+    audio ??= new AudioContext();
+    if (audio.state === 'suspended') void audio.resume();
+  } catch { /* no sound here */ }
+}
+
 /** A short ring, made here rather than loaded, so it works without a sound file. */
 function ring() {
   try {
-    const ctx = new AudioContext();
+    const ctx = audio;
+    if (!ctx) throw new Error('no sound');
     for (let i = 0; i < 3; i++) {
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.frequency.value = 880;
@@ -20,8 +31,8 @@ function ring() {
       o.start(t);
       o.stop(t + 0.4);
     }
-    navigator.vibrate?.([300, 150, 300, 150, 300]);
   } catch { /* no sound here */ }
+  navigator.vibrate?.([300, 150, 300, 150, 300]);
 }
 
 /**
@@ -71,6 +82,8 @@ export function CookMode({ recipe, factor, onClose }: { recipe: Recipe; factor: 
   const go = useCallback((d: number) => setAt((a) => Math.min(steps.length - 1, Math.max(ingredients.length ? -1 : 0, a + d))), [steps.length, ingredients.length]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      // Space on a focused button presses that button; only elsewhere is it "next".
+      if (e.key === ' ' && (e.target as HTMLElement | null)?.closest('button, input, a')) return;
       if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(1); }
       if (e.key === 'ArrowLeft') go(-1);
       if (e.key === 'Escape') onClose();
@@ -80,6 +93,7 @@ export function CookMode({ recipe, factor, onClose }: { recipe: Recipe; factor: 
   }, [go, onClose]);
 
   function start(label: string, seconds: number) {
+    allowSound();
     setTimers((ts) => [...ts, { id: nextId.current++, label, total: seconds, endsAt: Date.now() + seconds * 1000, done: false }]);
   }
 
