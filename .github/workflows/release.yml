@@ -89,8 +89,8 @@ jobs:
           DEXDUMP="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)dexdump"
           unzip -q -o app/build/outputs/apk/release/app-release.apk 'classes*.dex' -d "$RUNNER_TEMP/dex"
           for f in "$RUNNER_TEMP"/dex/*.dex; do "$DEXDUMP" "$f"; done \
-            | awk '/Class descriptor/{p=($0 ~ /CommonComponentRegistrar;/)} p&&/<init>/{found=1} END{exit !found}' \
-            || { echo "::error::ML Kit's registrars lost their constructors; check proguard-rules.pro"; exit 1; }
+            | awk '/Class descriptor/{p=($0 ~ /CommonComponentRegistrar;|widget\/TickItem;/)} p&&/<init>/{ok[d]=1} /Class descriptor/{d=$0} END{n=0; for (k in ok) n++; exit n < 2}' \
+            || { echo "::error::Classes created by name (ML Kit's registrars, the widget's actions) lost their constructors; check proguard-rules.pro"; exit 1; }
 
       - name: Publish
         run: |
