@@ -49,8 +49,12 @@ class OfflineShopping(
         @Serializable @SerialName("check")
         data class Check(override val listId: String, val itemId: String, val checked: Boolean, val name: String) : Op()
 
+        /** [checked]: bought before it ever reached Hearth, so it needn't go there at all. */
         @Serializable @SerialName("add")
-        data class Add(override val listId: String, val tempId: String, val name: String, val quantity: String, val at: Long) : Op()
+        data class Add(
+            override val listId: String, val tempId: String, val name: String, val quantity: String, val at: Long,
+            val checked: Boolean = false,
+        ) : Op()
 
         @Serializable @SerialName("delete")
         data class Delete(override val listId: String, val itemId: String) : Op()
@@ -99,7 +103,7 @@ class OfflineShopping(
             out = when (op) {
                 is Op.Check -> out.map { if (it.id == op.itemId) it.copy(checked = op.checked, pending = true) else it }
                 is Op.Delete -> out.filter { it.id != op.itemId }
-                is Op.Add -> out + ListItem(op.tempId, op.name, op.quantity, false, "", null, op.at, pending = true)
+                is Op.Add -> out + ListItem(op.tempId, op.name, op.quantity, op.checked, "", null, op.at, pending = true)
             }
         }
         return out
@@ -107,8 +111,15 @@ class OfflineShopping(
 
     // ---- Doing things ----
 
-    suspend fun setChecked(listId: String, item: ListItem, checked: Boolean) =
+    suspend fun setChecked(listId: String, item: ListItem, checked: Boolean) {
+        // Added offline and ticked before it reached Hearth: noted on the waiting add.
+        if (ops.value.any { it is Op.Add && it.tempId == item.id }) {
+            update { all -> all.map { if (it is Op.Add && it.tempId == item.id) it.copy(checked = checked) else it } }
+            changed(listId)
+            return
+        }
         run(Op.Check(listId, item.id, checked, item.name)) { send.setChecked(listId, item.id, checked, item.name) }
+    }
 
     suspend fun add(listId: String, name: String, quantity: String) =
         run(Op.Add(listId, "local-${System.nanoTime()}", name, quantity, System.currentTimeMillis())) { send.add(listId, name, quantity) }
@@ -154,7 +165,7 @@ class OfflineShopping(
             try {
                 when (op) {
                     is Op.Check -> send.setChecked(op.listId, op.itemId, op.checked, op.name)
-                    is Op.Add -> send.add(op.listId, op.name, op.quantity)
+                    is Op.Add -> if (!op.checked) send.add(op.listId, op.name, op.quantity) // bought already: nothing to add
                     is Op.Delete -> send.delete(op.listId, op.itemId)
                 }
             } catch (e: ApiException) {
@@ -186,6 +197,12 @@ class OfflineShopping(
             write(itemsFile(op.listId), ListSerializer(ListItem.serializer()), next)
         }
         changed(op.listId)
+    }
+
+    /** Forgets everything kept and waiting (on signing out: the next person mustn't see it). */
+    fun clear() {
+        ops.value = emptyList()
+        dir.listFiles()?.forEach { it.delete() }
     }
 
     private fun update(f: (List<Op>) -> List<Op>) {

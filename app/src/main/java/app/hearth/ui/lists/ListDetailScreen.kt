@@ -114,7 +114,10 @@ class ListDetailViewModel(
     fun atShop() = launchSafely { say(c.shopping.atShop(listId) ?: "Told the household you're at the shop") }
 
     fun boughtRanOut(item: PantryItem) = launchSafely { c.pantry.markRestocked(hid, item.id) }
-    fun edit(item: Item, name: String, quantity: String) = launchSafely { c.shopping.updateItem(hid, listId, item.id, name, quantity) }
+    fun edit(item: Item, name: String, quantity: String) = launchSafely {
+        if (item.pending) say("${item.name} is still on its way to Hearth. Edit it once you're back online.")
+        else c.shopping.updateItem(hid, listId, item.id, name, quantity)
+    }
     fun delete(item: Item) = remove(listOf(item))
     fun clearChecked() = remove(items.value.filter { it.checked })
 

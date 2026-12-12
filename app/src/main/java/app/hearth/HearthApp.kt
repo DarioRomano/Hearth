@@ -84,6 +84,20 @@ class AppContainer(app: Application) {
         }
     }
 
+    init {
+        // Signing out forgets the shopping kept on the phone and what the widget shows.
+        CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
+            var signedIn = pb.user.value != null
+            pb.user.collect { u ->
+                if (signedIn && u == null) {
+                    offline.clear()
+                    ShoppingWidget.forget(app)
+                }
+                signedIn = u != null
+            }
+        }
+    }
+
     /** The app's own updates, from Hearth's releases on GitHub. */
     val updater = AppUpdater(app)
 

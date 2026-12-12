@@ -118,6 +118,12 @@ class ShoppingWidget : GlanceAppWidget() {
             refresh(context)
         }
 
+        /** After signing out: shows nothing until a list is opened again. */
+        fun forget(context: Context) {
+            prefs(context).edit().remove("list").apply()
+            refresh(context)
+        }
+
         /** Called when what the phone keeps of a list changes. */
         fun listChanged(context: Context, listId: String) {
             if (shownList(context) == listId) refresh(context)

@@ -101,7 +101,8 @@ class AppUpdater(
         _state.value = State.Downloading(release, 0)
         val file = File(context.cacheDir, "updates/hearth-${release.version.filter { it.isLetterOrDigit() || it == '.' }}.apk")
         try {
-            withContext(Dispatchers.IO) { download(release, file) }
+            // Downloaded already (e.g. before Android asked to allow installing): not again.
+            withContext(Dispatchers.IO) { if (!matches(file, release)) download(release, file) }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             file.delete()
@@ -122,6 +123,16 @@ class AppUpdater(
             Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
         )
+    }
+
+    private fun matches(file: File, release: Release): Boolean {
+        if (!file.exists() || release.apkSha256.isBlank()) return false
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) { val n = input.read(buf); if (n < 0) break; digest.update(buf, 0, n) }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }.equals(release.apkSha256, ignoreCase = true)
     }
 
     private fun download(release: Release, file: File) {

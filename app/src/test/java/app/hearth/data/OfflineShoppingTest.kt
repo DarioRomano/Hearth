@@ -92,6 +92,24 @@ class OfflineShoppingTest {
         assertTrue(off.pending.value.isEmpty())
     }
 
+    @Test fun `added and bought offline is shown as bought and never sent, and signing out forgets it all`() = runBlocking {
+        val hearth = FakeHearth().apply { online = false }
+        val off = OfflineShopping(dir, hearth, scope)
+        off.add("l", "eggs", "6")
+        val eggs = off.overlay("l", emptyList()).single()
+        off.setChecked("l", eggs, true)
+        assertTrue(off.overlay("l", emptyList()).single().checked)
+        hearth.online = true
+        off.flush()
+        assertEquals(emptyList<String>(), hearth.done)
+        hearth.online = false
+        off.add("l", "tea", "")
+        off.items("l", flowOf(listOf(item("a", "milk")))).toList()
+        off.clear()
+        assertTrue(off.pending.value.isEmpty())
+        assertEquals(null, off.keptItems("l"))
+    }
+
     @Test fun `a list opens from the phone first, then follows Hearth`() = runBlocking {
         val off = OfflineShopping(dir, FakeHearth(), scope)
         off.items("l", flowOf(listOf(item("a", "milk")))).toList()
