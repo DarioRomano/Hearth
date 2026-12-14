@@ -231,6 +231,7 @@ function ListView({ id }: { id: string }) {
             <label key={p.id} className="row" style={{ padding: '3px 0', cursor: 'pointer' }}>
               <input type="checkbox" className="check" checked={false}
                 onChange={() => act(() => pb.collection('pantry').update(p.id, { out_of_stock: false, flagged_by: '', flagged_at: '' }))} />
+              {p.icon && <span aria-hidden>{p.icon}</span>}
               {p.name}
             </label>
           ))}

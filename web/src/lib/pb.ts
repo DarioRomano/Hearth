@@ -29,6 +29,8 @@ export type Recipe = RecordModel & {
 };
 export type PantryItem = RecordModel & {
   household: string; name: string; key: string; out_of_stock: boolean; flagged_by: string; flagged_at: string;
+  /** An emoji to find it by; Hearth picks one from the name, anyone may change it. */
+  icon?: string;
 };
 /** scanWith names what reads recipe photos on the server: "Claude" or "Gemini" ("" when off). */
 export type ServerConfig = {

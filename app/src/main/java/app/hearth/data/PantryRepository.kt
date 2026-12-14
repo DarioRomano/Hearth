@@ -38,4 +38,9 @@ class PantryRepository(private val pb: PocketBase) {
     }
 
     suspend fun delete(hid: String, itemId: String) = pb.delete("pantry", itemId)
+
+    /** Another emoji for a staple. */
+    suspend fun setIcon(itemId: String, icon: String) {
+        pb.update("pantry", itemId, buildJsonObject { put("icon", icon.trim()) })
+    }
 }

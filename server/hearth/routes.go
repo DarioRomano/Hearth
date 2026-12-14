@@ -51,6 +51,7 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 	registerBasePath(app)
 	registerGameHooks(app)
 	registerMoreHooks(app, cfg)
+	registerIconHooks(app)
 	app.OnRecordCreateRequest("users").BindFunc(func(e *core.RecordRequestEvent) error {
 		if !settings.signupOpen(e.App) && !e.HasSuperuserAuth() {
 			return e.ForbiddenError("Sign-ups are turned off on this server. Ask the owner to create your account.", nil)

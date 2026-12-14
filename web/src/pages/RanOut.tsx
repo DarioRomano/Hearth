@@ -1,8 +1,10 @@
-import { useState, type FormEvent } from 'react';
-import { Trash2 } from 'lucide-react';
+import { useMemo, useState, type FormEvent } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { hearth, pb, relativeTime, type PantryItem, type User } from '../lib/pb';
 import { useRecords, useUser } from '../lib/hooks';
-import { useAction } from '../ui';
+import { Dialog, useAction } from '../ui';
+import { isEmoji, STAPLE_EMOJI } from '../lib/emoji';
+import { nameKey } from '../lib/names';
 import { Egg } from '../doodles';
 
 export function RanOutPage() {
@@ -11,8 +13,14 @@ export function RanOutPage() {
   const { records: pantry } = useRecords<PantryItem>('pantry', `household = "${user.household}"`, 'name');
   const { records: members } = useRecords<User>('users', `household = "${user.household}"`, 'name');
   const [name, setName] = useState('');
+  const [editing, setEditing] = useState<PantryItem | null>(null);
   const out = pantry?.filter((p) => p.out_of_stock) ?? [];
-  const home = pantry?.filter((p) => !p.out_of_stock) ?? [];
+  // Typing what ran out also finds it among the staples.
+  const typed = nameKey(name);
+  const home = useMemo(
+    () => (pantry ?? []).filter((p) => !p.out_of_stock && (!typed || p.key.includes(typed) || nameKey(p.name).includes(typed))),
+    [pantry, typed],
+  );
   const who = (id: string) => (id === user.id ? 'you' : members?.find((m) => m.id === id)?.name || 'someone');
 
   async function flag(e: FormEvent) {
@@ -40,6 +48,7 @@ export function RanOutPage() {
           )}
           {out.map((p) => (
             <div key={p.id} className="row" style={{ padding: '6px 0' }}>
+              <span className="staple-emoji" aria-hidden>{p.icon}</span>
               <div className="grow">
                 <strong>{p.name}</strong>
                 <div className="small">Flagged by {who(p.flagged_by)} {relativeTime(p.flagged_at)}</div>
@@ -50,18 +59,60 @@ export function RanOutPage() {
         </section>
         <section aria-label="Staples at home">
           <h2>Staples at home</h2>
-          <p className="small muted">Things you've flagged before. One click when they run out again. Recipes leave these unticked.</p>
-          {pantry && home.length === 0 && <p className="muted">Anything you flag stays here once it's bought.</p>}
-          {home.map((p) => (
-            <div key={p.id} className="item">
-              <span className="grow">{p.name}</span>
-              <button className="chip-btn" onClick={() => act(() => hearth('/pantry/flag', { name: p.name }))}>Ran out</button>
-              <button className="btn bare del" aria-label={`Forget ${p.name}`} title="Forget this staple"
-                onClick={() => act(() => pb.collection('pantry').delete(p.id))}><Trash2 size={18} /></button>
-            </div>
-          ))}
+          <p className="small muted">Tap one when it runs out. Typing above finds it too.</p>
+          {pantry && home.length === 0 && (
+            <p className="muted">{typed ? `No staple called "${name.trim()}" yet: Flag it adds it.` : 'Anything you flag stays here once it\'s bought.'}</p>
+          )}
+          <div className="staples">
+            {home.map((p) => (
+              <div key={p.id} className="staple">
+                <button className="staple-flag" title={`${p.name} ran out`}
+                  onClick={() => act(() => hearth('/pantry/flag', { name: p.name }), `${p.name} goes on every list`).then(() => setName(''))}>
+                  <span className="staple-emoji" aria-hidden>{p.icon || '🛒'}</span>
+                  <span className="staple-name">{p.name}</span>
+                </button>
+                <button className="staple-edit" aria-label={`Change ${p.name}`} title="Change the emoji, or forget it" onClick={() => setEditing(p)}>
+                  <Pencil size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
         </section>
+        <Dialog open={!!editing} onClose={() => setEditing(null)}>
+          {editing && (
+            <StapleEditor item={editing} onClose={() => setEditing(null)} />
+          )}
+        </Dialog>
       </div>
     </>
+  );
+}
+
+/** Picks a staple's emoji, or forgets the staple. */
+function StapleEditor({ item, onClose }: { item: PantryItem; onClose: () => void }) {
+  const act = useAction();
+  const [own, setOwn] = useState('');
+  const choose = (icon: string) => act(() => pb.collection('pantry').update(item.id, { icon })).then((ok) => ok && onClose());
+  return (
+    <div className="stack">
+      <h2>{item.icon} {item.name}</h2>
+      <p className="small muted">Choose an emoji to find it by.</p>
+      <div className="emoji-grid">
+        {STAPLE_EMOJI.map((e) => (
+          <button key={e} aria-pressed={item.icon === e} onClick={() => choose(e)} aria-label={`Use ${e}`}>{e}</button>
+        ))}
+      </div>
+      <form className="row" onSubmit={(e) => { e.preventDefault(); if (isEmoji(own)) choose(own.trim()); }}>
+        <input className="field" value={own} onChange={(e) => setOwn(e.target.value)} placeholder="Or type any emoji" aria-label="Your own emoji" />
+        <button className="btn quiet" disabled={!isEmoji(own)}>Use it</button>
+      </form>
+      <div className="row">
+        <button className="btn bare" onClick={() => act(() => pb.collection('pantry').delete(item.id)).then((ok) => ok && onClose())}>
+          <Trash2 size={16} aria-hidden /> Forget this staple
+        </button>
+        <span className="grow" />
+        <button className="btn quiet" onClick={onClose}>Done</button>
+      </div>
+    </div>
   );
 }

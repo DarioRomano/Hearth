@@ -38,6 +38,7 @@ internal fun JsonObject.toNote() = Note(
 internal fun JsonObject.toPantryItem() = PantryItem(
     id = str("id"), name = str("name"), outOfStock = bool("out_of_stock"),
     flaggedBy = str("flagged_by").ifBlank { null }, flaggedAt = time("flagged_at").takeIf { it > 0 },
+    icon = str("icon"),
 )
 
 internal fun JsonObject.toIngredients(key: String = "ingredients"): List<Ingredient> =

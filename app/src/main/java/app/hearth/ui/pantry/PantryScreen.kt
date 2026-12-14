@@ -1,5 +1,10 @@
 package app.hearth.ui.pantry
 
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.sp
+import app.hearth.ui.common.sticker
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -67,6 +72,7 @@ class PantryViewModel(private val c: AppContainer, private val s: Session) : Hea
     fun addStaple(name: String) = launchSafely { c.pantry.addStaple(s.householdId, name) }
     fun restock(item: PantryItem) = launchSafely { c.pantry.markRestocked(s.householdId, item.id) }
     fun delete(item: PantryItem) = launchSafely { c.pantry.delete(s.householdId, item.id) }
+    fun setIcon(item: PantryItem, icon: String) = launchSafely { c.pantry.setIcon(item.id, icon) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,8 +87,19 @@ fun PantryScreen(onBack: (() -> Unit)? = null) {
     var text by rememberSaveable { mutableStateOf("") }
 
     val ranOut = items.filter { it.outOfStock }.sortedByDescending { it.flaggedAt ?: 0 }
-    val inStock = items.filter { !it.outOfStock }
+    // Typing what ran out also finds it among the staples.
+    val typed = app.hearth.domain.Names.key(text)
+    val inStock = items.filter { !it.outOfStock && (typed.isEmpty() || app.hearth.domain.Names.key(it.name).contains(typed)) }
+    var editing by remember { mutableStateOf<PantryItem?>(null) }
 
+    editing?.let { item ->
+        StapleEditor(
+            item,
+            onIcon = { vm.setIcon(item, it); editing = null },
+            onForget = { vm.delete(item); editing = null },
+            onDismiss = { editing = null },
+        )
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -135,6 +152,7 @@ fun PantryScreen(onBack: (() -> Unit)? = null) {
                     ranOut.forEach { item ->
                         val who = item.flaggedBy?.let { if (it == session.uid) "you" else household?.members?.get(it) }
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (item.icon.isNotBlank()) Text(item.icon, fontSize = 24.sp, modifier = Modifier.padding(end = 10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(item.name, style = MaterialTheme.typography.titleMedium)
                                 Text(
@@ -148,25 +166,26 @@ fun PantryScreen(onBack: (() -> Unit)? = null) {
                 }
             }
             item { Header("Staples at home") }
-            if (inStock.isEmpty()) {
-                item {
-                    Text(
-                        "Things you flag are remembered here, so next time it's one tap.",
-                        Modifier.padding(16.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            items(inStock, key = { "in-" + it.id }) { item ->
-                ListItem(
-                    headlineContent = { Text(item.name) },
-                    trailingContent = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            app.hearth.ui.common.MagnetChip("Ran out", onClick = { vm.flag(item) })
-                            IconButton(onClick = { vm.delete(item) }) { Icon(Icons.Outlined.Delete, "Forget ${item.name}") }
-                        }
-                    },
+            item {
+                Text(
+                    if (inStock.isEmpty() && typed.isNotEmpty()) "No staple called \"${text.trim()}\" yet: Ran out adds it."
+                    else if (inStock.isEmpty()) "Things you flag are remembered here, so next time it's one tap."
+                    else "Tap one when it runs out; hold it to change its emoji.",
+                    Modifier.padding(horizontal = 18.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            item {
+                androidx.compose.foundation.layout.FlowRow(
+                    Modifier.fillMaxWidth().padding(14.dp, 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    inStock.forEach { item ->
+                        StapleTile(item, onFlag = { vm.flag(item); text = "" }, onEdit = { editing = item })
+                    }
+                }
             }
         }
     }
@@ -178,5 +197,59 @@ private fun Header(text: String) {
         text,
         style = MaterialTheme.typography.titleLarge,
         modifier = Modifier.fillMaxWidth().padding(18.dp, 20.dp, 16.dp, 4.dp),
+    )
+}
+
+/** A staple as a tile: tap when it runs out, hold to change its emoji. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun StapleTile(item: PantryItem, onFlag: () -> Unit, onEdit: () -> Unit) {
+    Column(
+        Modifier.width(98.dp).heightIn(min = 92.dp)
+            .sticker(MaterialTheme.colorScheme.surfaceContainerLowest, offset = 3.dp)
+            .combinedClickable(onClickLabel = "${item.name} ran out", onLongClickLabel = "Change its emoji", onClick = onFlag, onLongClick = onEdit)
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+    ) {
+        Text(item.icon.ifBlank { "🛒" }, fontSize = 30.sp)
+        Text(item.name, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2)
+    }
+}
+
+/** The emoji to choose from (any other can be typed). */
+private val STAPLE_EMOJI = listOf(
+    "🥛", "🧀", "🥚", "🧈", "🍦", "🍞", "🥐", "🫓", "🍝", "🍚", "🌾", "🥣", "🍬", "🧂", "🫙", "🍯",
+    "🫒", "🍶", "🥫", "🌶️", "☕", "🫖", "🧃", "🍷", "🍺", "💧", "🍎", "🍌", "🍋", "🍊", "🍓", "🥑",
+    "🧅", "🧄", "🥔", "🥕", "🥦", "🥬", "🍄", "🌿", "🥩", "🍗", "🥓", "🐟", "🍫", "🍪", "🥜", "🧊",
+    "🧻", "🧼", "🧽", "🧴", "🪥", "🔋", "💡", "🐱", "🐶", "🍼", "🎁", "🛒",
+)
+
+/** Picks a staple's emoji, or forgets the staple. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun StapleEditor(item: PantryItem, onIcon: (String) -> Unit, onForget: () -> Unit, onDismiss: () -> Unit) {
+    var own by rememberSaveable { mutableStateOf("") }
+    val ownOk = own.isNotBlank() && own.trim().codePointCount(0, own.trim().length) <= 4 && own.any { !it.isLetterOrDigit() }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("${item.icon} ${item.name}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    STAPLE_EMOJI.forEach { e ->
+                        TextButton(onClick = { onIcon(e) }, modifier = Modifier.width(48.dp)) { Text(e, fontSize = 22.sp) }
+                    }
+                }
+                OutlinedTextField(own, { own = it }, singleLine = true, placeholder = { Text("Or type any emoji") }, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = { TextButton(enabled = ownOk, onClick = { onIcon(own.trim()) }) { Text("Use it") } },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onForget) { Text("Forget it", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDismiss) { Text("Done") }
+            }
+        },
     )
 }

@@ -260,7 +260,7 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Checkbox(checked = false, onCheckedChange = { vm.boughtRanOut(p) })
-                                Text(p.name, style = MaterialTheme.typography.bodyLarge)
+                                Text(listOf(p.icon, p.name).filter { it.isNotBlank() }.joinToString(" "), style = MaterialTheme.typography.bodyLarge)
                             }
                         }
                     }

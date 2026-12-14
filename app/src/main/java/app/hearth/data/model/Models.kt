@@ -87,4 +87,6 @@ data class PantryItem(
     val outOfStock: Boolean,
     val flaggedBy: String?,
     val flaggedAt: Long?,
+    /** An emoji to find it by; Hearth picks one from the name, anyone may change it. */
+    val icon: String = "",
 )

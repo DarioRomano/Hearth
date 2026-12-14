@@ -252,3 +252,35 @@ func TestHugePictureRefused(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestStapleEmoji(t *testing.T) {
+	for name, want := range map[string]string{
+		"Olive oil": "🫒", "oat milk": "🥛", "eggs": "🥚", "Cat food": "🐱", "toilet paper": "🧻", "coffee beans": "☕",
+		"Coffee": "☕", "chopped tomatoes": "🥫", "basmati rice": "🍚", "kitchen foil": "🧽", "birthday candles": "🕯️",
+		"gift wrap": "🎁", "screws": "🛒", "Tortilla wraps": "🫓", "green tea": "🫖",
+	} {
+		if got := Emoji(name); got != want {
+			t.Errorf("Emoji(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
+
+// A new staple gets an emoji; anyone in the household can pick another.
+func TestStapleEmojiThroughTheAPI(t *testing.T) {
+	srv := server(t, nil, Config{AllowSignup: true})
+	alice := signUp(t, srv.URL, "Alice")
+	alice.must(200, "POST", "/api/hearth/household", map[string]any{"name": "Home"})
+	item := alice.must(200, "POST", "/api/hearth/pantry/flag", map[string]any{"name": "Olive oil"})
+	if item["icon"] != "🫒" {
+		t.Fatalf("flagged %v", item)
+	}
+	staple := alice.must(200, "POST", "/api/hearth/pantry/staple", map[string]any{"name": "Cat food"})
+	if staple["icon"] != "🐱" {
+		t.Fatalf("staple %v", staple)
+	}
+	r := alice.must(200, "PATCH", "/api/collections/pantry/records/"+staple["id"].(string), map[string]any{"icon": "🐟"})
+	if r["icon"] != "🐟" {
+		t.Errorf("changed %v", r)
+	}
+	alice.must(400, "PATCH", "/api/collections/pantry/records/"+staple["id"].(string), map[string]any{"icon": strings.Repeat("x", 40)})
+}
