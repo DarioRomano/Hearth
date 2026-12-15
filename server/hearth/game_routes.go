@@ -122,6 +122,9 @@ func registerGame(g, auth *router.RouterGroup[*core.RequestEvent]) {
 		if err != nil {
 			return e.InternalServerError("Couldn't load the game.", err)
 		}
+		today := time.Now()
+		today = time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.Local)
+		game.Upcoming, _ = calendarDays(e.App, hid, today, today.AddDate(0, 0, 14), true)
 		return e.JSON(http.StatusOK, game)
 	})
 	g.POST("/dashboard/event", dashboardEvent)

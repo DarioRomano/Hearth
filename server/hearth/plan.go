@@ -39,6 +39,8 @@ type PlanDay struct {
 	// Chosen is the meal the day is going with: the picked one, or else
 	// the one with the most votes so far; "" when nothing is suggested.
 	Chosen string `json:"chosen"`
+	// Away is who is away that day, from the calendar.
+	Away []string `json:"away,omitempty"`
 }
 
 // Hint is something about the week as planned: a nudge ("watch") or praise ("good").
@@ -111,6 +113,13 @@ func readPlan(e *core.RequestEvent) error {
 	plan, err := buildPlan(e.App, hid, from)
 	if err != nil {
 		return e.InternalServerError("Couldn't read the plan.", err)
+	}
+	// Who's away each day (from the calendar), so nobody plans for them.
+	if days, err := calendarDays(e.App, hid, from, from.AddDate(0, 0, 7), false); err == nil {
+		away := AwayOn(days)
+		for i := range plan.Days {
+			plan.Days[i].Away = away[plan.Days[i].Date]
+		}
 	}
 	return e.JSON(http.StatusOK, plan)
 }
