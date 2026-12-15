@@ -27,13 +27,34 @@ stays at home.
   cart, clear them when done (with Undo), share or copy the list as text.
   **"I'm at the shop"** tells the others' phones, so they can add what's
   missing (see [News on your phone](#news-on-your-phone)).
+- **Say it.** Tap the microphone on a list and say "milk, eggs and bread":
+  each becomes its own item. On Android, long-press the app icon for
+  *Add by voice* or *Shopping list*, or share text from any app (a recipe's
+  ingredients, a message) into Hearth to add it line by line.
+- **Receipts.** Photograph a receipt after shopping and Hearth ticks off what
+  you bought and marks the staples as in stock again. You check the matches
+  before anything changes. With an AI key the server reads the receipt; without
+  one, the Android app reads it on the phone (less accurate).
 - **Shopping without signal (Android).** Lists are kept on the phone: they
   open in a shop with no connection, and ticking, adding and removing are sent
   to Hearth when the connection is back. A **home-screen widget** shows
   what's left on the list; tap a thing to tick it off.
 - **Ran out.** Flag anything that ran out ("eggs"). Flagged items appear at the
   top of *every* shopping list until someone buys them. Hearth remembers them
-  as staples, so next time it's one tap.
+  as staples, so next time it's one tap. Or **scan the barcode** of the empty
+  pack: the first time, Hearth looks the product up on
+  [Open Food Facts](https://world.openfoodfacts.org) (or asks you for a name)
+  and remembers it, so from then on a scan is all it takes.
+- **Calendar.** Birthdays, bin days, the dentist, trips: one shared calendar,
+  with repeats (weekly, fortnightly, monthly, yearly) and an emoji picked from
+  the title. The meals picked on the plan show on it too. Mark a trip as
+  *away* and the meal plan shows who's not home for dinner. Events marked
+  *remind* are sent to phones the evening before. On PiDash, the next two
+  weeks join the TV's agenda.
+- **Home (Home Assistant).** Lights, plugs, blinds, scenes, the thermostat and
+  sensor readings as big tiles in Hearth, so nobody needs the Home Assistant
+  app. Tap to switch, ± for the heating, long-press to rename. See
+  [Home Assistant](#home-assistant).
 - **Notes.** Shared or private, pinnable.
 - **Recipes.** Search by text (title, ingredients, description) and filter by
   tags. On a recipe, tick the ingredients you need and add them to a list.
@@ -208,6 +229,27 @@ own ntfy server):
 Anyone who knows the topic can read it, so keep the name to yourselves, or run
 ntfy on the NAS (it's a Docker container) and use its address instead.
 
+At 18:00 Hearth also sends tomorrow's calendar events that are marked *remind*.
+
+### Home Assistant
+
+Hearth can show and switch things from your [Home Assistant](https://www.home-assistant.io),
+for people in the household who don't want its app. The token stays on the
+NAS; phones and browsers only ever talk to Hearth.
+
+1. In Home Assistant, open your profile → Security → **Long-lived access
+   tokens** → Create token. A separate HA user with only what Hearth should
+   see is the tidiest.
+2. On Hearth's admin page, Collections → settings: set `ha_url` (for example
+   `http://homeassistant.local:8123`, as the NAS reaches it) and `ha_token`.
+3. A **Home** page appears in the app. Tap **Add** and pick the lights,
+   switches, sensors, scenes and thermostats to show.
+
+Locks, alarms and garage doors are left out on purpose. Thermostats move at
+most 3 degrees a tap, within the limits HA gives. If there's more than one
+household on the server, only the first one created gets Home; list others
+by id in `ha_households` (comma-separated).
+
 ### Updating
 
 Let Package Center tell you about new versions: Hearth is its own package
@@ -337,6 +379,8 @@ and `docker compose up -d --build`. The settings in `.env`:
 | `HEARTH_GEMINI_MODEL` | `gemini-flash-latest` | The Gemini model to read photos with. |
 | `HEARTH_ALLOW_SIGNUP` | `true` | `false` stops new accounts from being created. |
 | `HEARTH_NTFY_URL` | *(empty)* | An ntfy topic for news to phones (see [News on your phone](#news-on-your-phone)). |
+| `HEARTH_HA_URL` | *(empty)* | Home Assistant's address, as the server reaches it (see [Home Assistant](#home-assistant)). |
+| `HEARTH_HA_TOKEN` | *(empty)* | A long-lived access token from Home Assistant. |
 
 The admin page's settings collection works here too and wins over `.env`.
 
@@ -420,13 +464,21 @@ purchases    household, item, user, price   (bought through /api/hearth/shop/buy
 households   + wardrobe   (what each cat wears and plays with; changed through /api/hearth/shop/wear)
 activity     household, user, kind, points, label   (written by the server; the game is worked out from it)
 users        + theme, hide_pets
+events       household, title, icon, start, end, all_day, repeat, until, who[], away, remind, note, created_by
+devices      household, entity, name, icon, position   (added through /api/hearth/home/devices)
+barcodes     household, code, name   (a pack's barcode and the staple it is)
+settings     + ha_url, ha_token, ha_households
 ```
 
 ## Not done yet
 
 - News to phones goes through ntfy, not Android's own notifications; every
   change to a list isn't announced, only the moments above.
-- Only shopping works offline on Android; recipes, notes and the plan need
-  the server.
+- Only shopping works offline on Android; recipes, notes, the plan, the
+  calendar and Home need the server.
+- The calendar doesn't sync with Google or Apple calendars (PiDash can show
+  those beside it).
+- Home shows states every few seconds, not instantly; Home Assistant's own
+  automations, history and dashboards stay in Home Assistant.
 - Removing another member from a household isn't supported; members can only
   leave themselves.
