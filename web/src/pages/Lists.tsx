@@ -1,6 +1,8 @@
 import { useState, type ClipboardEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Copy, Lock, Plus, Settings2, ShoppingCart, Trash2, Users, X } from 'lucide-react';
+import { Copy, Lock, Mic, Plus, ReceiptText, Settings2, ShoppingCart, Trash2, Users, X } from 'lucide-react';
+import { canListen, listen, spokenItems } from '../lib/voice';
+import { ReceiptReview } from './ShoppingTools';
 import { hearth, pb, relativeTime, type Item, type PantryItem, type ShoppingList } from '../lib/pb';
 import { useRecord, useRecords, useUser } from '../lib/hooks';
 import { parseIngredient } from '../lib/ingredients';
@@ -107,6 +109,8 @@ function ListView({ id }: { id: string }) {
   const toast = useToast();
   const [order, setOrder] = useState(() => localStorage.getItem('hearth.listOrder') ?? 'aisle');
   const quick = useFrequent(id, items);
+  const [listening, setListening] = useState(false);
+  const [receipt, setReceipt] = useState<File | null>(null);
   const config = useServerConfig();
 
   if (list === undefined) return <p className="muted">This list was deleted.</p>;
@@ -139,6 +143,19 @@ function ListView({ id }: { id: string }) {
     if (!gone.length) return;
     const ok = await act(() => Promise.all(gone.map((i) => pb.collection('items').delete(i.id))));
     if (ok) toast(gone.length === 1 ? `Removed ${gone[0].name}` : `Cleared ${gone.length} items`, putBack(gone));
+  }
+
+  // Say it: "milk, eggs and bread" becomes three items.
+  function speak() {
+    setListening(true);
+    listen(
+      (said) => {
+        const ingredients = spokenItems(said).map(parseIngredient).filter((p) => p.name);
+        if (ingredients.length) act(() => hearth(`/lists/${id}/add`, { ingredients }), `Added ${ingredients.map((i) => i.name).join(', ')}`);
+      },
+      (why) => toast(why),
+      () => setListening(false),
+    );
   }
 
   async function atShop() {
@@ -201,6 +218,11 @@ function ListView({ id }: { id: string }) {
             <ShoppingCart size={18} />
           </button>
         )}
+        <label className="btn bare" title="Tick off from a receipt photo" aria-label="Tick off from a receipt">
+          <ReceiptText size={18} />
+          <input type="file" accept="image/*" capture="environment" hidden
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) setReceipt(f); e.target.value = ''; }} />
+        </label>
         <button className="btn bare" title="Copy as text" aria-label="Copy list as text"
           onClick={() => act(() => copyText(listAsText(list.name, items ?? [], ranOut ?? [])), 'List copied')}><Copy size={18} /></button>
         <button className="btn bare" title="Rename or change sharing" aria-label="List settings" onClick={() => setEditingList(true)}><Settings2 size={18} /></button>
@@ -213,6 +235,12 @@ function ListView({ id }: { id: string }) {
       <form className="row" onSubmit={add} style={{ marginTop: 16 }}>
         <input className="field" value={text} onChange={(e) => setText(e.target.value)} onPaste={paste}
           placeholder='Add an item, e.g. "2 l milk", or paste a whole list' aria-label="Add an item" />
+        {canListen() && (
+          <button type="button" className={'btn quiet' + (listening ? ' listening' : '')} onClick={speak} disabled={listening}
+            aria-label="Add by voice" title="Say what to add: milk, eggs and bread">
+            <Mic size={18} />
+          </button>
+        )}
         <button className="btn" disabled={!text.trim()}><Plus size={18} aria-hidden />Add</button>
       </form>
       {quick.length > 0 && (
@@ -272,6 +300,9 @@ function ListView({ id }: { id: string }) {
         </>
       )}
 
+      <Dialog open={!!receipt} onClose={() => setReceipt(null)}>
+        {receipt && <ReceiptReview listId={id} file={receipt} items={toBuy} ranOut={ranOut ?? []} onClose={() => setReceipt(null)} />}
+      </Dialog>
       <Dialog open={editingList} onClose={() => setEditingList(false)}>
         <ListForm title="List settings" submitLabel="Save" initialName={list.name} initialShared={list.shared}
           canChangeSharing={list.owner === user.id}

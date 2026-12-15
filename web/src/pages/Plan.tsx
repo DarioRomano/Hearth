@@ -143,6 +143,7 @@ function DayCard({ day, members, recipes, done }: { day: PlanDay; members: User[
         <span className="muted small">{DAYMONTH.format(date)}</span>
         {today && <span className="today-tag">Today</span>}
       </header>
+      {!!day.away?.length && <p className="small muted">✈️ {day.away.join(', ')} away</p>}
       {day.meals.length === 0 && !adding && <p className="muted small">No ideas yet.</p>}
       <ul className="meals">
         {day.meals.map((m) => (

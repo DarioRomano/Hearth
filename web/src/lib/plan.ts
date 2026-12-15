@@ -7,7 +7,7 @@ export type Health = { level: Level; good?: string[]; watch?: string[]; manual?:
 export type PlanMeal = {
   id: string; title: string; recipe?: string; note?: string; addedBy: string; picked: boolean; votes: string[]; health?: Health;
 };
-export type PlanDay = { date: string; meals: PlanMeal[]; chosen: string };
+export type PlanDay = { date: string; meals: PlanMeal[]; chosen: string; /** Who's away (from the calendar). */ away?: string[] };
 export type Alternative = { recipe: string; title: string; level: Level; why: string };
 export type Hint = {
   id: string; tone: 'watch' | 'good'; text: string; meals?: string[]; tips?: string[]; alternatives?: Alternative[]; instead?: string;

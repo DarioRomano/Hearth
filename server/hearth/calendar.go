@@ -67,12 +67,15 @@ func init() {
 }
 
 func registerCalendarHooks(app core.App) {
-	app.OnRecordCreate("events").BindFunc(func(e *core.RecordEvent) error {
+	// An emoji from the title, unless one was chosen (also when the title changes and the emoji is cleared).
+	pickIcon := func(e *core.RecordEvent) error {
 		if strings.TrimSpace(e.Record.GetString("icon")) == "" {
 			e.Record.Set("icon", EventEmoji(e.Record.GetString("title")))
 		}
 		return e.Next()
-	})
+	}
+	app.OnRecordCreate("events").BindFunc(pickIcon)
+	app.OnRecordUpdate("events").BindFunc(pickIcon)
 	// Reminders, the evening before: one message per household.
 	app.Cron().MustAdd("hearthReminders", "0 18 * * *", func() { sendReminders(app, time.Now()) })
 }

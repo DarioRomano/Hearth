@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Barcode, Pencil, Trash2 } from 'lucide-react';
+import { BarcodeFlag } from './ShoppingTools';
 import { hearth, pb, relativeTime, type PantryItem, type User } from '../lib/pb';
 import { useRecords, useUser } from '../lib/hooks';
 import { Dialog, useAction } from '../ui';
@@ -14,6 +15,7 @@ export function RanOutPage() {
   const { records: members } = useRecords<User>('users', `household = "${user.household}"`, 'name');
   const [name, setName] = useState('');
   const [editing, setEditing] = useState<PantryItem | null>(null);
+  const [scanning, setScanning] = useState(false);
   const out = pantry?.filter((p) => p.out_of_stock) ?? [];
   // Typing what ran out also finds it among the staples.
   const typed = nameKey(name);
@@ -38,7 +40,9 @@ export function RanOutPage() {
       <form className="row flag-form" onSubmit={flag}>
         <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Uh oh, what ran out? e.g. olive oil" aria-label="What ran out?" />
         <button className="btn" disabled={!name.trim()}>Flag it</button>
+        <button type="button" className="btn quiet" onClick={() => setScanning(true)} title="Scan its barcode"><Barcode size={18} aria-hidden />Scan</button>
       </form>
+      <Dialog open={scanning} onClose={() => setScanning(false)}>{scanning && <BarcodeFlag onClose={() => setScanning(false)} />}</Dialog>
       <div className="pantry-cols">
         <section className="ran-out" aria-label="Needs buying">
           <h2>Needs buying</h2>

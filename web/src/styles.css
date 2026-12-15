@@ -739,3 +739,47 @@ body.cooking .pets { display: none; }
 .emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; }
 .emoji-grid button { font-size: 1.4rem; padding: 4px; border: 1.5px solid transparent; border-radius: 10px; background: none; cursor: pointer; }
 .emoji-grid button:hover, .emoji-grid button[aria-pressed='true'] { border-color: var(--ink); background: #fdeba8; }
+
+/* Calendar */
+.cal-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-weekday { font-size: 0.75rem; font-weight: 700; color: var(--muted); text-align: center; padding-bottom: 4px; }
+.cal-day {
+  min-height: 62px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink);
+  display: flex; flex-direction: column; align-items: flex-start; padding: 4px 6px; cursor: pointer; font: inherit;
+}
+.cal-day.other { opacity: 0.45; }
+.cal-day.today .cal-num { background: var(--ink); color: #fff; border-radius: 999px; padding: 0 7px; }
+.cal-day[aria-selected='true'] { border: 2px solid var(--ink); box-shadow: var(--pop); }
+.cal-num { font-weight: 700; font-size: 0.85rem; }
+.cal-icons { font-size: 0.95rem; line-height: 1.2; overflow-wrap: anywhere; }
+.cal-entry {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0;
+  border-bottom: 1.5px dashed var(--line); padding: 8px 2px; color: var(--ink); font: inherit; cursor: pointer;
+}
+.cal-entry:disabled { cursor: default; }
+.cal-entry.dinner { opacity: 0.85; }
+.cal-entry-icon { font-size: 1.4rem; width: 1.6rem; text-align: center; }
+.cal-agenda-day { margin-top: 12px; }
+@media (max-width: 860px) { .cal-layout { grid-template-columns: 1fr; } .cal-day { min-height: 48px; } }
+
+/* Home: devices */
+.devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.device { position: relative; }
+.device-main {
+  width: 100%; min-height: 128px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  border: 2px solid var(--ink); border-radius: var(--radius-s); background: var(--surface); color: var(--ink);
+  box-shadow: var(--pop); font: inherit; padding: 12px 8px; text-align: center;
+}
+button.device-main { cursor: pointer; }
+button.device-main:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.device.on .device-main { background: #fdeba8; }
+.device.gone .device-main { opacity: 0.5; }
+.device-icon { font-size: 2rem; line-height: 1; }
+.device-name { font-weight: 700; font-size: 0.92rem; }
+.device-text { font-size: 0.85rem; color: var(--muted); }
+.device .staple-edit { opacity: 0.55; }
+.device:hover .staple-edit { opacity: 1; }
+.round { width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--ink); background: var(--surface); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+.btn.listening { animation: ring 0.6s ease infinite alternate; background: #f49ac1; }
+.barcode-video { width: 100%; max-height: 40vh; border-radius: var(--radius-s); background: #000; object-fit: cover; }

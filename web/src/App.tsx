@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BASE } from './lib/base';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider } from 'react-router';
-import { BookOpen, CalendarDays, Cat as CatIcon, House, ListChecks, NotebookPen, PackageOpen } from 'lucide-react';
+import { BookOpen, CalendarDays, CalendarHeart, Cat as CatIcon, House, Lightbulb, ListChecks, NotebookPen, PackageOpen } from 'lucide-react';
 import { Pot, Strawberry } from './doodles';
 import { Pets } from './pets';
 import { petCat, useGame } from './lib/game';
@@ -21,6 +21,8 @@ import { RanOutPage } from './pages/RanOut';
 import { NotesPage, NotePage } from './pages/Notes';
 import { HouseholdPage } from './pages/Household';
 import { PlanPage } from './pages/Plan';
+import { CalendarPage } from './pages/Calendar';
+import { HomePage, useHome } from './pages/Home';
 
 let configPromise: Promise<ServerConfig> | null = null;
 export function serverConfig(): Promise<ServerConfig> {
@@ -45,14 +47,17 @@ function Shell() {
   const ranOut = pantry?.length ?? 0;
   const { game } = useGame();
   const toys = new Set((game?.toys ?? []).filter((t) => t.unlocked).map((t) => t.id));
+  const { home } = useHome();
   useEffect(() => applyTheme(user.theme), [user.theme]);
 
   const links = [
     { to: '/lists', label: 'Lists', icon: ListChecks, color: 'butter' },
     { to: '/recipes', label: 'Recipes', icon: BookOpen, color: 'tomato' },
     { to: '/plan', label: 'Meal plan', icon: CalendarDays, color: 'leaf' },
+    { to: '/calendar', label: 'Calendar', icon: CalendarHeart, color: 'lilac' },
     { to: '/ran-out', label: 'Ran out', icon: PackageOpen, color: 'orange', count: ranOut },
     { to: '/notes', label: 'Notes', icon: NotebookPen, color: 'radish' },
+    ...(home?.enabled ? [{ to: '/home', label: 'Home', icon: Lightbulb, color: 'butter' }] : []),
     { to: '/cats', label: 'Haku & Milo', icon: CatIcon, color: 'peach' },
     { to: '/household', label: 'Household', icon: House, color: 'lilac' },
   ];
@@ -107,6 +112,8 @@ const router = createBrowserRouter([
       { path: 'recipes/:id', element: <RecipePage /> },
       { path: 'recipes/:id/edit', element: <RecipeEditorPage /> },
       { path: 'plan', element: <PlanPage /> },
+      { path: 'calendar', element: <CalendarPage /> },
+      { path: 'home', element: <HomePage /> },
       { path: 'ran-out', element: <RanOutPage /> },
       { path: 'notes', element: <NotesPage /> },
       { path: 'notes/:id', element: <NotePage /> },
