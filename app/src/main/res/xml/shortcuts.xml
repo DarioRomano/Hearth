@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press Hearth's icon: open the shopping list, or add to it by voice. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="list"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_list"
+        android:shortcutLongLabel="@string/shortcut_list">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.hearth"
+            android:targetClass="app.hearth.MainActivity">
+            <extra android:name="app.hearth.OPEN" android:value="last" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="voice"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_voice"
+        android:shortcutLongLabel="@string/shortcut_voice_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.hearth"
+            android:targetClass="app.hearth.MainActivity">
+            <extra android:name="app.hearth.OPEN" android:value="voice" />
+        </intent>
+    </shortcut>
+</shortcuts>

@@ -28,11 +28,29 @@ class MainActivity : ComponentActivity() {
         opened(intent)
     }
 
-    /** The widget opens a list, or Ran out. */
+    /**
+     * Opened from outside: the widget (a list, or Ran out), a launcher shortcut
+     * (the last list, or adding to it by voice), or text shared from another app.
+     */
     private fun opened(intent: android.content.Intent?) {
-        val route = intent?.getStringExtra(OPEN) ?: return
-        if (route == "pantry" || Regex("^list/[a-z0-9]{1,30}$").matches(route)) {
-            (application as HearthApp).container.openRoute.value = route
+        intent ?: return
+        val c = (application as HearthApp).container
+        val last = app.hearth.widget.ShoppingWidget.shownList(this)
+        if (intent.action == android.content.Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
+            intent.getStringExtra(android.content.Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.let { text ->
+                c.sharedText.value = text.take(4000)
+                c.openRoute.value = last?.let { "list/$it" } ?: "lists"
+            }
+            intent.action = null
+            return
+        }
+        val route = when (val asked = intent.getStringExtra(OPEN) ?: return) {
+            "last" -> last?.let { "list/$it" } ?: "lists"
+            "voice" -> last?.let { "list/$it?voice=true" } ?: "lists"
+            else -> asked
+        }
+        if (route == "pantry" || route == "lists" || Regex("^list/[a-z0-9]{1,30}(\\?voice=true)?$").matches(route)) {
+            c.openRoute.value = route
         }
         intent.removeExtra(OPEN)
     }

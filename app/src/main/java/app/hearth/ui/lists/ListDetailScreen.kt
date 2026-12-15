@@ -20,6 +20,8 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -37,6 +39,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -111,6 +114,44 @@ class ListDetailViewModel(
     /** Ticks it off (or on); buying something that had run out puts it back in stock. */
     fun toggle(item: Item) = launchSafely { c.offline.setChecked(listId, item, !item.checked) }
 
+    /** "milk, eggs and bread", said: three items. */
+    fun addSpoken(said: String) = launchSafely {
+        val parsed = app.hearth.data.Spoken.items(said).map { IngredientParser.parse(it) }.filter { it.name.isNotBlank() }
+        parsed.forEach { c.offline.add(listId, it.name, it.quantity) }
+        if (parsed.isNotEmpty()) say("Added ${parsed.joinToString(", ") { it.name }}")
+    }
+
+    /** Text shared from another app: one item per line. */
+    val shared = c.sharedText
+    fun addShared(text: String) = launchSafely {
+        c.sharedText.value = null
+        add(text.lines().flatMap { app.hearth.data.Spoken.items(it) }.joinToString("\n"))
+    }
+
+    /** A receipt being read, then checked. */
+    val receipt = kotlinx.coroutines.flow.MutableStateFlow<app.hearth.data.Receipt?>(null)
+    val readingReceipt = kotlinx.coroutines.flow.MutableStateFlow(false)
+    fun readReceipt(uri: android.net.Uri) = launchSafely {
+        readingReceipt.value = true
+        try {
+            val (jpeg, bitmap) = c.extras.photo(uri)
+            val items = items.value.filter { !it.checked && !it.pending }.map { app.hearth.data.ReceiptMatch("item", it.id, it.name) }
+            val staples = ranOut.value.map { app.hearth.data.ReceiptMatch("staple", it.id, it.name) }
+            receipt.value = c.extras.readReceipt(jpeg, bitmap, listId, items, staples)
+        } finally {
+            readingReceipt.value = false
+        }
+    }
+    /** Ticks off what was chosen on the receipt (also without signal). */
+    fun applyReceipt(chosen: List<app.hearth.data.ReceiptMatch>) = launchSafely {
+        receipt.value = null
+        for (m in chosen) {
+            if (m.kind == "item") items.value.find { it.id == m.id }?.let { c.offline.setChecked(listId, it, true) }
+            else c.pantry.markRestocked(hid, m.id)
+        }
+        say("Ticked off ${chosen.size} ${if (chosen.size == 1) "thing" else "things"}")
+    }
+
     fun atShop() = launchSafely { say(c.shopping.atShop(listId) ?: "Told the household you're at the shop") }
 
     fun boughtRanOut(item: PantryItem) = launchSafely { c.pantry.markRestocked(hid, item.id) }
@@ -152,7 +193,7 @@ fun shareableList(name: String, items: List<Item>, ranOut: List<PantryItem>): St
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ListDetailScreen(listId: String, onBack: () -> Unit) {
+fun ListDetailScreen(listId: String, onBack: () -> Unit, startVoice: Boolean = false) {
     val session = LocalSession.current
     val vm = hearthViewModel(key = "list-$listId") { ListDetailViewModel(it, session, listId) }
     val list by vm.list.collectAsStateWithLifecycle()
@@ -161,6 +202,32 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     MessageEffect(vm, snackbar)
     val context = LocalContext.current
+    // Adding by voice: Android's own speech recognition, in the phone's language.
+    val voice = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+    ) { r ->
+        r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { vm.addSpoken(it) }
+    }
+    fun listen() = runCatching {
+        voice.launch(
+            android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "What should go on the list?"),
+        )
+    }
+    var listened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(startVoice) { if (startVoice && !listened) { listened = true; listen() } }
+    // A receipt: a photo, from the camera or the gallery.
+    var receiptUri by rememberSaveable { mutableStateOf<android.net.Uri?>(null) }
+    val camera = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { ok ->
+        if (ok) receiptUri?.let(vm::readReceipt)
+    }
+    val gallery = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let(vm::readReceipt)
+    }
+    val receipt by vm.receipt.collectAsStateWithLifecycle()
+    val reading by vm.readingReceipt.collectAsStateWithLifecycle()
+    val shared by vm.shared.collectAsStateWithLifecycle()
 
     var newItem by rememberSaveable { mutableStateOf("") }
     var menuOpen by remember { mutableStateOf(false) }
@@ -191,6 +258,17 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
                     }) { Icon(Icons.Outlined.Share, "Share list") }
                     IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, "More") }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(text = { Text("Receipt: take a photo") }, onClick = {
+                            menuOpen = false
+                            val dir = java.io.File(context.cacheDir, "photos").apply { mkdirs() }
+                            val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", java.io.File(dir, "receipt-${System.currentTimeMillis()}.jpg"))
+                            receiptUri = uri
+                            camera.launch(uri)
+                        })
+                        DropdownMenuItem(text = { Text("Receipt: from photos") }, onClick = {
+                            menuOpen = false
+                            gallery.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        })
                         DropdownMenuItem(text = { Text("Rename / sharing") }, onClick = { menuOpen = false; editingList = true })
                         DropdownMenuItem(
                             text = { Text(if (byAisle) "Show as added" else "Show by aisle") },
@@ -234,6 +312,9 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
                         keyboardActions = KeyboardActions(onDone = { submit() }),
                         modifier = Modifier.weight(1f),
                     )
+                    if (newItem.isBlank()) {
+                        IconButton(onClick = { listen() }) { Icon(Icons.Outlined.Mic, "Add by voice") }
+                    }
                     FilledIconButton(onClick = submit, enabled = newItem.isNotBlank()) { Icon(Icons.Outlined.Add, "Add") }
                 }
             }
@@ -311,6 +392,20 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
             canChangeSharing = list?.ownerId == session.uid,
         )
     }
+    if (reading) {
+        androidx.compose.material3.AlertDialog(onDismissRequest = {}, confirmButton = {}, title = { Text("Reading the receipt…") }, text = { Text("This takes a few seconds.") })
+    }
+    receipt?.let { r -> ReceiptDialog(r, onApply = vm::applyReceipt, onDismiss = { vm.receipt.value = null }) }
+    shared?.let { text ->
+        val lines = text.lines().flatMap { app.hearth.data.Spoken.items(it) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { vm.shared.value = null },
+            title = { Text("Add to ${list?.name.orEmpty()}?") },
+            text = { Text(lines.take(12).joinToString("\n") { "• $it" } + if (lines.size > 12) "\n…" else "") },
+            confirmButton = { TextButton(onClick = { vm.addShared(text) }) { Text("Add ${lines.size}") } },
+            dismissButton = { TextButton(onClick = { vm.shared.value = null }) { Text("Cancel") } },
+        )
+    }
     editingItem?.let { item ->
         ItemEditSheet(item, vm, onDismiss = { editingItem = null })
     }
@@ -362,5 +457,43 @@ private fun ItemRow(item: Item, onToggle: () -> Unit, onEdit: () -> Unit, onDele
                 DropdownMenuItem(text = { Text("Edit") }, onClick = { menu = false; onEdit() })
             }
         },
+    )
+}
+
+/** What the receipt shows was bought; ticked are those Hearth found on the list or the Ran out list. */
+@Composable
+private fun ReceiptDialog(r: app.hearth.data.Receipt, onApply: (List<app.hearth.data.ReceiptMatch>) -> Unit, onDismiss: () -> Unit) {
+    val found = r.lines.filter { it.match != null }
+    var chosen by remember(r) { mutableStateOf(found.indices.toSet()) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(listOf(r.shop.ifBlank { "Receipt" }, if (r.total > 0) "%.2f".format(r.total) else "").filter { it.isNotBlank() }.joinToString(" · ")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    if (found.isEmpty()) "Nothing on it matches the list or what ran out."
+                    else if (r.onPhone) "Read on the phone (add an AI key on the admin page for better reading). Check, then tick them off."
+                    else "Found on the list or the Ran out list. Check, then tick them off.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                    items(found.size) { i ->
+                        val l = found[i]
+                        Row(Modifier.fillMaxWidth().clickable { chosen = if (i in chosen) chosen - i else chosen + i }, verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = i in chosen, onCheckedChange = null)
+                            Column(Modifier.weight(1f)) {
+                                Text(l.match!!.name)
+                                Text(l.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (l.price > 0) Text("%.2f".format(l.price), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = chosen.isNotEmpty(), onClick = { onApply(chosen.map { found[it].match!! }) }) { Text("Tick off ${chosen.size}") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

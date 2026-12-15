@@ -24,6 +24,8 @@ import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.Pets
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -116,10 +118,14 @@ private fun LastCrash() {
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     Lists("lists", "Lists", Icons.AutoMirrored.Outlined.ListAlt),
     Recipes("recipes", "Recipes", Icons.AutoMirrored.Outlined.MenuBook),
-    Plan("plan", "Meal plan", Icons.Outlined.CalendarMonth),
-    Notes("notes", "Notes", Icons.AutoMirrored.Outlined.StickyNote2),
-    Cats("cats", "Cats", Icons.Outlined.Pets),
+    Plan("plan", "Meal plan", Icons.Outlined.Restaurant),
+    Calendar("calendar", "Calendar", Icons.Outlined.CalendarMonth),
+    // Home: Home Assistant's devices, and notes, the cats and the household.
+    Home("home", "Home", Icons.Outlined.Home),
 }
+
+/** Screens opened from the Home tab that still show the tab bar. */
+private val UNDER_HOME = setOf("notes", "cats")
 
 @Composable
 private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
@@ -130,7 +136,7 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
     val nav = androidx.compose.runtime.key(session.householdId) { rememberNavController() }
     val backStack by nav.currentBackStackEntryAsState()
     val destination = backStack?.destination
-    val onTabRoot = Tab.entries.any { tab -> destination?.route == tab.route }
+    val onTabRoot = Tab.entries.any { tab -> destination?.route == tab.route } || destination?.route in UNDER_HOME
 
     Scaffold(
         bottomBar = {
@@ -138,8 +144,13 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
                 NavigationBar {
                     Tab.entries.forEach { tab ->
                         NavigationBarItem(
-                            selected = destination?.hierarchy?.any { it.route == tab.route } == true,
-                            onClick = { nav.switchTab(tab.route) },
+                            selected = destination?.hierarchy?.any { it.route == tab.route } == true ||
+                                (tab == Tab.Home && destination?.route in UNDER_HOME),
+                            onClick = {
+                                // From Notes or the cats, Home goes back to Home itself.
+                                if (tab == Tab.Home && destination?.route in UNDER_HOME) nav.popBackStack(Tab.Home.route, inclusive = false)
+                                else nav.switchTab(tab.route)
+                            },
                             icon = { Icon(tab.icon, null) },
                             label = { Text(tab.label) },
                         )
@@ -165,8 +176,14 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
             composable(Tab.Lists.route) {
                 ListsScreen(onOpenList = { nav.navigate("list/$it") }, onOpenPantry = { nav.navigate("pantry") })
             }
-            composable("list/{id}") { entry ->
-                ListDetailScreen(entry.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
+            composable(
+                "list/{id}?voice={voice}",
+                arguments = listOf(navArgument("voice") { type = NavType.BoolType; defaultValue = false }),
+            ) { entry ->
+                ListDetailScreen(
+                    entry.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() },
+                    startVoice = entry.arguments?.getBoolean("voice") == true,
+                )
             }
             composable(Tab.Recipes.route) {
                 RecipesScreen(
@@ -210,7 +227,13 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
             composable(Tab.Plan.route) { PlanScreen(onOpenRecipe = { nav.navigate("recipe/$it") }) }
             // Ran out is one tap from Lists (the sticky note, or the button at the top).
             composable("pantry") { PantryScreen(onBack = { nav.popBackStack() }) }
-            composable(Tab.Notes.route) {
+            composable(Tab.Calendar.route) { app.hearth.ui.calendar.CalendarScreen() }
+            composable(Tab.Home.route) {
+                app.hearth.ui.home.HomeScreen(
+                    onNotes = { nav.navigate("notes") }, onCats = { nav.navigate("cats") }, onHousehold = { nav.navigate("household") },
+                )
+            }
+            composable("notes") {
                 NotesScreen(onOpen = { id -> nav.navigate(if (id == null) "note" else "note?id=$id") })
             }
             composable(
@@ -219,7 +242,7 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
             ) { entry ->
                 NoteEditorScreen(entry.arguments?.getString("id"), onBack = { nav.popBackStack() })
             }
-            composable(Tab.Cats.route) { CatsScreen(onOpenHousehold = { nav.navigate("household") }) }
+            composable("cats") { CatsScreen(onOpenHousehold = { nav.navigate("household") }) }
             composable("household") { HouseholdScreen(onBack = { nav.popBackStack() }) }
         }
         if (showPets && onTabRoot) {

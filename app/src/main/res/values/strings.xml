@@ -2,4 +2,7 @@
 <resources>
     <string name="app_name">Hearth</string>
     <string name="widget_description">What\'s left on your shopping list; tap to tick things off, even without signal.</string>
+    <string name="shortcut_list">Shopping list</string>
+    <string name="shortcut_voice">Add by voice</string>
+    <string name="shortcut_voice_long">Add to the shopping list by voice</string>
 </resources>

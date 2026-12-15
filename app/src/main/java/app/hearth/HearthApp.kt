@@ -13,6 +13,9 @@ import app.hearth.data.SessionPrefs
 import app.hearth.data.ShoppingRepository
 import app.hearth.data.BrowserQuickConnect
 import app.hearth.data.AppUpdater
+import app.hearth.data.CalendarRepository
+import app.hearth.data.HomeRepository
+import app.hearth.data.ShoppingExtras
 import app.hearth.data.OfflineShopping
 import app.hearth.widget.ShoppingWidget
 import app.hearth.data.WebViewCookies
@@ -53,6 +56,12 @@ class AppContainer(app: Application) {
     val pantry = PantryRepository(pb)
     val game = GameRepository(pb)
     val plan = PlanRepository(pb)
+    val calendar = CalendarRepository(pb)
+    val home = HomeRepository(pb)
+    val extras = ShoppingExtras(pb, app)
+
+    /** Text shared into Hearth from another app, waiting for a list to go on. */
+    val sharedText = MutableStateFlow<String?>(null)
 
     /** Lists kept on the phone, and changes waiting for a connection (shopping without signal). */
     val offline = OfflineShopping(

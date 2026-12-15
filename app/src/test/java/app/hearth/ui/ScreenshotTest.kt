@@ -89,11 +89,19 @@ class ScreenshotTest {
         waitFor("Spaghetti carbonara")
         shot("06-plan-days")
 
-        tab("Notes")
+        tab("Calendar")
+        waitFor("Coming up")
+        shot("07-calendar")
+
+        tab("Home")
+        waitFor("Household")
+        shot("07-home")
+        compose.onNode(hasText("Notes") and !isSelectable()).performClick()
         waitFor("Meal plan")
         shot("07-notes")
 
-        tab("Cats")
+        tab("Home")
+        compose.onNode(hasText("Haku & Milo") and !isSelectable()).performClick()
         waitFor("paw points to spend", substring = true)
         shot("08-cats")
         compose.onNode(hasTestTag("cats")).performScrollToNode(hasText("Ball of yarn"))
@@ -112,7 +120,8 @@ class ScreenshotTest {
             tab("Lists")
             waitFor("Weekly shop")
             shot("10-$theme-lists")
-            tab("Cats")
+            tab("Home")
+            compose.onNode(hasText("Haku & Milo") and !isSelectable()).performClick()
             waitFor("paw points to spend", substring = true)
             shot("11-$theme-cats")
         }

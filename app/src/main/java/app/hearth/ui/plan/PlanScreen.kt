@@ -360,6 +360,9 @@ private fun DayCard(
                 )
             }
         }
+        if (d.away.isNotEmpty()) {
+            Text("✈️ ${d.away.joinToString(", ")} away", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (d.meals.isEmpty()) Text("No ideas yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         d.meals.forEach { m ->
             val leading = m.id == d.chosen && !m.picked

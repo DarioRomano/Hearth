@@ -73,6 +73,20 @@ class PantryViewModel(private val c: AppContainer, private val s: Session) : Hea
     fun restock(item: PantryItem) = launchSafely { c.pantry.markRestocked(s.householdId, item.id) }
     fun delete(item: PantryItem) = launchSafely { c.pantry.delete(s.householdId, item.id) }
     fun setIcon(item: PantryItem, icon: String) = launchSafely { c.pantry.setIcon(item.id, icon) }
+
+    /** A scanned barcode, waiting for its name to be checked. */
+    val barcode = kotlinx.coroutines.flow.MutableStateFlow<app.hearth.data.Barcode?>(null)
+    fun lookUp(code: String) = launchSafely {
+        val b = c.extras.barcode(code)
+        // Linked before: straight to Ran out.
+        if (b.known) { c.extras.linkBarcode(b.code, b.name); say("${b.name} goes on every list") } else barcode.value = b
+    }
+    fun link(b: app.hearth.data.Barcode, name: String) = launchSafely {
+        barcode.value = null
+        c.extras.linkBarcode(b.code, name)
+        say("${name.trim()} goes on every list. Next time its barcode is enough.")
+    }
+    fun scannerFailed(why: String?) = say("Couldn't open the scanner${why?.let { ": $it" } ?: ""}.")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -85,6 +99,7 @@ fun PantryScreen(onBack: (() -> Unit)? = null) {
     val snackbar = remember { SnackbarHostState() }
     MessageEffect(vm, snackbar)
     var text by rememberSaveable { mutableStateOf("") }
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     val ranOut = items.filter { it.outOfStock }.sortedByDescending { it.flaggedAt ?: 0 }
     // Typing what ran out also finds it among the staples.
@@ -92,6 +107,23 @@ fun PantryScreen(onBack: (() -> Unit)? = null) {
     val inStock = items.filter { !it.outOfStock && (typed.isEmpty() || app.hearth.domain.Names.key(it.name).contains(typed)) }
     var editing by remember { mutableStateOf<PantryItem?>(null) }
 
+    val barcode by vm.barcode.collectAsStateWithLifecycle()
+    barcode?.let { b ->
+        var name by rememberSaveable(b.code) { mutableStateOf(b.name) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { vm.barcode.value = null },
+            title = { Text("What ran out?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(b.product?.takeIf { it.isNotBlank() }?.let { "It's $it. What do you call it on your lists?" } ?: "Hearth doesn't know this one yet. What is it?")
+                    OutlinedTextField(name, { name = it }, singleLine = true, placeholder = { Text("oat milk") })
+                    Text("Next time this barcode flags it straight away.", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { vm.link(b, name) }) { Text("Ran out") } },
+            dismissButton = { TextButton(onClick = { vm.barcode.value = null }) { Text("Cancel") } },
+        )
+    }
     editing?.let { item ->
         StapleEditor(
             item,
@@ -134,10 +166,24 @@ fun PantryScreen(onBack: (() -> Unit)? = null) {
                         )
                         Button(onClick = submit, enabled = text.isNotBlank()) { Text("Ran out") }
                     }
-                    TextButton(
-                        onClick = { if (text.isNotBlank()) { vm.addStaple(text.trim()); text = "" } },
-                        enabled = text.isNotBlank(),
-                    ) { Text("Just add it as a staple we keep at home") }
+                    Row {
+                        TextButton(onClick = {
+                            // Google Play services shows the camera; a barcode on a pack flags that staple.
+                            runCatching {
+                                val options = com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions.Builder().setBarcodeFormats(
+                                    com.google.mlkit.vision.barcode.common.Barcode.FORMAT_EAN_13, com.google.mlkit.vision.barcode.common.Barcode.FORMAT_EAN_8,
+                                    com.google.mlkit.vision.barcode.common.Barcode.FORMAT_UPC_A, com.google.mlkit.vision.barcode.common.Barcode.FORMAT_UPC_E,
+                                ).build()
+                                com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(context, options).startScan()
+                                    .addOnSuccessListener { code -> code?.rawValue?.let(vm::lookUp) }
+                                    .addOnFailureListener { e -> vm.scannerFailed(e.message) }
+                            }.onFailure { vm.scannerFailed(it.message) }
+                        }) { Text("📷  Scan a barcode") }
+                        TextButton(
+                            onClick = { if (text.isNotBlank()) { vm.addStaple(text.trim()); text = "" } },
+                            enabled = text.isNotBlank(),
+                        ) { Text("Just add it as a staple") }
+                    }
                 }
             }
             item {

@@ -95,7 +95,11 @@ data class PlanMeal(
 )
 
 @Serializable
-data class PlanDay(val date: String, val meals: List<PlanMeal> = emptyList(), val chosen: String = "") {
+data class PlanDay(
+    val date: String, val meals: List<PlanMeal> = emptyList(), val chosen: String = "",
+    /** Who's away that day (from the calendar). */
+    val away: List<String> = emptyList(),
+) {
     val chosenMeal: PlanMeal? get() = meals.firstOrNull { it.id == chosen }
 }
 
