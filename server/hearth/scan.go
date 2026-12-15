@@ -37,6 +37,8 @@ type RecognizedRecipe struct {
 // recognizer is an interface so tests can stand in for Claude or Gemini.
 type recognizer interface {
 	Recognize(ctx context.Context, jpeg []byte, knownTags []string) (*RecognizedRecipe, error)
+	// ReadReceipt reads a receipt; names are what the household calls what it's buying.
+	ReadReceipt(ctx context.Context, jpeg []byte, names []string) (*Receipt, error)
 }
 
 // The services that can read recipe photos.
@@ -125,14 +127,22 @@ func scanPrompt(knownTags []string) string {
 }
 
 func (s *claudeScanner) Recognize(ctx context.Context, img []byte, knownTags []string) (*RecognizedRecipe, error) {
-	prompt := scanPrompt(knownTags)
+	var out RecognizedRecipe
+	if err := s.ask(ctx, scanSystemPrompt, scanPrompt(knownTags), scanSchema, img, &out, "This recipe is too long to read in one go."); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ask sends a photo with instructions and reads the JSON answer (shaped by schema) into out.
+func (s *claudeScanner) ask(ctx context.Context, system, prompt string, schema map[string]any, img []byte, out any, tooLong string) error {
 	resp, err := s.client.Beta.Messages.New(ctx, anthropic.BetaMessageNewParams{
 		Model:     scanModel,
 		MaxTokens: 16000,
-		System:    []anthropic.BetaTextBlockParam{{Text: scanSystemPrompt}},
+		System:    []anthropic.BetaTextBlockParam{{Text: system}},
 		OutputConfig: anthropic.BetaOutputConfigParam{
 			Effort: anthropic.BetaOutputConfigEffortMedium,
-			Format: anthropic.BetaJSONOutputFormatParam{Schema: scanSchema},
+			Format: anthropic.BetaJSONOutputFormatParam{Schema: schema},
 		},
 		// If a safety classifier declines, the API retries on a model it picks.
 		Betas:     []anthropic.AnthropicBeta{"server-side-fallback-2026-07-01"},
@@ -152,19 +162,19 @@ func (s *claudeScanner) Recognize(ctx context.Context, img []byte, knownTags []s
 		if errors.As(err, &apiErr) {
 			switch apiErr.StatusCode {
 			case http.StatusUnauthorized:
-				return nil, userError("The server's Anthropic API key was rejected. Check it on Hearth's admin page.")
+				return userError("The server's Anthropic API key was rejected. Check it on Hearth's admin page.")
 			case http.StatusTooManyRequests:
-				return nil, userError("Claude is busy right now. Try again in a minute.")
+				return userError("Claude is busy right now. Try again in a minute.")
 			}
-			return nil, fmt.Errorf("claude returned %d: %w", apiErr.StatusCode, err)
+			return fmt.Errorf("claude returned %d: %w", apiErr.StatusCode, err)
 		}
-		return nil, fmt.Errorf("couldn't reach Claude: %w", err)
+		return fmt.Errorf("couldn't reach Claude: %w", err)
 	}
 	switch resp.StopReason {
 	case anthropic.BetaStopReasonRefusal:
-		return nil, userError("Claude couldn't read this photo. Try another one.")
+		return userError("Claude couldn't read this photo. Try another one.")
 	case anthropic.BetaStopReasonMaxTokens:
-		return nil, userError("This recipe is too long to read in one go.")
+		return userError(tooLong)
 	}
 	var text strings.Builder
 	for _, block := range resp.Content {
@@ -172,11 +182,10 @@ func (s *claudeScanner) Recognize(ctx context.Context, img []byte, knownTags []s
 			text.WriteString(t.Text)
 		}
 	}
-	var out RecognizedRecipe
-	if err := json.Unmarshal([]byte(text.String()), &out); err != nil {
-		return nil, fmt.Errorf("unexpected reply from Claude: %w", err)
+	if err := json.Unmarshal([]byte(text.String()), out); err != nil {
+		return fmt.Errorf("unexpected reply from Claude: %w", err)
 	}
-	return &out, nil
+	return nil
 }
 
 type userError string

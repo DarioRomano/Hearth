@@ -99,36 +99,45 @@ func withoutAdditionalProperties(v any) any {
 }
 
 func (s *geminiScanner) Recognize(ctx context.Context, img []byte, knownTags []string) (*RecognizedRecipe, error) {
+	var out RecognizedRecipe
+	if err := s.ask(ctx, scanSystemPrompt, scanPrompt(knownTags), geminiSchema, img, &out, "This recipe is too long to read in one go."); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ask sends a photo with instructions and reads the JSON answer (shaped by schema) into out.
+func (s *geminiScanner) ask(ctx context.Context, system, prompt string, schema any, img []byte, out any, tooLong string) error {
 	body, err := json.Marshal(geminiRequest{
 		Contents: []geminiContent{{Role: "user", Parts: []geminiPart{
 			{InlineData: &geminiBlob{MIMEType: "image/jpeg", Data: img}},
-			{Text: scanPrompt(knownTags)},
+			{Text: prompt},
 		}}},
-		SystemInstruction: &geminiContent{Parts: []geminiPart{{Text: scanSystemPrompt}}},
+		SystemInstruction: &geminiContent{Parts: []geminiPart{{Text: system}}},
 		GenerationConfig: map[string]any{
 			"responseMimeType":   "application/json",
-			"responseJsonSchema": geminiSchema,
+			"responseJsonSchema": schema,
 			"maxOutputTokens":    16000,
 		},
 	})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
 		s.base+"/v1beta/models/"+url.PathEscape(s.model)+":generateContent", bytes.NewReader(body))
 	if err != nil {
-		return nil, err
+		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("x-goog-api-key", s.key)
 	res, err := s.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("couldn't reach Gemini: %w", err)
+		return fmt.Errorf("couldn't reach Gemini: %w", err)
 	}
 	defer res.Body.Close()
 	var resp geminiResponse
 	if err := json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(&resp); err != nil && res.StatusCode == http.StatusOK {
-		return nil, fmt.Errorf("unexpected reply from Gemini: %w", err)
+		return fmt.Errorf("unexpected reply from Gemini: %w", err)
 	}
 	if res.StatusCode != http.StatusOK {
 		msg := ""
@@ -137,26 +146,26 @@ func (s *geminiScanner) Recognize(ctx context.Context, img []byte, knownTags []s
 		}
 		switch {
 		case res.StatusCode == http.StatusTooManyRequests:
-			return nil, userError("Gemini is busy, or the key's quota is used up. Try again in a minute.")
+			return userError("Gemini is busy, or the key's quota is used up. Try again in a minute.")
 		case res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden ||
 			(res.StatusCode == http.StatusBadRequest && strings.Contains(strings.ToLower(msg), "api key")):
-			return nil, userError("The server's Gemini API key was rejected. Check it on Hearth's admin page.")
+			return userError("The server's Gemini API key was rejected. Check it on Hearth's admin page.")
 		}
-		return nil, fmt.Errorf("gemini returned %d: %s", res.StatusCode, msg)
+		return fmt.Errorf("gemini returned %d: %s", res.StatusCode, msg)
 	}
 	if resp.PromptFeedback != nil && resp.PromptFeedback.BlockReason != "" {
-		return nil, userError("Gemini couldn't read this photo. Try another one.")
+		return userError("Gemini couldn't read this photo. Try another one.")
 	}
 	if len(resp.Candidates) == 0 {
-		return nil, fmt.Errorf("gemini sent no answer")
+		return fmt.Errorf("gemini sent no answer")
 	}
 	c := resp.Candidates[0]
 	switch c.FinishReason {
 	case "STOP", "FINISH_REASON_UNSPECIFIED", "":
 	case "MAX_TOKENS":
-		return nil, userError("This recipe is too long to read in one go.")
+		return userError(tooLong)
 	default:
-		return nil, userError("Gemini couldn't read this photo. Try another one.")
+		return userError("Gemini couldn't read this photo. Try another one.")
 	}
 	var text strings.Builder
 	if c.Content != nil {
@@ -166,9 +175,8 @@ func (s *geminiScanner) Recognize(ctx context.Context, img []byte, knownTags []s
 			}
 		}
 	}
-	var out RecognizedRecipe
-	if err := json.Unmarshal([]byte(text.String()), &out); err != nil {
-		return nil, fmt.Errorf("unexpected reply from Gemini: %w", err)
+	if err := json.Unmarshal([]byte(text.String()), out); err != nil {
+		return fmt.Errorf("unexpected reply from Gemini: %w", err)
 	}
-	return &out, nil
+	return nil
 }

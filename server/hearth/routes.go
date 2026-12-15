@@ -99,6 +99,8 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 		registerShop(auth)
 		registerMore(auth)
 		registerCalendar(auth)
+		registerHome(auth)
+		registerShoppingExtras(auth, func(app core.App) recognizer { s, _ := settings.scannerFor(app); return s })
 		return se.Next()
 	})
 }
@@ -341,22 +343,32 @@ func flagRanOut(e *core.RequestEvent) error {
 	if err != nil {
 		return err
 	}
-	item, err := pantryItem(e.App, hid, name)
+	item, err := flagStaple(e.App, hid, e.Auth, name)
 	if err != nil {
-		return err
+		return e.InternalServerError("Couldn't save that.", err)
+	}
+	return e.JSON(http.StatusOK, item)
+}
+
+// flagStaple marks a staple as run out (making it if it's new), tells the
+// household's phones and awards the points, once.
+func flagStaple(app core.App, hid string, user *core.Record, name string) (*core.Record, error) {
+	item, err := pantryItem(app, hid, name)
+	if err != nil {
+		return nil, err
 	}
 	wasOut := !item.IsNew() && item.GetBool("out_of_stock")
 	item.Set("out_of_stock", true)
-	item.Set("flagged_by", e.Auth.Id)
+	item.Set("flagged_by", user.Id)
 	item.Set("flagged_at", types.NowDateTime())
-	if err := e.App.Save(item); err != nil {
-		return e.InternalServerError("Couldn't save that.", err)
+	if err := app.Save(item); err != nil {
+		return nil, err
 	}
 	if !wasOut {
-		notify(e.App, hid, item.GetString("name")+" ran out", nameOf(e.Auth)+" noticed. It's on the Ran out list.", "warning")
-		awardOnce(e.App, hid, e.Auth.Id, kindFlagged, pointsFor[kindFlagged], item.GetString("name"), "pantry:"+item.Id)
+		notify(app, hid, item.GetString("name")+" ran out", nameOf(user)+" noticed. It's on the Ran out list.", "warning")
+		awardOnce(app, hid, user.Id, kindFlagged, pointsFor[kindFlagged], item.GetString("name"), "pantry:"+item.Id)
 	}
-	return e.JSON(http.StatusOK, item)
+	return item, nil
 }
 
 // markBought puts a staple back in stock when its name is ticked off a list.

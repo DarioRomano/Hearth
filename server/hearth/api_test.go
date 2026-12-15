@@ -28,6 +28,16 @@ func (f *fakeScanner) Recognize(_ context.Context, img []byte, tags []string) (*
 		Ingredients: []Ingredient{{"6", "eggs"}}, Steps: []string{"Cook."}}, nil
 }
 
+func (f *fakeScanner) ReadReceipt(_ context.Context, img []byte, names []string) (*Receipt, error) {
+	f.gotTags = names
+	return &Receipt{IsReceipt: true, Shop: "Corner shop", Total: 7.4, Lines: []ReceiptLine{
+		{Text: "OATLY BARISTA 1L", Name: "oat milk", Price: 2.15},
+		{Text: "BIO BANANEN", Name: "bananas", Price: 1.99},
+		{Text: "LAVAZZA CREMA", Name: "coffee", Price: 3.26},
+		{Text: "TUETE", Name: "carrier bag", Price: 0},
+	}}, nil
+}
+
 // server starts Hearth on a fresh, empty database. With a scanner, the
 // environment is set up as if an API key were configured.
 func server(t *testing.T, scanner recognizer, cfg Config) *httptest.Server {
