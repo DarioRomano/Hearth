@@ -283,7 +283,7 @@ fun HouseholdScreen(onBack: () -> Unit = {}) {
 }
 
 private val themes = listOf(
-    Triple("fridge", "Fridge door", "Warm and playful, with sticky notes"),
+    Triple("fridge", "Fridge door", "Mint enamel, white paper and magnets"),
     Triple("ledger", "Ledger", "Calm and neutral, numbers first"),
     Triple("strawberry", "Strawberry milkshake", "Pink, bubbly and sweet"),
 )

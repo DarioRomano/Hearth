@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.sp
 import app.hearth.R
 
 /** Outlines and text: the ink everything is drawn in. */
-val Ink = Color(0xFF2B1B24)
+val Ink = Color(0xFF20241F)
 
 /** Hand-lettered headings (Shantell Sans); body text stays the system font for legibility. */
 val Lettering = FontFamily(
@@ -50,62 +50,67 @@ private val HearthShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
-// The same palette as the web app: aubergine to hold it together, butter
-// yellow for what ran out at home (tertiary), warm blush paper, tomato for errors.
+// The same palette as the web app: a mint enamel door, white paper on it, tomato
+// for the main button, butter yellow for what ran out at home (tertiary).
 /** The light palette; also what text on pastel paper uses in dark mode (see OnPaper). */
 val HearthLight = lightColorScheme(
-    primary = Color(0xFF4B2142),
+    primary = Color(0xFFA82F16),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFF2DCEB),
-    onPrimaryContainer = Color(0xFF2B0B25),
-    secondary = Color(0xFF76616B),
+    primaryContainer = Color(0xFFFBD3C8),
+    onPrimaryContainer = Color(0xFF4A0F05),
+    secondary = Color(0xFF485750),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFF9E4D8),
-    onSecondaryContainer = Color(0xFF2B1B24),
+    secondaryContainer = Color(0xFFCFE5DB),
+    onSecondaryContainer = Color(0xFF20241F),
     tertiary = Color(0xFF7A5A00),
     onTertiary = Color.White,
     tertiaryContainer = Color(0xFFF7C948),
-    onTertiaryContainer = Color(0xFF2B1B24),
-    background = Color(0xFFFFF6EE),
-    onBackground = Color(0xFF2B1B24),
-    surface = Color(0xFFFFF6EE),
-    onSurface = Color(0xFF2B1B24),
-    onSurfaceVariant = Color(0xFF76616B),
-    surfaceVariant = Color(0xFFF0DDD2),
+    onTertiaryContainer = Color(0xFF20241F),
+    background = Color(0xFFBFDDD0),
+    onBackground = Color(0xFF20241F),
+    surface = Color(0xFFBFDDD0),
+    onSurface = Color(0xFF20241F),
+    onSurfaceVariant = Color(0xFF485750),
+    surfaceVariant = Color(0xFFD3E0DA),
     surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFFFF0E4),
-    surfaceContainer = Color(0xFFFCE9DC),
-    surfaceContainerHigh = Color(0xFFF9E4D8),
-    surfaceContainerHighest = Color(0xFFF4DCCE),
-    outline = Color(0xFFA38D97),
-    outlineVariant = Color(0xFFF0DDD2),
-    error = Color(0xFFC4372E),
+    surfaceContainerLow = Color(0xFFF7FAF8),
+    surfaceContainer = Color(0xFFF7FAF8),
+    surfaceContainerHigh = Color(0xFFF7FAF8),
+    surfaceContainerHighest = Color(0xFFE3EFE9),
+    outline = Color(0xFF6F877C),
+    outlineVariant = Color(0xFFD3E0DA),
+    error = Color(0xFFA82A1C),
     errorContainer = Color(0xFFFBD3C8),
     onErrorContainer = Color(0xFF4A0F05),
 )
 
+/** The same door with the light off. */
 private val Dark = darkColorScheme(
-    primary = Color(0xFFE7B6DA),
-    onPrimary = Color(0xFF3A1833),
-    primaryContainer = Color(0xFF4B2142),
-    onPrimaryContainer = Color(0xFFF2DCEB),
-    secondary = Color(0xFFD9C2CC),
-    onSecondary = Color(0xFF3B2A33),
-    secondaryContainer = Color(0xFF52404A),
-    onSecondaryContainer = Color(0xFFF9E4D8),
+    primary = Color(0xFFFF9A80),
+    onPrimary = Color(0xFF4A0F05),
+    primaryContainer = Color(0xFF7A2415),
+    onPrimaryContainer = Color(0xFFFBD3C8),
+    secondary = Color(0xFFA9C0B4),
+    onSecondary = Color(0xFF16241E),
+    secondaryContainer = Color(0xFF35493F),
+    onSecondaryContainer = Color(0xFFEAF4EE),
     tertiary = Color(0xFFF7C948),
     onTertiary = Color(0xFF3D2E00),
     tertiaryContainer = Color(0xFF5C4600),
     onTertiaryContainer = Color(0xFFFDEBA8),
-    background = Color(0xFF1D1419),
-    onBackground = Color(0xFFF2E3E9),
-    surface = Color(0xFF1D1419),
-    onSurface = Color(0xFFF2E3E9),
-    onSurfaceVariant = Color(0xFFD9C2CC),
-    surfaceContainerLow = Color(0xFF241A20),
-    surfaceContainer = Color(0xFF2B1F26),
-    surfaceContainerHigh = Color(0xFF362930),
-    surfaceContainerHighest = Color(0xFF41333A),
+    background = Color(0xFF16241E),
+    onBackground = Color(0xFFEAF4EE),
+    surface = Color(0xFF16241E),
+    onSurface = Color(0xFFEAF4EE),
+    onSurfaceVariant = Color(0xFFA9C0B4),
+    surfaceVariant = Color(0xFF35493F),
+    surfaceContainerLowest = Color(0xFF22332B),
+    surfaceContainerLow = Color(0xFF1B2C25),
+    surfaceContainer = Color(0xFF0F1A15),
+    surfaceContainerHigh = Color(0xFF2B3F36),
+    surfaceContainerHighest = Color(0xFF35493F),
+    outline = Color(0xFF6D8A7B),
+    outlineVariant = Color(0xFF35493F),
     error = Color(0xFFFFB4A6),
     errorContainer = Color(0xFF7A2415),
     onErrorContainer = Color(0xFFFBD3C8),
@@ -178,6 +183,8 @@ data class HearthStyle(
     val outlineWidth: Float = 2f,
     /** Dashed, stitched edges and little flowers in the corners (Strawberry). */
     val flowers: Boolean = false,
+    /** Paper held by magnets: cards lift off the door with a soft shadow, and only buttons are outlined (Fridge door). */
+    val magnets: Boolean = false,
 )
 
 val LocalHearthStyle = staticCompositionLocalOf { HearthStyle() }
@@ -200,7 +207,7 @@ fun HearthTheme(theme: String? = null, content: @Composable () -> Unit) {
             ),
             HearthStyle(shadow = Color.Transparent, outline = Color(0xFFF2C2D3), outlineWidth = 1.5f, flowers = true),
         )
-        else -> Triple(if (dark) Dark else HearthLight, HearthTypography, HearthStyle())
+        else -> Triple(if (dark) Dark else HearthLight, HearthTypography, HearthStyle(magnets = true))
     }
     CompositionLocalProvider(LocalHearthStyle provides style) {
         MaterialTheme(colorScheme = scheme, typography = typography, shapes = HearthShapes, content = content)

@@ -62,8 +62,8 @@ class ShoppingWidget : GlanceAppWidget() {
 
     @Composable
     private fun Content(context: Context, listId: String?, name: String?, items: List<ListItem>) {
-        val ink = ColorProvider(Color(0xFF2B1B24))
-        val paper = Color(0xFFFFF6EE)
+        val ink = ColorProvider(Color(0xFF20241F))
+        val paper = Color(0xFFBFDDD0)
         Column(GlanceModifier.fillMaxSize().background(paper).cornerRadius(18.dp).padding(12.dp)) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
