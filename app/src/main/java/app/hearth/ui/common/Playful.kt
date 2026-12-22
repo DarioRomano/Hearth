@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
@@ -76,15 +78,22 @@ fun magnetFill(m: Magnet): Color = if (LocalHearthStyle.current.flowers) m.soft 
 
 /**
  * A thick ink outline with a hard offset shadow, like a sticker. The theme
- * decides the outline and shadow (Ledger: a thin line and no shadow).
+ * decides the outline and shadow (Ledger: a thin line and no shadow). On the
+ * fridge door only buttons ([pressable]) look like that; the rest is paper.
  */
 fun Modifier.sticker(
     color: Color,
-    shape: Shape = RoundedCornerShape(16.dp),
+    shape: Shape? = null,
     shadow: Color? = null,
     offset: Dp = 4.dp,
+    pressable: Boolean = false,
 ): Modifier = composed {
     val style = LocalHearthStyle.current
+    if (style.magnets && !pressable) {
+        val paper = shape ?: RoundedCornerShape(6.dp)
+        return@composed this.shadow(4.dp, paper, clip = false).clip(paper).background(color)
+    }
+    val shape = shape ?: RoundedCornerShape(16.dp)
     val shadowColor = if (!style.playful || style.flowers) Color.Transparent else shadow ?: style.shadow
     val base = drawBehind {
         if (shadowColor.alpha > 0f) {
@@ -121,7 +130,20 @@ fun DrawScope.flower(center: Offset, radius: Float, petals: Color) {
     drawCircle(Color(0xFFFFE08A), radius * 0.32f, center)
 }
 
-/** A sticky note held on with a strip of tape. */
+/** A round fridge magnet, lit from the top left. */
+private fun DrawScope.fridgeMagnet() {
+    val r = size.minDimension / 2
+    drawCircle(Color.Black.copy(alpha = 0.22f), r, center + Offset(0f, r * 0.22f))
+    drawCircle(
+        Brush.radialGradient(
+            0f to Color(0xFFFF9D86), 0.45f to Color(0xFFD9492B), 1f to Color(0xFFA93218),
+            center = Offset(size.width * 0.36f, size.height * 0.3f), radius = r * 1.4f,
+        ),
+        r,
+    )
+}
+
+/** A sticky note, held by a magnet (or a flower, in Strawberry). */
 @Composable
 fun StickyNote(
     color: Color,
@@ -143,11 +165,7 @@ fun StickyNote(
         if (flowers) {
             Box(Modifier.align(Alignment.TopCenter).offset(y = (-6).dp).size(26.dp).drawBehind { flower(center, size.minDimension / 2, Color(0xFFF7B6CC)) })
         } else if (playful) {
-            Box(
-                Modifier.align(Alignment.TopCenter).offset(y = (-9).dp).rotate(-3f).size(70.dp, 20.dp)
-                    .background(Color.White.copy(alpha = 0.6f))
-                    .border(1.dp, Ink.copy(alpha = 0.15f)),
-            )
+            Box(Modifier.align(Alignment.TopCenter).offset(y = (-10).dp).size(22.dp).drawBehind { fridgeMagnet() })
         }
     }
 }
@@ -174,17 +192,17 @@ fun OnPaper(background: Color, content: @Composable () -> Unit) {
 /** Ink or the theme's text colour, whichever can be read on [background]. */
 @Composable
 fun readableOn(background: Color): Color =
-    if (background.alpha > 0.5f && background.luminance() > 0.45f) Ink else MaterialTheme.colorScheme.onSurface
+    if (background.alpha > 0.5f && background.luminance() > 0.25f) Ink else MaterialTheme.colorScheme.onSurface
 
 /** The main action on a screen, as a sticker button. */
 @Composable
 fun StickerButton(text: String, icon: ImageVector?, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.primary) {
     Row(
-        modifier.sticker(color, RoundedCornerShape(14.dp), offset = 3.dp).clickable(onClick = onClick).padding(18.dp, 13.dp),
+        modifier.sticker(color, RoundedCornerShape(14.dp), offset = 3.dp, pressable = true).clickable(onClick = onClick).padding(18.dp, 13.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        val fg = if (color == MaterialTheme.colorScheme.primary) Color.White else Ink
+        val fg = if (color == MaterialTheme.colorScheme.primary) MaterialTheme.colorScheme.onPrimary else Ink
         icon?.let { Icon(it, null, tint = fg) }
         Text(text, color = fg, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
     }

@@ -5,13 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Hearth: shopping lists, recipes and notes for your household</title>
   <meta name="description" content="Hearth runs on your Synology NAS: shared shopping lists, a recipe book you fill by photographing recipes, notes, and a list of what ran out. Your data stays at home." />
-  <meta name="theme-color" content="#4B2142" />
+  <meta name="theme-color" content="#BFDDD0" />
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <style>
     @font-face { font-family: 'Shantell'; src: url(fonts/shantell.woff2) format('woff2'); font-weight: 300 800; font-display: swap; }
     @font-face { font-family: 'Atkinson'; src: url(fonts/atkinson.woff2) format('woff2'); font-weight: 200 800; font-display: swap; }
     :root {
-      --plum: #4b2142; --paper: #fff6ee; --ink: #2b1b24; --muted: #76616b; --line: #f0ddd2; --blush: #f9e4d8;
+      --link: #a82f16; --word: #c93f22; --door: #bfddd0; --side: #f7faf8; --side-line: #9dbfb1; --ink: #20241f; --muted: #485750; --line: #9dbfb1; --wash: #e3efe9;
+      --lift: 0 1px 1px #1c3b2e33, 0 10px 22px #1c3b2e2b;
       --butter: #f7c948; --butter-soft: #fdeba8; --tomato: #ee6a4c; --tomato-soft: #fbd3c8; --radish: #f49ac1;
       --radish-soft: #fcd9e8; --orange: #f59b4c; --orange-soft: #fde0c2; --lilac: #c3a3ee; --lilac-soft: #ebdffb;
       --peach-soft: #ffe3d4; --leaf: #7cc08f;
@@ -19,70 +20,75 @@
       --body: 'Atkinson', 'Segoe UI', system-ui, sans-serif;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--paper); color: var(--ink); font: 18px/1.6 var(--body); -webkit-font-smoothing: antialiased; }
+    body { margin: 0; background: var(--door); color: var(--ink); font: 18px/1.6 var(--body); -webkit-font-smoothing: antialiased; }
     h1, h2, h3 { font-family: var(--display); line-height: 1.1; margin: 0; font-variation-settings: 'INFM' 50; }
     h2 { font-size: clamp(2rem, 4vw, 2.8rem); font-weight: 800; font-variation-settings: 'INFM' 70, 'BNCE' 30; margin-bottom: 18px; }
     h3 { font-size: 1.3rem; font-weight: 700; margin-bottom: 6px; }
     p { margin: 0 0 12px; }
-    a { color: var(--plum); font-weight: 700; }
-    code { background: var(--blush); padding: 1px 7px; border-radius: 6px; font-size: 0.9em; }
-    :focus-visible { outline: 3px solid var(--lilac); outline-offset: 3px; border-radius: 6px; }
+    a { color: var(--link); font-weight: 700; }
+    code { background: var(--wash); padding: 1px 7px; border-radius: 6px; font-size: 0.9em; overflow-wrap: anywhere; }
+    :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
     .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
     section { padding: 64px 0; }
+    section.side { background: var(--side); border-block: 3px solid var(--side-line); }
     .narrow { max-width: 70ch; }
 
     .btn {
       display: inline-flex; align-items: center; gap: 10px; padding: 14px 22px; border-radius: 14px;
-      border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); background: var(--butter); color: var(--ink);
+      border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); background: var(--word); color: #fff;
       font-weight: 800; text-decoration: none; font-size: 1.05rem; transition: transform 0.08s, box-shadow 0.08s;
     }
     .btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
-    .btn.white { background: #fff; }
-    .btn small { font-weight: 500; opacity: 0.75; }
+    .btn.white { background: #fff; color: var(--ink); }
+    .btn small { font-weight: 500; }
 
     /* Hero */
-    .hero { position: relative; overflow: hidden; background: var(--plum); color: #fff; padding: 72px 0 84px; }
+    .hero { position: relative; overflow: hidden; background: linear-gradient(100deg, #c9e4d8, #b6d7c9 60%, #aed0c2); border-bottom: 3px solid var(--side-line); padding: 72px 0 84px; }
     .hero .word {
-      font-family: var(--display); font-weight: 800; color: var(--butter); line-height: 0.85;
+      font-family: var(--display); font-weight: 800; color: var(--word); line-height: 0.85;
       font-size: clamp(5rem, 16vw, 11rem); font-variation-settings: 'INFM' 100, 'BNCE' 70; margin: 0 0 22px;
     }
     .hero p.lead { font-size: clamp(1.2rem, 2.4vw, 1.5rem); max-width: 34ch; margin-bottom: 30px; }
     .hero .ctas { display: flex; flex-wrap: wrap; gap: 16px; }
-    .hero .fine { margin-top: 22px; opacity: 0.85; font-size: 0.95rem; }
-    .hero .magnets svg { position: absolute; filter: drop-shadow(5px 6px 0 rgba(0, 0, 0, 0.25)); }
-    .hero .magnets .steam { stroke: var(--paper); }
-    @media (max-width: 760px) { .hero .magnets { display: none; } }
+    .hero .fine { margin-top: 22px; color: var(--muted); font-size: 0.95rem; }
+    .hero .magnets svg { position: absolute; filter: drop-shadow(0 5px 5px #1c3b2e55); }
+    .hero .magnets .icon { width: min(27vw, 300px); height: auto; top: 50%; right: max(5vw, calc(50vw - 500px)); translate: 0 -54%; rotate: 3deg; border-radius: 24%; filter: none; box-shadow: var(--lift), 0 18px 34px #1c3b2e33; }
+    @media (max-width: 980px) {
+      .hero { padding-top: 40px; }
+      .hero .magnets { max-width: 1080px; margin: 0 auto 26px; padding: 0 24px; }
+      .hero .magnets svg { display: none; }
+      .hero .magnets .icon { display: block; position: static; width: 104px; translate: none; }
+    }
 
     /* Screenshots */
-    .shots img { width: 100%; height: auto; border: 2px solid var(--ink); border-radius: 18px; box-shadow: 6px 6px 0 var(--blush); background: #fff; }
+    .shots img { width: 100%; height: auto; border-radius: 6px; box-shadow: var(--lift); background: #fff; }
     .shots figure { margin: 0 0 36px; }
     .shots figcaption { color: var(--muted); margin-top: 10px; }
 
     /* Features: sticky notes */
     .notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 34px 26px; margin-top: 30px; }
     .note {
-      position: relative; padding: 26px 22px 18px; border: 2px solid var(--ink); border-radius: 4px;
-      box-shadow: 4px 5px 0 rgba(43, 27, 36, 0.16); transform: rotate(-1deg);
+      position: relative; padding: 28px 22px 18px; border-radius: 4px; box-shadow: var(--lift); transform: rotate(-1deg);
     }
     .note:nth-child(2n) { transform: rotate(1deg); }
     .note:nth-child(3n) { transform: rotate(-0.4deg); }
     .note::before {
-      content: ''; position: absolute; top: -11px; left: 50%; width: 86px; height: 22px; margin-left: -43px;
-      background: rgba(255, 255, 255, 0.6); border: 1px solid rgba(43, 27, 36, 0.15); transform: rotate(-3deg);
+      --m1: #ff9d86; --m2: #d9492b; --m3: #a93218;
+      content: ''; position: absolute; top: -11px; left: 50%; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%;
+      background: radial-gradient(circle at 36% 30%, var(--m1), var(--m2) 45%, var(--m3)); box-shadow: 0 3px 4px #0005;
     }
+    .note:nth-child(3n + 2)::before { --m1: #ffe9a0; --m2: #f7c948; --m3: #c99a14; }
+    .note:nth-child(3n)::before { --m1: #b9d3ff; --m2: #4a7fd6; --m3: #2b5aa8; }
     .note p { margin: 0; }
     .butter { background: var(--butter-soft); } .tomato { background: var(--tomato-soft); } .radish { background: var(--radish-soft); }
     .orange { background: var(--orange-soft); } .lilac { background: var(--lilac-soft); } .peach { background: var(--peach-soft); }
 
     /* Steps */
-    .card { background: #fff; border: 2px solid var(--ink); border-radius: 22px; padding: 30px 32px; box-shadow: 6px 6px 0 var(--butter); }
+    .card { background: #fff; border-radius: 6px; padding: 30px 32px; box-shadow: var(--lift); }
     .card + .card { margin-top: 28px; }
-    .card.lilac-shadow { box-shadow: 6px 6px 0 var(--lilac); }
-    .card.radish-shadow { box-shadow: 6px 6px 0 var(--radish); }
-    .card.butter-shadow { box-shadow: 6px 6px 0 var(--butter); }
     .note.leaf-note { background: #cfe9d6; }
     ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 18px 0 0; display: flex; flex-direction: column; gap: 18px; }
-    ol.steps > li { counter-increment: step; display: grid; grid-template-columns: 48px 1fr; }
+    ol.steps > li { counter-increment: step; display: grid; grid-template-columns: 48px minmax(0, 1fr); }
     ol.steps > li::before {
       content: counter(step); font-family: var(--display); font-weight: 800; font-size: 1.15rem; width: 36px; height: 36px;
       border-radius: 50%; display: grid; place-items: center; background: var(--butter); border: 2px solid var(--ink);
@@ -90,11 +96,11 @@
     ol.steps > li:nth-child(3n + 2)::before { background: var(--lilac); }
     ol.steps > li:nth-child(3n)::before { background: var(--radish); }
     .path { font-weight: 700; }
-    .tip { background: var(--blush); border-radius: 12px; padding: 12px 16px; margin-top: 14px; font-size: 0.95rem; }
+    .tip { background: var(--butter-soft); border-radius: 4px; padding: 12px 16px; margin-top: 14px; font-size: 0.95rem; }
     .two { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 24px; }
     .two .card + .card { margin-top: 0; }
     @media (max-width: 820px) { .two { grid-template-columns: 1fr; } }
-    details { border-top: 2px dashed var(--line); padding: 14px 0; }
+    details { border-top: 1px solid var(--line); padding: 14px 0; }
     details summary { cursor: pointer; font-weight: 800; font-size: 1.1rem; }
     details p { margin-top: 10px; }
     footer { padding: 40px 0 60px; color: var(--muted); font-size: 0.95rem; }
@@ -104,10 +110,10 @@
 <body>
   <header class="hero">
     <div class="magnets" aria-hidden="true">
-      <svg width="120" height="120" viewBox="0 0 96 96" style="top: 50%; right: 38%; transform: rotate(-12deg)"><path stroke="#2b1b24" stroke-width="2.5" stroke-linejoin="round" fill="#f7c948" d="M18 50c0-16 14-28 30-28s30 12 30 28-14 26-30 26-30-10-30-26z"/><path stroke="#2b1b24" stroke-width="2.5" stroke-linejoin="round" fill="#7cc08f" d="M48 22c2-8 10-12 18-10-2 8-10 12-18 10z"/><path stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" d="M32 40c3-4 8-7 12-7"/></svg>
-      <svg width="150" height="150" viewBox="0 0 96 96" style="top: 12%; right: 6%; transform: rotate(16deg)"><path stroke="#2b1b24" stroke-width="2.5" stroke-linejoin="round" fill="#7cc08f" d="M64 30c2-10 10-14 16-12-2 6-8 12-16 12zM62 28c-6-8-4-16 2-20 4 6 2 14-2 20z"/><path stroke="#2b1b24" stroke-width="2.5" stroke-linejoin="round" fill="#f59b4c" d="M66 32c-4-4-12-4-18 2L18 80c-2 3 1 6 4 4l42-34c6-6 6-14 2-18z"/><path stroke="#2b1b24" stroke-width="2.5" stroke-linecap="round" fill="none" d="M44 44l6 4M36 56l5 3M30 66l4 3"/></svg>
-      <svg width="140" height="140" viewBox="0 0 96 96" style="bottom: 12%; right: 14%; transform: rotate(8deg)"><path class="steam" stroke-width="2.5" stroke-linecap="round" fill="none" d="M38 30c-4-5 4-8 0-14M50 30c-4-5 4-8 0-14M62 30c-4-5 4-8 0-14"/><path stroke="#2b1b24" stroke-width="2.5" stroke-linejoin="round" fill="#ee6a4c" d="M20 42h56v20c0 9-7 16-16 16H36c-9 0-16-7-16-16z"/><path stroke="#2b1b24" stroke-width="2.5" fill="#ee6a4c" d="M16 38h64v6H16z"/><path stroke="#2b1b24" stroke-width="2.5" stroke-linecap="round" d="M20 50h-6M76 50h6"/><path stroke="#fff6ee" stroke-width="3" stroke-linecap="round" d="M30 52v10"/></svg>
-      <svg width="80" height="80" viewBox="0 0 96 96" style="bottom: 40%; right: 36%; transform: rotate(20deg)"><path stroke="#2b1b24" stroke-width="2.5" stroke-linejoin="round" fill="#fff" d="M48 14c12 0 24 22 24 38s-11 28-24 28-24-12-24-28 12-38 24-38z"/></svg>
+      <svg class="icon" viewBox="18 18 72 72"><path fill="#ee6a4c" d="M18 18h72v72H18z"/><path fill="#f7c948" d="M30 80V55C30 39.5 40.5 29 54 29S78 39.5 78 55V80Z"/><path fill="#4b2142" d="M18 78h72v12H18z"/><path fill="#4b2142" d="M69.5 80H38.5C37.5 71 41 65 44.5 61.5C41.5 58.5 40.5 55 41 51L41.5 40.5L48.5 45.5C52 44.5 56 44.5 59.5 45.5L66.5 40.5L67 51C67.5 55 66.5 58.5 63.5 61.5C67 65 69.5 70.5 69.6 75.4C72.9 75.4 73.4 71.6 70.6 69.4A2.4 2.4 0 0 1 73.5 65.6C79.8 70.4 78 80 69.5 80Z"/></svg>
+      <svg width="96" height="96" viewBox="0 0 96 96" style="bottom: 5%; right: max(25vw, calc(50vw - 215px)); transform: rotate(-12deg)"><path stroke="#20241f" stroke-width="2.5" stroke-linejoin="round" fill="#f7c948" d="M18 50c0-16 14-28 30-28s30 12 30 28-14 26-30 26-30-10-30-26z"/><path stroke="#20241f" stroke-width="2.5" stroke-linejoin="round" fill="#7cc08f" d="M48 22c2-8 10-12 18-10-2 8-10 12-18 10z"/><path stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" d="M32 40c3-4 8-7 12-7"/></svg>
+      <svg width="112" height="112" viewBox="0 0 96 96" style="top: 5%; right: max(2vw, calc(50vw - 590px)); transform: rotate(16deg)"><path stroke="#20241f" stroke-width="2.5" stroke-linejoin="round" fill="#7cc08f" d="M64 30c2-10 10-14 16-12-2 6-8 12-16 12zM62 28c-6-8-4-16 2-20 4 6 2 14-2 20z"/><path stroke="#20241f" stroke-width="2.5" stroke-linejoin="round" fill="#f59b4c" d="M66 32c-4-4-12-4-18 2L18 80c-2 3 1 6 4 4l42-34c6-6 6-14 2-18z"/><path stroke="#20241f" stroke-width="2.5" stroke-linecap="round" fill="none" d="M44 44l6 4M36 56l5 3M30 66l4 3"/></svg>
+      <svg width="64" height="64" viewBox="0 0 96 96" style="bottom: 8%; right: max(3vw, calc(50vw - 560px)); transform: rotate(20deg)"><path stroke="#20241f" stroke-width="2.5" stroke-linejoin="round" fill="#fff" d="M48 14c12 0 24 22 24 38s-11 28-24 28-24-12-24-28 12-38 24-38z"/></svg>
     </div>
     <div class="wrap">
       <h1 class="word">hearth</h1>
@@ -147,8 +153,8 @@
         </div>
         <div class="shots">
           <figure>
-            <img src="cats.png" alt="The Haku &amp; Milo page: both cats in pixel art with their mood, the week's quests with progress bars, and the leaderboard" loading="lazy" />
-            <figcaption>How the cats are doing, the week's quests and who's ahead.</figcaption>
+            <img src="cats.png" alt="The Haku &amp; Milo page: both cats in pixel art with their mood, the paw points to spend, and the outfits in their shop" loading="lazy" />
+            <figcaption>How the cats are doing, and what your paw points can buy them.</figcaption>
           </figure>
           <figure>
             <img src="tv.png" alt="The same on a TV, as a page in PiDash" loading="lazy" />
@@ -161,19 +167,19 @@
     <section class="shots" style="padding-top: 0">
       <div class="wrap">
         <h2>Have a look</h2>
-        <p class="narrow">Everyone picks their own look: <strong>Fridge door</strong> (warm and playful), <strong>Ledger</strong> (calm and neutral, numbers first) or <strong>Strawberry milkshake</strong> (soft pastels and flowers).</p>
+        <p class="narrow">Everyone picks their own look: <strong>Fridge door</strong> (mint enamel, paper and magnets), <strong>Ledger</strong> (calm and neutral, numbers first) or <strong>Strawberry milkshake</strong> (soft pastels and flowers).</p>
         <figure>
           <img src="web.png" alt="Hearth in a browser, in its three looks: a shopping list, the Haku and Milo page, notes and a recipe" loading="lazy" />
           <figcaption>In the browser on your PC.</figcaption>
         </figure>
         <figure>
-          <img src="android.png" alt="Hearth on Android: sign-in, lists, a shopping list, recipes, a recipe, ran out, notes and the household page" loading="lazy" />
+          <img src="android.png" alt="Hearth on Android in its three looks: the shopping lists and the Haku and Milo page" loading="lazy" />
           <figcaption>On an Android phone.</figcaption>
         </figure>
       </div>
     </section>
 
-    <section id="install" style="background: var(--blush)">
+    <section id="install" class="side">
       <div class="wrap">
         <h2>Install it on your Synology</h2>
         <p class="narrow">Hearth installs like any other package, without Docker. You need DSM 7.0 or later; it works on Intel/AMD and ARM models.</p>
@@ -191,7 +197,7 @@
         </div>
 
         <div class="two">
-          <div class="card lilac-shadow">
+          <div class="card">
             <h3>On your phone</h3>
             <ol class="steps">
               <li><div>Download <a href="download/hearth.apk" download>hearth.apk</a> on the phone and open it. Android asks you to allow installing apps from your browser; allow it.</div></li>
@@ -199,7 +205,7 @@
               <li><div>Sign in with the account you made, or create one.</div></li>
             </ol>
           </div>
-          <div class="card radish-shadow">
+          <div class="card">
             <h3>The admin page</h3>
             <p>Go to <code>http://&lt;your-nas&gt;:8090/_/</code> and sign in with the admin email and password from the installer. There you can:</p>
             <ul>
@@ -215,7 +221,7 @@
     <section id="away">
       <div class="wrap narrow">
         <h2>Using it away from home</h2>
-        <div class="card butter-shadow">
+        <div class="card">
           <h3>With QuickConnect</h3>
           <p>If QuickConnect is on for your NAS (<span class="path">Control Panel, External Access, QuickConnect</span>), enter its <strong>QuickConnect ID</strong> as the server in the Android app. The app asks QuickConnect where the NAS is and connects directly at home and through Synology's relay when you're out, finding the way again as you come and go. In a browser, open <code>https://quickconnect.to/&lt;your ID&gt;</code> and add <code>/hearth</code> to the address it ends up at.</p>
           <p class="tip">The relay can be slow. If you use Hearth away from home a lot, one of the two ways below is quicker.</p>
@@ -233,14 +239,14 @@
           <p class="tip">Once your household has joined, stop new sign-ups on the admin page (Collections, settings), so nobody else can create an account on your server.</p>
         </div>
 
-        <div class="card lilac-shadow">
+        <div class="card">
           <h3>Option 2: Tailscale (no router settings)</h3>
           <p>A private network between your own devices. Install <strong>Tailscale</strong> from Package Center and sign in, then install the Tailscale app on each phone with the same account. Use the NAS's Tailscale address, for example <code>100.101.102.103:8090</code>, as the server address. Nothing is exposed to the internet.</p>
         </div>
       </div>
     </section>
 
-    <section style="background: var(--blush)">
+    <section class="side">
       <div class="wrap narrow">
         <h2>Good to know</h2>
         <details>

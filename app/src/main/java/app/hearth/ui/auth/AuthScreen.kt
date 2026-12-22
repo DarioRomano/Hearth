@@ -12,6 +12,7 @@ import app.hearth.R
 import app.hearth.ui.common.Doodle
 import app.hearth.ui.common.Magnet
 import app.hearth.ui.common.sticker
+import app.hearth.ui.theme.LocalHearthStyle
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -89,19 +90,21 @@ fun AuthScreen() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            // On the fridge door the name is written on paper; in the other looks, on the main colour.
+            val paper = LocalHearthStyle.current.magnets
             Box(
                 Modifier.fillMaxWidth().height(250.dp)
-                    .sticker(MaterialTheme.colorScheme.primary, RoundedCornerShape(28.dp), offset = 5.dp),
+                    .sticker(if (paper) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.primary, RoundedCornerShape(28.dp), offset = 5.dp),
             ) {
                 Doodle(R.drawable.doodle_lemon, 70.dp, Modifier.offset(24.dp, 20.dp).rotate(-12f))
                 Doodle(R.drawable.doodle_carrot, 84.dp, Modifier.align(Alignment.TopEnd).offset((-20).dp, 14.dp).rotate(14f))
                 Doodle(R.drawable.doodle_egg, 46.dp, Modifier.align(Alignment.TopCenter).offset(y = 12.dp).rotate(18f))
                 Doodle(R.drawable.doodle_pot, 72.dp, Modifier.align(Alignment.CenterEnd).offset((-16).dp, 30.dp).rotate(8f))
                 Column(Modifier.align(Alignment.BottomStart).padding(22.dp)) {
-                    Text("hearth", style = MaterialTheme.typography.displayLarge, color = Magnet.Butter.strong)
+                    Text("hearth", style = MaterialTheme.typography.displayLarge, color = if (paper) MaterialTheme.colorScheme.primary else Magnet.Butter.strong)
                     Text(
                         "Recipes, shopping lists and notes for everyone you cook and shop with.",
-                        style = MaterialTheme.typography.bodyLarge, color = Color.White,
+                        style = MaterialTheme.typography.bodyLarge, color = if (paper) MaterialTheme.colorScheme.onSurface else Color.White,
                     )
                 }
             }

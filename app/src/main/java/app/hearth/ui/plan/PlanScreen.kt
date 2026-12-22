@@ -345,6 +345,7 @@ private fun DayCard(
     Column(
         Modifier.fillMaxWidth()
             .sticker(MaterialTheme.colorScheme.surfaceContainerLowest, shadow = if (today) Leaf else null, offset = 3.dp)
+            .then(if (today && LocalHearthStyle.current.magnets) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(6.dp)) else Modifier)
             .padding(14.dp)
             .alpha(if (past) 0.75f else 1f),
         verticalArrangement = Arrangement.spacedBy(8.dp),

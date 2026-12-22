@@ -8,7 +8,7 @@ Hearth runs on your own NAS. One small container holds the database and serves
 a web app for your PC; the Android app talks to the same server. Your data
 stays at home.
 
-![The web app: sign-in, a shopping list, recipes, a recipe, notes and the ran-out list](docs/screenshots/web.png)
+![The web app: a shopping list in all three looks, Haku and Milo's page, notes and a recipe](docs/screenshots/web.png)
 
 ![The Android app](docs/screenshots/android.png)
 
