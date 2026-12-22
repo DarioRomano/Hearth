@@ -192,7 +192,7 @@ fun OnPaper(background: Color, content: @Composable () -> Unit) {
 /** Ink or the theme's text colour, whichever can be read on [background]. */
 @Composable
 fun readableOn(background: Color): Color =
-    if (background.alpha > 0.5f && background.luminance() > 0.45f) Ink else MaterialTheme.colorScheme.onSurface
+    if (background.alpha > 0.5f && background.luminance() > 0.25f) Ink else MaterialTheme.colorScheme.onSurface
 
 /** The main action on a screen, as a sticker button. */
 @Composable

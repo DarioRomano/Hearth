@@ -962,3 +962,7 @@ button.device-main:active { transform: translate(2px, 2px); box-shadow: 1px 1px 
 [data-dark] .cal-day[aria-pressed='true'] { border-color: var(--ink); }
 [data-dark] .check { border-color: #8fab9d; }
 [data-dark] .ran-out .check { border-color: #20241f; }
+@media (max-width: 380px) {
+  [data-theme='fridge'] .page-head { gap: 4px; }
+  [data-theme='fridge'] .page-head .btn { padding-inline: 10px; }
+}

@@ -170,6 +170,7 @@ fun HouseholdScreen(onBack: () -> Unit = {}) {
                         androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
                             Text(
                                 h?.inviteCode.orEmpty(),
+                                color = app.hearth.ui.common.readableOn(app.hearth.ui.common.Magnet.Butter.strong),
                                 style = MaterialTheme.typography.headlineMedium,
                                 letterSpacing = androidx.compose.ui.unit.TextUnit(3f, androidx.compose.ui.unit.TextUnitType.Sp),
                                 modifier = Modifier.rotate(-2f)
