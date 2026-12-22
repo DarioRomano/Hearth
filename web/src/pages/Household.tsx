@@ -5,7 +5,7 @@ import { hearth, pb, type Household, type User } from '../lib/pb';
 import { useRecord, useRecords, useUser } from '../lib/hooks';
 import { useServerConfig } from '../App';
 import { copyText, useAction } from '../ui';
-import { THEMES, applyTheme } from '../theme';
+import { THEMES, applyTheme, chooseDark, darkChoice, type Dark } from '../theme';
 import { useGame } from '../lib/game';
 import { magnet } from '../doodles';
 
@@ -16,6 +16,7 @@ export function HouseholdPage() {
   const household = useRecord<Household>('households', user.household);
   const { records: members } = useRecords<User>('users', `household = "${user.household}"`, 'name');
   const [name, setName] = useState<string | null>(null);
+  const [dark, setDark] = useState(darkChoice);
   const [myName, setMyName] = useState<string | null>(null);
   if (!household) return null;
 
@@ -82,6 +83,16 @@ export function HouseholdPage() {
               </button>
             ))}
           </div>
+          {(user.theme || 'fridge') === 'fridge' && (
+            <label className="row" style={{ flexWrap: 'wrap' }}>
+              <span className="grow">Dark mode<br /><span className="small muted">In this browser.</span></span>
+              <select className="field" style={{ width: 'auto' }} value={dark} onChange={(e) => { const d = e.target.value as Dark; setDark(d); chooseDark(d); }}>
+                <option value="device">Like this device</option>
+                <option value="always">Always</option>
+                <option value="never">Never</option>
+              </select>
+            </label>
+          )}
           <label className="toggle">
             <input type="checkbox" className="check" checked={!user.hide_pets}
               onChange={(e) => act(() => pb.collection('users').update(user.id, { hide_pets: !e.target.checked }))} />

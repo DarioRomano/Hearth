@@ -150,3 +150,41 @@ func TestGarageDoorIsReadOnly(t *testing.T) {
 		t.Errorf("services called: %v", got)
 	}
 }
+
+// Rooms and order are the household's own; nobody else's devices move.
+func TestDeviceRoomsAndOrder(t *testing.T) {
+	ha, _ := fakeHA(t)
+	t.Setenv("HEARTH_HA_URL", ha.URL)
+	t.Setenv("HEARTH_HA_TOKEN", "secret-token")
+	hass.forget()
+	srv := server(t, nil, Config{AllowSignup: true})
+	alice := signUp(t, srv.URL, "Alice")
+	alice.must(200, "POST", "/api/hearth/household", map[string]any{"name": "Home"})
+	var ids []string
+	for _, en := range []string{"light.sofa", "climate.hall", "cover.blinds"} {
+		ids = append(ids, alice.must(200, "POST", "/api/hearth/home/devices", map[string]any{"entity": en})["id"].(string))
+	}
+	alice.must(200, "PATCH", "/api/collections/devices/records/"+ids[0], map[string]any{"room": "Living room"})
+	// The last isn't named (added on another phone meanwhile): it goes to the end. Unknown ids are nobody's.
+	alice.must(204, "POST", "/api/hearth/home/order", map[string]any{"ids": []string{ids[1], "nosuchdevice000", ids[0]}})
+	look := func() (out []string) {
+		var home struct{ Devices []Device }
+		alice.getJSON("/api/hearth/home", &home)
+		for _, d := range home.Devices {
+			out = append(out, d.Entity+"@"+d.Room)
+		}
+		return
+	}
+	if got := strings.Join(look(), " "); got != "climate.hall@ light.sofa@Living room cover.blinds@" {
+		t.Errorf("order %s", got)
+	}
+	// A new one after a removal still goes last.
+	alice.must(204, "DELETE", "/api/collections/devices/records/"+ids[1], nil)
+	alice.must(200, "POST", "/api/hearth/home/devices", map[string]any{"entity": "person.sam"})
+	if got := look(); got[len(got)-1] != "person.sam@" {
+		t.Errorf("after adding %v", got)
+	}
+	mallory := signUp(t, srv.URL, "Mallory")
+	mallory.must(200, "POST", "/api/hearth/household", map[string]any{"name": "Elsewhere"})
+	mallory.must(404, "POST", "/api/hearth/home/order", map[string]any{"ids": ids})
+}

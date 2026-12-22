@@ -36,7 +36,7 @@ data class EventDraft(
     val icon: String = "",
     /** The last day it repeats on; null: keeps going. */
     val until: LocalDate? = null,
-) {
+) : java.io.Serializable { // kept while the phone rotates
     /** Another first day: a stay of several days stays as long. */
     fun movedTo(to: LocalDate) = copy(day = to, endDay = if (allDay) endDay?.plusDays(java.time.temporal.ChronoUnit.DAYS.between(day, to)) else null)
 

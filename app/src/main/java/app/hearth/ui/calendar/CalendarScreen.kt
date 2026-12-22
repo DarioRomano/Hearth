@@ -281,7 +281,8 @@ private fun Entry(o: Occurrence, onOpen: (Occurrence) -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EventDialog(start: EventDraft, members: Map<String, String>, onSave: (EventDraft) -> Unit, onDelete: (EventDraft) -> Unit, onDismiss: () -> Unit) {
-    var d by remember(start) { mutableStateOf(start) }
+    // Survives turning the phone; and a tap beside the form doesn't throw it away.
+    var d by rememberSaveable(start) { mutableStateOf(start) }
     var askDelete by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val dateText = { x: LocalDate -> x.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) }
@@ -290,7 +291,7 @@ private fun EventDialog(start: EventDraft, members: Map<String, String>, onSave:
     fun pickTime(from: LocalTime, then: (LocalTime) -> Unit) =
         TimePickerDialog(context, { _, h, min -> then(LocalTime.of(h, min)) }, from.hour, from.minute, true).show()
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
         Column(
             Modifier.fillMaxWidth(0.94f).sticker(MaterialTheme.colorScheme.surface, offset = 4.dp)
                 .verticalScroll(rememberScrollState()).padding(18.dp),

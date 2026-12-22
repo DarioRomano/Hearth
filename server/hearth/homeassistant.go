@@ -78,6 +78,25 @@ func init() {
 	}, "1766649600_hearth_homeassistant.go")
 }
 
+// Rooms: devices are shown under the room someone gave them.
+func init() {
+	migrations.Register(func(app core.App) error {
+		c, err := app.FindCollectionByNameOrId("devices")
+		if err != nil {
+			return err
+		}
+		c.Fields.Add(&core.TextField{Name: "room", Max: 60})
+		return app.Save(c)
+	}, func(app core.App) error {
+		c, err := app.FindCollectionByNameOrId("devices")
+		if err != nil {
+			return nil
+		}
+		c.Fields.RemoveByName("room")
+		return app.Save(c)
+	}, "1766822400_hearth_rooms.go")
+}
+
 // What each kind of thing can do. Kinds not listed here can't be added at all.
 var haKinds = map[string]struct {
 	service string // what a tap does; "" shows a reading only
@@ -139,6 +158,7 @@ type Device struct {
 	Action    string   `json:"action,omitempty"` // "toggle", "run" or "" (a reading)
 	Target    *float64 `json:"target,omitempty"` // a thermostat's set temperature
 	Step      float64  `json:"step,omitempty"`
+	Room      string   `json:"room,omitempty"`
 }
 
 func describe(s haState, name, icon string) Device {
@@ -372,7 +392,7 @@ func registerHome(auth *router.RouterGroup[*core.RequestEvent]) {
 				s = haState{EntityID: r.GetString("entity"), State: "unavailable"}
 			}
 			d := describe(s, r.GetString("name"), r.GetString("icon"))
-			d.ID = r.Id
+			d.ID, d.Room = r.Id, r.GetString("room")
 			out = append(out, d)
 		}
 		return e.JSON(http.StatusOK, map[string]any{"enabled": true, "devices": out})
@@ -416,7 +436,10 @@ func registerHome(auth *router.RouterGroup[*core.RequestEvent]) {
 		if err != nil {
 			return err
 		}
-		n, _ := e.App.CountRecords("devices", dbx.HashExp{"household": hid})
+		n := 0 // after the last one
+		if last, err := e.App.FindRecordsByFilter("devices", "household = {:h}", "-position", 1, 0, dbx.Params{"h": hid}); err == nil && len(last) > 0 {
+			n = last[0].GetInt("position") + 1
+		}
 		r := core.NewRecord(col)
 		r.Set("household", hid)
 		r.Set("entity", body.Entity)
@@ -425,6 +448,46 @@ func registerHome(auth *router.RouterGroup[*core.RequestEvent]) {
 			return e.BadRequestError("Couldn't add it (is it there already?).", err)
 		}
 		return e.JSON(http.StatusOK, r)
+	})
+
+	// Puts the household's devices in order: all their ids, first to last.
+	auth.POST("/home/order", func(e *core.RequestEvent) error {
+		hid, err := household(e)
+		if err != nil {
+			return err
+		}
+		var body struct {
+			IDs []string `json:"ids"`
+		}
+		_ = e.BindBody(&body)
+		place := map[string]int{}
+		for i, id := range body.IDs {
+			place[id] = i
+		}
+		records, err := e.App.FindRecordsByFilter("devices", "household = {:h}", "position", 0, 0, dbx.Params{"h": hid})
+		if err != nil {
+			return e.InternalServerError("Couldn't read the devices.", err)
+		}
+		err = e.App.RunInTransaction(func(tx core.App) error {
+			for i, r := range records {
+				at, ok := place[r.Id]
+				if !ok {
+					at = len(body.IDs) + i // added meanwhile by someone else: at the end
+				}
+				if r.GetInt("position") == at {
+					continue
+				}
+				r.Set("position", at)
+				if err := tx.Save(r); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return e.InternalServerError("Couldn't save the order.", err)
+		}
+		return e.NoContent(http.StatusNoContent)
 	})
 
 	// A tap: switches it, runs it, or (a thermostat) turns it up or down.

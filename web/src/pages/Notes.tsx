@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useBlocker, useNavigate, useParams } from 'react-router';
 import { Copy, Lock, Pin, PinOff, Plus, Trash2 } from 'lucide-react';
 import { pb, relativeTime, type Note } from '../lib/pb';
 import { useRecord, useRecords, useUser } from '../lib/hooks';
@@ -57,12 +57,28 @@ function NoteEditor({ note }: { note?: Note }) {
   const isOwner = !note || note.owner === user.id;
   const dirty = !note || title !== note.title || body !== note.body || shared !== note.shared || pinned !== note.pinned;
 
+  // Leaving with something unsaved asks first; saving, deleting and "Discard changes" don't.
+  const leaving = useRef(false);
+  const unsaved = note ? dirty : !!(title.trim() || body.trim());
+  const blocker = useBlocker(() => unsaved && !leaving.current);
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return;
+    if (confirm('Leave without saving this note?')) { leaving.current = true; blocker.proceed(); } else blocker.reset();
+  }, [blocker]);
+  useEffect(() => {
+    if (!unsaved) return;
+    const ask = (e: BeforeUnloadEvent) => { if (!leaving.current) e.preventDefault(); };
+    window.addEventListener('beforeunload', ask);
+    return () => window.removeEventListener('beforeunload', ask);
+  }, [unsaved]);
+  const leave = () => { leaving.current = true; navigate('/notes'); };
+
   async function save() {
     const fields = { title: title.trim(), body, pinned, ...(isOwner ? { shared } : {}) };
     const ok = await act(() => (note
       ? pb.collection('notes').update(note.id, fields)
       : pb.collection('notes').create({ ...fields, household: user.household, owner: user.id })), 'Note saved');
-    if (ok) navigate('/notes');
+    if (ok) leave();
   }
 
   return (
@@ -75,7 +91,7 @@ function NoteEditor({ note }: { note?: Note }) {
           onClick={() => act(() => copyText([title, body].filter(Boolean).join('\n\n')), 'Note copied')}><Copy size={18} /></button>
         {note && (
           <button className="btn bare" aria-label="Delete note" title="Delete note" onClick={async () => {
-            if (confirm('Delete this note?') && await act(() => pb.collection('notes').delete(note.id))) navigate('/notes');
+            if (confirm('Delete this note?') && await act(() => pb.collection('notes').delete(note.id))) leave();
           }}><Trash2 size={18} /></button>
         )}
       </div>
@@ -85,7 +101,7 @@ function NoteEditor({ note }: { note?: Note }) {
         <SharedToggle shared={shared} onChange={setShared} disabled={!isOwner} />
         {note && <p className="small muted">Last changed {relativeTime(note.updated)}</p>}
         <div className="row" style={{ justifyContent: 'flex-end' }}>
-          <button className="btn quiet" onClick={() => navigate('/notes')}>{!note ? 'Cancel' : dirty ? 'Discard changes' : 'Back to notes'}</button>
+          <button className="btn quiet" onClick={leave}>{!note ? 'Cancel' : dirty ? 'Discard changes' : 'Back to notes'}</button>
           <button className="btn" onClick={save} disabled={!dirty || (!title.trim() && !body.trim())}>Save note</button>
         </div>
       </div>

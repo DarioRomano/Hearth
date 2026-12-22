@@ -55,6 +55,7 @@ stays at home.
   sensor readings as big tiles in Hearth, so nobody needs the Home Assistant
   app. Tap to switch, ± for the heating, long-press to rename. See
   [Home Assistant](#home-assistant).
+  Put devices in rooms and arrange them the way you use them.
 - **Notes.** Shared or private, pinnable.
 - **Recipes.** Search by text (title, ingredients, description) and filter by
   tags. On a recipe, tick the ingredients you need and add them to a list.
@@ -170,6 +171,9 @@ Each person picks a look under **Household → Look**, on the web and on Android
 - **Fridge door**: warm and playful, aubergine and butter yellow, sticky notes.
 - **Ledger**: calm and neutral, numbers first, no tilt or decoration.
 - **Strawberry milkshake**: soft pastels, flowers and stitched edges.
+
+The Fridge door also has a dark version. It follows the phone or computer; in
+the web app, Household → Look can turn it always on or off for that browser.
 
 ## Install on a Synology NAS
 

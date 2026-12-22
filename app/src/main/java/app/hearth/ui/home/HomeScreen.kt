@@ -20,7 +20,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Pets
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -56,6 +61,9 @@ import androidx.lifecycle.viewModelScope
 import app.hearth.AppContainer
 import app.hearth.data.Device
 import app.hearth.data.HomeState
+import app.hearth.data.byRoom
+import app.hearth.data.moveDevice
+import app.hearth.data.moveRoom
 import app.hearth.ui.common.HearthViewModel
 import app.hearth.ui.common.MessageEffect
 import app.hearth.ui.common.OnPaper
@@ -81,13 +89,14 @@ class HomeViewModel(private val c: AppContainer) : HearthViewModel() {
     }
     fun loadAvailable() = launchSafely { available.value = c.home.available() }
     fun add(d: Device) = launchSafely { c.home.add(d.entity); say("Added ${d.name}") }
-    fun rename(d: Device, name: String, icon: String) = launchSafely { c.home.rename(d, name, icon) }
+    fun change(d: Device, name: String, icon: String, room: String) = launchSafely { c.home.change(d, name, icon, room) }
+    fun order(ids: List<String>) = launchSafely { c.home.order(ids) }
     fun remove(d: Device) = launchSafely {
         c.home.remove(d)
         sayWithUndo("Removed ${d.name}") {
             launchSafely {
                 val again = c.home.add(d.entity)
-                c.home.rename(d.copy(id = again), d.name, d.icon)
+                c.home.change(d.copy(id = again), d.name, d.icon, d.room)
             }
         }
     }
@@ -107,6 +116,7 @@ fun HomeScreen(onNotes: () -> Unit, onCats: () -> Unit, onHousehold: () -> Unit)
     MessageEffect(vm, snackbar)
     var adding by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Device?>(null) }
+    var arranging by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(topBar = { TopAppBar(title = { Text("Home") }) }, snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 120.dp),
@@ -124,6 +134,7 @@ fun HomeScreen(onNotes: () -> Unit, onCats: () -> Unit, onHousehold: () -> Unit)
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Devices", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                        if (h.devices.size > 1) TextButton(onClick = { arranging = !arranging }) { Text(if (arranging) "Done" else "Arrange") }
                         TextButton(onClick = { adding = true; vm.loadAvailable() }) { Icon(Icons.Outlined.Add, null); Text("Add") }
                     }
                 }
@@ -131,18 +142,43 @@ fun HomeScreen(onNotes: () -> Unit, onCats: () -> Unit, onHousehold: () -> Unit)
                 if (h.devices.isEmpty() && h.error == null) {
                     item { Text("Add the lights, sensors and switches your household uses.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
-                item {
+                if (arranging) item {
+                    Text("Move devices and rooms with the arrows; hold a device to put it in a room.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                val rooms = byRoom(h.devices)
+                rooms.forEachIndexed { n, (room, devices) ->
+                if (rooms.size > 1 || room.isNotEmpty()) item(key = "room-$room") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(room.ifEmpty { "Other" }, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        if (arranging && room.isNotEmpty()) {
+                            Arrow(Icons.Outlined.KeyboardArrowUp, "$room up", n > 0) { vm.order(moveRoom(h.devices, room, -1)) }
+                            Arrow(Icons.Outlined.KeyboardArrowDown, "$room down", !rooms.getOrNull(n + 1)?.first.isNullOrEmpty()) { vm.order(moveRoom(h.devices, room, 1)) }
+                        }
+                    }
+                }
+                item(key = "devices-$room") {
                     // Two tiles a row on a phone, more on a tablet, filling the width.
                     androidx.compose.foundation.layout.BoxWithConstraints {
                         val columns = maxOf(2, (maxWidth / 170.dp).toInt())
                         // A hair under the exact share, so pixel rounding never pushes the last tile onto the next row.
                         val width = (maxWidth - 10.dp * (columns - 1)) / columns - 1.dp
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = columns) {
-                            h.devices.forEach { d ->
-                                DeviceTile(d, busy == d.id, width, onTap = { vm.tap(d) }, onChange = { vm.tap(d, it) }, onEdit = { editing = d })
+                            devices.forEachIndexed { at, d ->
+                                if (arranging) {
+                                    // The tile only as a picture: moving things shouldn't switch the light.
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        DeviceTile(d.copy(action = null, target = null), false, width, onTap = {}, onChange = {}, onEdit = { editing = d })
+                                        Row {
+                                            Arrow(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "${d.name} earlier", at > 0) { vm.order(moveDevice(h.devices, d.id, -1)) }
+                                            Arrow(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "${d.name} later", at < devices.lastIndex) { vm.order(moveDevice(h.devices, d.id, 1)) }
+                                        }
+                                    }
+                                } else DeviceTile(d, busy == d.id, width, onTap = { vm.tap(d) }, onChange = { vm.tap(d, it) }, onEdit = { editing = d })
                             }
                         }
                     }
+                }
                 }
             }
             if (h != null && !h.enabled) {
@@ -157,7 +193,7 @@ fun HomeScreen(onNotes: () -> Unit, onCats: () -> Unit, onHousehold: () -> Unit)
         }
     }
     if (adding) AddDevices(vm, have = home?.devices.orEmpty(), onDismiss = { adding = false })
-    editing?.let { d -> EditDevice(d, onSave = { n, i -> vm.rename(d, n, i); editing = null }, onRemove = { vm.remove(d); editing = null }, onDismiss = { editing = null }) }
+    editing?.let { d -> EditDevice(d, rooms = byRoom(home?.devices.orEmpty()).map { it.first }.filter { it.isNotEmpty() }, onSave = { n, i, r -> vm.change(d, n, i, r); editing = null }, onRemove = { vm.remove(d); editing = null }, onDismiss = { editing = null }) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -236,9 +272,15 @@ private fun AddDevices(vm: HomeViewModel, have: List<Device>, onDismiss: () -> U
 }
 
 @Composable
-private fun EditDevice(d: Device, onSave: (String, String) -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
+private fun Arrow(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) =
+    IconButton(onClick = onClick, enabled = enabled) { Icon(icon, label) }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EditDevice(d: Device, rooms: List<String>, onSave: (String, String, String) -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(d.name) }
     var icon by rememberSaveable { mutableStateOf(d.icon) }
+    var room by rememberSaveable { mutableStateOf(d.room) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("${d.icon} ${d.name}") },
@@ -246,10 +288,14 @@ private fun EditDevice(d: Device, onSave: (String, String) -> Unit, onRemove: ()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
                 OutlinedTextField(icon, { icon = it.take(8) }, label = { Text("Emoji") }, singleLine = true)
+                OutlinedTextField(room, { room = it.take(60) }, label = { Text("Room") }, singleLine = true, placeholder = { Text("Kitchen, upstairs…") })
+                if (rooms.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    rooms.forEach { FilterChip(selected = room == it, onClick = { room = if (room == it) "" else it }, label = { Text(it) }) }
+                }
                 Text(d.entity, style = MaterialTheme.typography.bodySmall)
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(name, icon) }) { Text("Save") } },
+        confirmButton = { TextButton(onClick = { onSave(name, icon, room) }) { Text("Save") } },
         dismissButton = {
             Row {
                 TextButton(onClick = onRemove) { Text("Remove", color = MaterialTheme.colorScheme.error) }
