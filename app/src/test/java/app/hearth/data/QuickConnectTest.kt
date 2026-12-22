@@ -12,6 +12,7 @@ import kotlinx.serialization.json.JsonObject
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -189,5 +190,23 @@ class QuickConnectTest {
         pb.setServer("127.0.0.1:$dsm/hearth")
         assertEquals("", store.quickConnectId)
         assertEquals("http://127.0.0.1:$dsm/hearth", store.serverUrl)
+    }
+
+    @Test fun `knows when the phone is at home`() = runBlocking {
+        val hearth = serve(mapOf("/api/hearth/config" to hearthConfig))
+        val other = serve(emptyMap())
+        val control = serve(mapOf("/Serv.php" to info(httpPort = 1, httpsPort = 1)))
+        val none = qc(control)
+        assertTrue(none.atHome("http://127.0.0.1:$hearth", ""))
+        assertFalse("something else at that address", none.atHome("http://127.0.0.1:$other", ""))
+        assertFalse(none.atHome("", ""))
+        // Still on the relay's address from before, but the NAS answers at home.
+        assertTrue(qc(control, hearthPort = hearth).atHome("https://relay.invalid/hearth", "myhome"))
+        assertFalse(none.atHome("https://relay.invalid/hearth", "myhome"))
+    }
+
+    @Test fun `tells home addresses from others`() {
+        for (home in listOf("192.168.1.20", "10.0.0.5", "172.16.3.4", "fd12:3456::1")) assertTrue(home, QuickConnect.onHomeNetwork(home))
+        for (away in listOf("8.8.8.8", "100.101.102.103", "2001:4860:4860::8888")) assertFalse(away, QuickConnect.onHomeNetwork(away))
     }
 }

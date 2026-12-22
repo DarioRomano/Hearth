@@ -110,6 +110,9 @@ dependencies {
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
 
+    // The app updating itself in the background, at home.
+    implementation(libs.androidx.work.runtime)
+
     debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.junit)

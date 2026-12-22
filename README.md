@@ -363,6 +363,15 @@ file the release lists, and opens Android's installer. The first time, Android
 asks you to let Hearth install updates. Android only installs it over your app
 if it is signed with the same key, so nothing else can be slipped in.
 
+On Android 12 and later the app also **updates itself at home**, with nothing to
+tap. Every couple of hours, when the phone is on Wi-Fi and Hearth answers at an
+address on your home network, it looks for a new version and installs it, as long
+as nobody has used the app for three hours. Allow it once: tap **Update** on the
+banner, or **Allow updates** under Household → App updates, where you can also
+turn it off. The phone fetches the update from GitHub, not from the NAS. If the
+app reaches your NAS by a Tailscale or public address, it can't tell that it's at
+home, so the banner stays the way to update.
+
 ## Other NAS: Docker
 
 On any NAS or always-on computer with Docker (QNAP, Unraid, TrueNAS, Linux, or
