@@ -1,20 +1,22 @@
 /*
  * Hearth: the household fridge door.
- * Aubergine holds it together; fridge-magnet colours (butter, tomato, radish,
- * lilac, peach, orange) are for things people stick up: notes, recipes, tags,
- * what ran out. Headings are hand-lettered (Shantell Sans); body text stays
+ * The page is the door, in mint enamel; lists and days are white paper on it,
+ * held by round magnets. Tomato is for the main thing to press; the magnet
+ * colours (butter, tomato, radish, lilac, peach, orange) are for things people
+ * stick up: notes, recipes, tags, what ran out. Ink outlines are kept for what
+ * can be pressed. Headings are hand-lettered (Shantell Sans); body text stays
  * plain and legible (Atkinson Hyperlegible).
  */
 :root {
-  --plum: #4b2142;
-  --plum-deep: #3a1833;
-  --paper: #fff6ee;
+  --plum: #c93f22; /* the main colour, in every theme; here it's tomato */
+  --plum-deep: #ad3219;
+  --paper: #bfddd0;
   --surface: #ffffff;
-  --ink: #2b1b24;
-  --muted: #76616b;
-  --line: #f0ddd2;
-  --blush: #f9e4d8;
-  --danger: #c4372e;
+  --ink: #20241f;
+  --muted: #485750;
+  --line: #d3e0da;
+  --blush: #e3efe9;
+  --danger: #a82a1c;
   --leaf: #7cc08f;
 
   --butter: #f7c948;  --butter-soft: #fdeba8;
@@ -317,7 +319,7 @@ input[type='radio'].check { border-radius: 50%; }
 
 dialog { background: var(--surface); color: var(--ink); border: 2px solid var(--edge); border-radius: var(--radius-l); padding: 26px; width: min(440px, 92vw); box-shadow: 8px 8px 0 var(--edge); }
 dialog[open] { animation: drop 0.22s ease; }
-dialog::backdrop { background: rgba(43, 27, 36, 0.4); }
+dialog::backdrop { background: rgba(20, 32, 26, 0.45); }
 @keyframes drop { from { transform: translateY(-14px) rotate(-1deg); opacity: 0; } to { transform: none; opacity: 1; } }
 .toast {
   position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff;
@@ -689,7 +691,7 @@ dialog::backdrop { background: rgba(43, 27, 36, 0.4); }
 .paw-earn { flex: 1; min-width: 280px; }
 .paw-earn ul { margin: 4px 0 0 1.1em; }
 .paw-earn li { margin: 2px 0; }
-.paw-pts { color: #2c7a45; font-weight: 800; }
+.paw-pts { color: #1d5a35; font-weight: 800; }
 [data-theme='strawberry'] .paw-pts, [data-theme='ledger'] .paw-pts { color: var(--ink); }
 .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; margin-bottom: 18px; }
 .shop-card {
@@ -846,33 +848,117 @@ button.device-main:active { transform: translate(2px, 2px); box-shadow: 1px 1px 
 .room-head { margin-bottom: 10px; }
 .device-move { position: absolute; inset: 6px 6px auto; display: flex; justify-content: space-between; }
 
+/* ============ Theme: Fridge door (the default) ============
+ * Mint enamel, white paper that lifts off it a little, magnets. */
+[data-theme='fridge'] {
+  --door: linear-gradient(100deg, #c9e4d8, #b6d7c9 60%, #aed0c2);
+  --side: #f7faf8; --side-line: #9dbfb1; --word: #c93f22; --control: #6f877c; --here: #20241f; --on-here: #fff;
+  --lift: 0 1px 1px #1c3b2e33, 0 10px 22px #1c3b2e2b;
+  --pop: 2px 2px 0 var(--edge);
+}
+[data-theme='fridge'] body { background: var(--door) fixed; }
+[data-theme='fridge'] .sidebar { background: var(--side); color: var(--ink); border-right: 3px solid var(--side-line); }
+[data-theme='fridge'] .brand .word { color: var(--word); }
+[data-theme='fridge'] .nav-link:hover { background: var(--blush); }
+[data-theme='fridge'] .nav-link .chip { background: var(--blush); color: var(--ink); }
+[data-theme='fridge'] .nav-link.active { background: var(--here); color: var(--on-here); }
+[data-theme='fridge'] .nav-link.active .chip { color: #20241f; border-color: transparent; }
+[data-theme='fridge'] h1 { font-size: 2.3rem; }
+[data-theme='fridge'] .main { padding-top: 30px; }
+[data-theme='fridge'] .page-head { margin-bottom: 20px; }
+[data-theme='fridge'] .section-title { color: var(--ink); }
+[data-theme='fridge'] .field { border-color: var(--control); }
+[data-theme='fridge'] .field:focus { border-color: var(--ink); }
+[data-theme='fridge'] :is(.auth, .tabs, .cook-mode) { color: var(--ink); }
+
+/* Paper on the door. */
+[data-theme='fridge'] :is(.sheet, .spread .ingredients, .day-card, .goal, .shop-card, .toy:not(.locked), .achievement:not(.locked), .recap div, .theme-option) {
+  border-color: transparent; border-radius: 6px; box-shadow: var(--lift);
+}
+[data-theme='fridge'] .theme-option { border-radius: var(--radius-m); }
+[data-theme='fridge'] .theme-option[aria-pressed='true'] { border-color: var(--ink); }
+[data-theme='fridge'] .sheet .sheet, [data-theme='fridge'] .sheet .theme-option { box-shadow: none; }
+[data-theme='fridge'] .sheet .theme-option:not([aria-pressed='true']) { border-color: var(--line); }
+[data-theme='fridge'] :is(.toy, .achievement).locked { border-color: var(--control); }
+[data-theme='fridge'] .shop-pic { background: var(--blush); }
+[data-theme='fridge'] .list-link.active { border-color: transparent; box-shadow: var(--lift); }
+[data-theme='fridge'] :is(.ran-out, .note-card, .hint, .invite-code, .note-sheet) { border-color: transparent; box-shadow: var(--lift); }
+[data-theme='fridge'] :is(.recipe-card .cover, .staple-flag, .device-main) { border-color: transparent; box-shadow: var(--lift); }
+[data-theme='fridge'] .item { padding: 5px 4px; border-bottom: 1.5px solid var(--line); }
+[data-theme='fridge'] .item:last-child { border-bottom: 0; }
+[data-theme='fridge'] .day-card { position: relative; padding-top: 20px; }
+[data-theme='fridge'] .day-card.today { border-color: var(--plum); }
+[data-theme='fridge'] .plan-days { gap: 24px 16px; }
+[data-theme='fridge'] .meal { border-width: 1.5px; }
+[data-theme='fridge'] .meal.picked { border-color: transparent; }
+[data-theme='fridge'] :is(.vote, .btn.pick:not(.picked), .staple-edit) { border-color: var(--control); box-shadow: none; }
+
+/* Magnets, where the other papers have tape. */
+[data-theme='fridge'] :is(.ran-out, .note-card, .invite-code, .day-card)::before {
+  --m1: #ff9d86; --m2: #d9492b; --m3: #a93218;
+  content: ''; position: absolute; top: -11px; left: 50%; width: 24px; height: 24px; margin-left: -12px; border: 0; border-radius: 50%;
+  transform: none; background: radial-gradient(circle at 36% 30%, var(--m1), var(--m2) 45%, var(--m3)); box-shadow: 0 3px 4px #0005;
+}
+[data-theme='fridge'] :is(.note-card, .day-card):nth-child(3n + 2)::before { --m1: #ffe9a0; --m2: #f7c948; --m3: #c99a14; }
+[data-theme='fridge'] :is(.note-card, .day-card):nth-child(3n)::before { --m1: #b9d3ff; --m2: #4a7fd6; --m3: #2b5aa8; }
+
+/* A recipe without a photo: its letter, on a card half the height. */
+[data-theme='fridge'] .cover:not(:has(img)) { aspect-ratio: 2; }
+[data-theme='fridge'] .recipe-card .initial { font-size: 3rem; }
+[data-theme='fridge'] .recipe-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+
+[data-theme='fridge'] .auth .side { background: none; color: var(--ink); }
+[data-theme='fridge'] .auth .side .word { color: var(--word); }
+[data-theme='fridge'] .auth .magnets svg { --ink: #20241f; --surface: #fff; filter: drop-shadow(0 5px 5px #1c3b2e55); }
+[data-theme='fridge'] .auth .magnets .steam { stroke: var(--ink); }
+[data-theme='fridge'] .auth > :is(form, .panel) { background: var(--side); border-left: 3px solid var(--side-line); }
+
+@media (max-width: 860px) {
+  [data-theme='fridge'] .shell .sidebar { border-right: 0; border-top: 3px solid var(--side-line); }
+  [data-theme='fridge'] .auth > :is(form, .panel) { border-left: 0; border-top: 3px solid var(--side-line); }
+  [data-theme='fridge'] h1 { font-size: 1.8rem; }
+  [data-theme='fridge'] .main { padding-top: 16px; }
+  [data-theme='fridge'] .page-head { gap: 8px; margin-bottom: 14px; }
+  [data-theme='fridge'] .page-head h1 { flex: 1 1 auto; }
+  /* The other lists are a row to swipe, so the shopping starts on the first screen. */
+  [data-theme='fridge'] .two-pane { gap: 14px; }
+  [data-theme='fridge'] .list-index { flex-direction: row; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 8px; scrollbar-width: none; }
+  [data-theme='fridge'] .list-link { flex: none; padding: 7px 12px; background: var(--surface); white-space: nowrap; }
+  [data-theme='fridge'] .list-link.active { border-color: var(--ink); box-shadow: none; }
+  [data-theme='fridge'] .list-link .small { display: none; }
+  [data-theme='fridge'] .sheet { padding: 14px; }
+  [data-theme='fridge'] .sheet h2 { font-size: 1.3rem; }
+  [data-theme='fridge'] .ran-out { margin: 14px 0 8px; padding: 12px 14px 8px; }
+  [data-theme='fridge'] .recipe-grid { grid-template-columns: 1fr 1fr; gap: 16px; }
+  [data-theme='fridge'] .plan-intro { display: none; }
+}
+
 /* ---- The fridge door at night ----
- * Dark kitchen, same magnets: notes, tiles that are on and coloured badges
- * stay pastel and keep dark ink, as in the Android app. */
+ * The same door with the light off: notes, tiles that are on and coloured
+ * badges stay pastel and keep dark ink, as in the Android app. */
 [data-dark] {
   color-scheme: dark;
-  --paper: #1e1519; --surface: #2b2026; --ink: #f6e9ef; --muted: #c5b1bb; --line: #4a3a42; --blush: #3a2b33;
-  --plum: #7f4171; --plum-deep: #925083; --danger: #ff9a8f; --edge: #705965; --on-ink: #1e1519; --chart-1: #c983b8;
+  --paper: #16241e; --surface: #22332b; --ink: #eaf4ee; --muted: #a9c0b4; --line: #35493f; --blush: #2b3f36;
+  --plum: #c93f22; --plum-deep: #ad3219; --danger: #ff9a8f; --edge: #5f7a6d; --on-ink: #16241e; --chart-1: #ff9a80;
   --butter-soft: #4b3c18; --tomato-soft: #52302a; --radish-soft: #4d2e3d; --orange-soft: #4d3620; --lilac-soft: #3d3150; --peach-soft: #4a352c;
+  --door: linear-gradient(100deg, #1b2c25, #16241e 60%, #121e19);
+  --side: #0f1a15; --side-line: #2b3f36; --word: #ff9a80; --control: #6d8a7b; --here: #eaf4ee; --on-here: #16241e;
+  --lift: 0 1px 1px #0006, 0 8px 18px #0004;
 }
 [data-dark] :is(.ran-out, .note-card, .note-sheet, .hint, .invite-code, .avatar, .cover:not(:has(img)), .device.on .device-main, .nav-count,
   .nav-link.active .chip, .balance-day:is(.everyday, .sometimes, .treat), .vote.mine, .btn.pick.picked, .btn.quiet.on, .btn.listening,
   .today-tag, .goal-done, .goal-tick.ok, .paw-balance, .timer-chip, .chip-btn:hover, .toast, .chart-tip) {
-  --ink: #2b1b24; --edge: #2b1b24; --muted: #5d4a54; --surface: #fff; --line: #cdb5a9; --blush: #f9e4d8; --danger: #a82a22; --plum: #4b2142; --plum-deep: #3a1833; --on-ink: #fff;
+  --ink: #20241f; --edge: #20241f; --muted: #485750; --surface: #fff; --line: #b9cbc2; --blush: #e3efe9; --danger: #a82a1c; --on-ink: #fff;
   --butter-soft: #fdeba8; --tomato-soft: #fbd3c8; --radish-soft: #fcd9e8; --orange-soft: #fde0c2; --lilac-soft: #ebdffb; --peach-soft: #ffe3d4;
   color: var(--ink);
 }
-[data-dark] :is(.toast, .chart-tip) { background: #f6e9ef; }
-[data-dark] .toast-undo { color: #7a2f66; }
-[data-dark] .steps li::before { color: #2b1b24; }
-[data-dark] :is(.sidebar, .auth .side) { background: #2c1527; }
-[data-dark] .brand svg { --ink: #fff6ee; }
+[data-dark] :is(.toast, .chart-tip) { background: #eaf4ee; }
+[data-dark] .toast-undo { color: #a13219; }
+[data-dark] .steps li::before { color: #20241f; }
 [data-dark] .auth .magnets .steam { stroke: #fff6ee; }
-[data-dark] .section-title { color: #e9bfe0; }
-[data-dark] .inline-edit { border-color: #c983b8; }
+[data-dark] .inline-edit { border-color: #ff9a80; }
 [data-dark] .paw-pts { color: #93d6a6; }
-[data-dark] .field:hover { border-color: #705965; }
-[data-dark] .field:focus { border-color: var(--ink); }
+[data-dark] .field:hover { border-color: #8fab9d; }
 [data-dark] .cal-day[aria-pressed='true'] { border-color: var(--ink); }
-[data-dark] .check { border-color: #a58d99; }
-[data-dark] .ran-out .check { border-color: #2b1b24; }
+[data-dark] .check { border-color: #8fab9d; }
+[data-dark] .ran-out .check { border-color: #20241f; }
