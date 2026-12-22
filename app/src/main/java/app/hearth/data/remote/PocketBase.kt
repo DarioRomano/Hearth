@@ -107,6 +107,9 @@ class PocketBase(
     /** The QuickConnect ID the app connects with, or "". */
     val quickConnectId: String get() = store.quickConnectId
 
+    /** Whether the phone is on the home network: Hearth answers at an address there. */
+    suspend fun atHome(): Boolean = quickConnect?.atHome(store.serverUrl, store.quickConnectId) ?: false
+
     // ---- HTTP ----
 
     private fun base(): HttpUrl = store.serverUrl.toHttpUrlOrNull()

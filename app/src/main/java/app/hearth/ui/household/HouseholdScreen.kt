@@ -219,6 +219,7 @@ fun HouseholdScreen(onBack: () -> Unit = {}) {
                 )
             }
             LookCard(vm)
+            UpdatesCard()
             TvCard(vm)
 
             androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().sticker(MaterialTheme.colorScheme.surfaceContainerLowest, offset = 3.dp)) {
@@ -312,6 +313,44 @@ private fun LookCard(vm: HouseholdViewModel) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Let Haku and Milo roam around", Modifier.weight(1f))
                 Switch(checked = user?.hidePets != true, onCheckedChange = vm::setPets)
+            }
+        }
+    }
+}
+
+/** The app's version, and whether it may update itself at home (Android 12 and later). */
+@Composable
+private fun UpdatesCard() {
+    val updater = (LocalContext.current.applicationContext as app.hearth.HearthApp).container.updater
+    val auto by updater.auto.collectAsStateWithLifecycle()
+    var allowed by remember { mutableStateOf(updater.allowed) }
+    // Looked at again on coming back from Android's settings.
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        allowed = updater.allowed
+        onPauseOrDispose { }
+    }
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().sticker(MaterialTheme.colorScheme.surfaceContainerLowest, offset = 3.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("App updates", style = MaterialTheme.typography.titleMedium)
+            Text("This phone has Hearth ${updater.installedVersion}.", style = MaterialTheme.typography.bodyMedium)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text("Update by itself at home", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "On your home Wi-Fi, while you aren't using Hearth.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = auto, onCheckedChange = { on ->
+                        updater.setAuto(on)
+                        if (on && !allowed) updater.askToAllow()
+                    })
+                }
+                if (auto && !allowed) {
+                    Text("Android needs your OK once before Hearth can install its updates.", style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = updater::askToAllow) { Text("Allow updates") }
+                }
             }
         }
     }

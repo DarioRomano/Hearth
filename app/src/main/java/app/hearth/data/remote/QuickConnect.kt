@@ -15,6 +15,7 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -81,6 +82,19 @@ class QuickConnect(
             append("\n\nTried:\n")
             tried.forEach { (where, what) -> append("• ${where.removePrefix("http://").removePrefix("https://")}: $what\n") }
         }.trim())
+    }
+
+    /**
+     * Whether Hearth answers on the home network: at [serverUrl] when that is
+     * a home address, else at the addresses the NAS with this QuickConnect ID
+     * has at home (the app may still be using the relay from before).
+     */
+    suspend fun atHome(serverUrl: String, id: String): Boolean {
+        val known = serverUrl.toHttpUrlOrNull()
+        if (known != null && withContext(Dispatchers.IO) { onHomeNetwork(known.host) && probe(serverUrl.trimEnd('/')) == null }) return true
+        if (id.isBlank()) return false
+        val info = try { serverInfo(id) } catch (_: IOException) { return false }
+        return firstAnswering(directCandidates(info.copy(hosts = emptyList(), smartHost = null)), mutableListOf()) != null
     }
 
     /** Asks QuickConnect about an ID; follows it to the regional server it names, if it does. */
@@ -232,6 +246,18 @@ class QuickConnect(
             val p = ip.split('.').mapNotNull { it.toIntOrNull() }
             if (p.size != 4) return false
             return p[0] == 10 || p[0] == 127 || (p[0] == 172 && p[1] in 16..31) || (p[0] == 192 && p[1] == 168)
+        }
+
+        /**
+         * Whether every address behind this name is one on a home network.
+         * Tailscale's (100.64.0.0/10) aren't: they work from anywhere.
+         */
+        internal fun onHomeNetwork(host: String): Boolean {
+            val found = try { java.net.InetAddress.getAllByName(host) } catch (_: Exception) { return false }
+            return found.isNotEmpty() && found.all { a ->
+                a.isSiteLocalAddress || a.isLinkLocalAddress || a.isLoopbackAddress ||
+                    (a is java.net.Inet6Address && (a.address[0].toInt() and 0xfe) == 0xfc) // fc00::/7
+            }
         }
 
         internal fun originOf(url: String): String {

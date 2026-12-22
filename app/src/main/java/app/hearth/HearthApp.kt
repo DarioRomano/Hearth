@@ -14,6 +14,8 @@ import app.hearth.data.ShoppingRepository
 import app.hearth.data.BrowserQuickConnect
 import app.hearth.data.AppUpdater
 import app.hearth.data.CalendarRepository
+import app.hearth.data.HomeUpdateWorker
+import app.hearth.data.InUse
 import app.hearth.data.HomeRepository
 import app.hearth.data.ShoppingExtras
 import app.hearth.data.OfflineShopping
@@ -37,6 +39,8 @@ class HearthApp : Application() {
         super.onCreate()
         CrashLog.install(this)
         container = AppContainer(this)
+        InUse.watch(this)
+        HomeUpdateWorker.schedule(this)
     }
 }
 
