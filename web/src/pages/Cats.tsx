@@ -224,7 +224,7 @@ function PawShop({ game, done }: { game: Game; done: () => void }) {
       <div className="paw-head">
         <div className="paw-balance">
           <span className="paw-number">{paws.balance}</span>
-          <span>paw points<span className="small muted"> to spend{paws.week > 0 && `, ${paws.week} earned this week`}</span></span>
+          <span>paw points<span className="small"> to spend{paws.week > 0 && `, ${paws.week} earned this week`}</span></span>
         </div>
         <div className="paw-earn small">
           <strong>Earned by planning healthy dinners together</strong> on the <Link to="/plan">meal plan</Link>:

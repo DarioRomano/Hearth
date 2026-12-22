@@ -85,7 +85,7 @@ function NoteEditor({ note }: { note?: Note }) {
         <SharedToggle shared={shared} onChange={setShared} disabled={!isOwner} />
         {note && <p className="small muted">Last changed {relativeTime(note.updated)}</p>}
         <div className="row" style={{ justifyContent: 'flex-end' }}>
-          <button className="btn quiet" onClick={() => navigate('/notes')}>{dirty ? 'Discard changes' : 'Back to notes'}</button>
+          <button className="btn quiet" onClick={() => navigate('/notes')}>{!note ? 'Cancel' : dirty ? 'Discard changes' : 'Back to notes'}</button>
           <button className="btn" onClick={save} disabled={!dirty || (!title.trim() && !body.trim())}>Save note</button>
         </div>
       </div>

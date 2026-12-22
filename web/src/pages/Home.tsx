@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Minus, Pencil, Plus, Search } from 'lucide-react';
 import { errorMessage, hearth, pb } from '../lib/pb';
 import { useLive } from '../lib/hooks';
-import { Dialog, useAction } from '../ui';
+import { Dialog, useAction, useToast } from '../ui';
 
 /** One of the household's things in Home Assistant (server/hearth/homeassistant.go). */
 export type Device = {
@@ -10,6 +10,13 @@ export type Device = {
   on: boolean; available: boolean; action?: 'toggle' | 'run' | ''; target?: number; step?: number;
 };
 type Home = { enabled: boolean; error?: string; devices: Device[] };
+
+/** Whether the household has Home Assistant: asked once, not every few seconds on every page. */
+export function useHasHome(): boolean {
+  const [has, setHas] = useState(false);
+  useEffect(() => { pb.send<Home>('/api/hearth/home', {}).then((h) => setHas(h.enabled)).catch(() => {}); }, []);
+  return has;
+}
 
 /** The household's devices, refreshed every few seconds while the page is open. */
 export function useHome(): { home: Home | null; reload: () => void } {
@@ -65,7 +72,7 @@ export function HomePage() {
         {home.devices.map((d) => (
           <div key={d.id} className={'device' + (d.on ? ' on' : '') + (d.available ? '' : ' gone')}>
             {d.action ? (
-              <button className="device-main" disabled={busy === d.id} onClick={() => tap(d)}
+              <button className="device-main" disabled={busy === d.id || !d.available} onClick={() => tap(d)}
                 aria-pressed={d.action === 'toggle' ? d.on : undefined} title={d.action === 'run' ? `Run ${d.name}` : `Switch ${d.name}`}>
                 <span className="device-icon" aria-hidden>{d.icon}</span>
                 <span className="device-name">{d.name}</span>
@@ -78,9 +85,9 @@ export function HomePage() {
                 <span className="device-text">{d.text}</span>
                 {d.target !== undefined && (
                   <span className="row" style={{ gap: 6, justifyContent: 'center' }}>
-                    <button className="round" aria-label={`${d.name} down`} onClick={() => tap(d, -(d.step || 0.5))}><Minus size={14} /></button>
+                    <button className="round" aria-label={`${d.name} down`} disabled={busy === d.id} onClick={() => tap(d, -(d.step || 0.5))}><Minus size={14} /></button>
                     <b>{d.target} °C</b>
-                    <button className="round" aria-label={`${d.name} up`} onClick={() => tap(d, d.step || 0.5)}><Plus size={14} /></button>
+                    <button className="round" aria-label={`${d.name} up`} disabled={busy === d.id} onClick={() => tap(d, d.step || 0.5)}><Plus size={14} /></button>
                   </span>
                 )}
               </div>
@@ -110,19 +117,21 @@ function AddDevices({ have, onClose }: { have: Device[]; onClose: () => void }) 
         <input className="field search-bar" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search: lamp, temperature, kitchen…" aria-label="Search devices" />
       </div>
       {error && <p role="alert">{error}</p>}
+      {!all && !error && <p className="muted">Asking Home Assistant…</p>}
+      {all && shown.length === 0 && <p className="muted">Nothing matches that.</p>}
       <div style={{ maxHeight: '50vh', overflow: 'auto' }}>
         {shown.map((d) => (
           <label key={d.entity} className="item" style={{ cursor: 'pointer' }}>
             <input type="checkbox" className="check" checked={added.has(d.entity)} disabled={added.has(d.entity)}
               onChange={async () => {
-                if (await act(() => hearth('/home/devices', { entity: d.entity }))) setAdded(new Set([...added, d.entity]));
+                if (await act(() => hearth('/home/devices', { entity: d.entity }))) setAdded((was) => new Set([...was, d.entity]));
               }} />
             <span aria-hidden>{d.icon}</span>
             <span className="grow">{d.name} <span className="small muted">{d.text}</span></span>
           </label>
         ))}
       </div>
-      <p className="small muted">Locks and alarm panels stay in Home Assistant.</p>
+      <p className="small muted">Locks and alarm panels stay in Home Assistant. Garage doors and gates only show whether they're open.</p>
       <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={onClose}>Done</button></div>
     </div>
   );
@@ -130,6 +139,15 @@ function AddDevices({ have, onClose }: { have: Device[]; onClose: () => void }) 
 
 function EditDevice({ device, onClose }: { device: Device; onClose: () => void }) {
   const act = useAction();
+  const toast = useToast();
+  async function remove() {
+    if (!await act(() => pb.collection('devices').delete(device.id))) return;
+    onClose();
+    toast(`Removed ${device.name}`, async () => {
+      const r = await hearth<{ id: string }>('/home/devices', { entity: device.entity });
+      await pb.collection('devices').update(r.id, { name: device.name, icon: device.icon });
+    });
+  }
   const [name, setName] = useState(device.name);
   const [icon, setIcon] = useState(device.icon);
   return (
@@ -142,8 +160,9 @@ function EditDevice({ device, onClose }: { device: Device; onClose: () => void }
       <label className="stack small">Emoji<input className="field" value={icon} onChange={(e) => setIcon(e.target.value)} maxLength={8} /></label>
       <p className="small muted">{device.entity}</p>
       <div className="row">
-        <button type="button" className="btn bare" onClick={async () => { if (await act(() => pb.collection('devices').delete(device.id))) onClose(); }}>Remove from Hearth</button>
+        <button type="button" className="btn bare" onClick={remove}>Remove</button>
         <span className="grow" />
+        <button type="button" className="btn quiet" onClick={onClose}>Cancel</button>
         <button className="btn">Save</button>
       </div>
     </form>

@@ -245,7 +245,9 @@ NAS; phones and browsers only ever talk to Hearth.
 3. A **Home** page appears in the app. Tap **Add** and pick the lights,
    switches, sensors, scenes and thermostats to show.
 
-Locks, alarms and garage doors are left out on purpose. Thermostats move at
+Locks and alarms are left out on purpose. Garage doors, gates and motorised
+doors show whether they're open, but can't be opened from Hearth (as long as
+Home Assistant knows them as a garage door, gate or door). Thermostats move at
 most 3 degrees a tap, within the limits HA gives. If there's more than one
 household on the server, only the first one created gets Home; list others
 by id in `ha_households` (comma-separated).
@@ -378,6 +380,7 @@ and `docker compose up -d --build`. The settings in `.env`:
 | `GEMINI_API_KEY` | *(empty)* | Or with Gemini (`GOOGLE_API_KEY` works too). |
 | `HEARTH_GEMINI_MODEL` | `gemini-flash-latest` | The Gemini model to read photos with. |
 | `HEARTH_ALLOW_SIGNUP` | `true` | `false` stops new accounts from being created. |
+| `TZ` | `UTC` | Your time zone, like `Europe/Rome`: when a day starts, and when the 18:00 reminders go out. |
 | `HEARTH_NTFY_URL` | *(empty)* | An ntfy topic for news to phones (see [News on your phone](#news-on-your-phone)). |
 | `HEARTH_HA_URL` | *(empty)* | Home Assistant's address, as the server reaches it (see [Home Assistant](#home-assistant)). |
 | `HEARTH_HA_TOKEN` | *(empty)* | A long-lived access token from Home Assistant. |

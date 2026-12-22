@@ -32,7 +32,7 @@ export function HouseholdPage() {
         <section className="sheet stack">
           <h2>Invite someone</h2>
           <p className="muted">They create an account on this Hearth server (or in the Android app) and enter this code.</p>
-          <div className="row">
+          <div className="row" style={{ flexWrap: 'wrap' }}>
             <span className="invite-code" aria-label="Invite code">{household.invite_code}</span>
             <button className="btn quiet" onClick={() => act(() => copyText(household.invite_code), 'Invite code copied')}>
               <Copy size={18} aria-hidden />Copy

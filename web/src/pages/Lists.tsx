@@ -1,6 +1,6 @@
-import { useState, type ClipboardEvent, type FormEvent } from 'react';
+import { useRef, useState, type ClipboardEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Copy, Lock, Mic, Plus, ReceiptText, Settings2, ShoppingCart, Trash2, Users, X } from 'lucide-react';
+import { Copy, Lock, Mic, Pencil, Plus, ReceiptText, Settings2, ShoppingCart, Trash2, Users, X } from 'lucide-react';
 import { canListen, listen, spokenItems } from '../lib/voice';
 import { ReceiptReview } from './ShoppingTools';
 import { hearth, pb, relativeTime, type Item, type PantryItem, type ShoppingList } from '../lib/pb';
@@ -112,6 +112,7 @@ function ListView({ id }: { id: string }) {
   const [listening, setListening] = useState(false);
   const [receipt, setReceipt] = useState<File | null>(null);
   const config = useServerConfig();
+  const receiptFile = useRef<HTMLInputElement>(null);
 
   if (list === undefined) return <p className="muted">This list was deleted.</p>;
   if (!list) return null;
@@ -191,19 +192,21 @@ function ListView({ id }: { id: string }) {
             setEditing(null);
             if (p.name) act(() => pb.collection('items').update(item.id, p));
           }}>
-            <input name="line" className="inline-edit" defaultValue={[item.quantity, item.name].filter(Boolean).join(' ')} autoFocus
+            <input name="line" className="inline-edit" aria-label={`Change ${item.name}`} defaultValue={[item.quantity, item.name].filter(Boolean).join(' ')} autoFocus
               onBlur={(e) => e.currentTarget.form?.requestSubmit()} onKeyDown={(e) => e.key === 'Escape' && setEditing(null)} />
           </form>
         ) : (
-          <button className="btn bare" style={{ padding: 0, color: 'inherit', textAlign: 'left' }} onClick={() => setEditing(item.id)}
-            title="Click to edit">
+          <button className="btn bare item-name" onClick={() => toggle(item)} tabIndex={-1}>
             {item.quantity && <span className="qty">{item.quantity}</span>}
             <span className="name">{item.name}</span>
           </button>
         )}
         {item.recipe_title && <div className="small muted">for {item.recipe_title}</div>}
       </div>
-      <button className="btn bare del" onClick={() => remove([item])} aria-label={`Remove ${item.name}`}>
+      {editing !== item.id && (
+        <button className="btn bare del" onClick={() => setEditing(item.id)} aria-label={`Edit ${item.name}`} title="Edit"><Pencil size={16} /></button>
+      )}
+      <button className="btn bare del" onClick={() => remove([item])} aria-label={`Remove ${item.name}`} title="Remove">
         <X size={18} />
       </button>
     </div>
@@ -218,11 +221,12 @@ function ListView({ id }: { id: string }) {
             <ShoppingCart size={18} />
           </button>
         )}
-        <label className="btn bare" title="Tick off from a receipt photo" aria-label="Tick off from a receipt">
-          <ReceiptText size={18} />
-          <input type="file" accept="image/*" capture="environment" hidden
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) setReceipt(f); e.target.value = ''; }} />
-        </label>
+        <button className="btn bare" title="Tick off from a receipt photo" aria-label="Tick off from a receipt" onClick={() => {
+          if (config && !config.scanEnabled) toast('Reading receipts here needs an AI key on the server. The Android app can read them on the phone.');
+          else receiptFile.current?.click();
+        }}><ReceiptText size={18} /></button>
+        <input ref={receiptFile} type="file" accept="image/*" hidden aria-label="Receipt photo"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) setReceipt(f); e.target.value = ''; }} />
         <button className="btn bare" title="Copy as text" aria-label="Copy list as text"
           onClick={() => act(() => copyText(listAsText(list.name, items ?? [], ranOut ?? [])), 'List copied')}><Copy size={18} /></button>
         <button className="btn bare" title="Rename or change sharing" aria-label="List settings" onClick={() => setEditingList(true)}><Settings2 size={18} /></button>
@@ -235,13 +239,13 @@ function ListView({ id }: { id: string }) {
       <form className="row" onSubmit={add} style={{ marginTop: 16 }}>
         <input className="field" value={text} onChange={(e) => setText(e.target.value)} onPaste={paste}
           placeholder='Add an item, e.g. "2 l milk", or paste a whole list' aria-label="Add an item" />
-        {canListen() && (
+        {canListen() && !text.trim() && (
           <button type="button" className={'btn quiet' + (listening ? ' listening' : '')} onClick={speak} disabled={listening}
             aria-label="Add by voice" title="Say what to add: milk, eggs and bread">
             <Mic size={18} />
           </button>
         )}
-        <button className="btn" disabled={!text.trim()}><Plus size={18} aria-hidden />Add</button>
+        <button className="btn" disabled={!text.trim()} aria-label="Add"><Plus size={18} aria-hidden /><span className="wide-only">Add</span></button>
       </form>
       {quick.length > 0 && (
         <div className="quick-add" aria-label="Often bought">
@@ -258,7 +262,7 @@ function ListView({ id }: { id: string }) {
           {ranOut.map((p) => (
             <label key={p.id} className="row" style={{ padding: '3px 0', cursor: 'pointer' }}>
               <input type="checkbox" className="check" checked={false}
-                onChange={() => act(() => pb.collection('pantry').update(p.id, { out_of_stock: false, flagged_by: '', flagged_at: '' }))} />
+                onChange={() => act(async () => { await hearth('/pantry/bought', { name: p.name }); cheer(2); })} />
               {p.icon && <span aria-hidden>{p.icon}</span>}
               {p.name}
             </label>

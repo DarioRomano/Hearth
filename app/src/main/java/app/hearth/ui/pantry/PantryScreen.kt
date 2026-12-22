@@ -67,11 +67,19 @@ class PantryViewModel(private val c: AppContainer, private val s: Session) : Hea
     val household: StateFlow<Household?> = c.households.household(s.householdId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun flag(name: String) = launchSafely { c.pantry.flagRanOut(s.householdId, s.uid, name) }
+    fun flag(name: String) = launchSafely { c.pantry.flagRanOut(s.householdId, s.uid, name); say("$name goes on every list") }
     fun flag(item: PantryItem) = flag(item.name)
     fun addStaple(name: String) = launchSafely { c.pantry.addStaple(s.householdId, name) }
     fun restock(item: PantryItem) = launchSafely { c.pantry.markRestocked(s.householdId, item.id) }
-    fun delete(item: PantryItem) = launchSafely { c.pantry.delete(s.householdId, item.id) }
+    fun delete(item: PantryItem) = launchSafely {
+        c.pantry.delete(s.householdId, item.id)
+        sayWithUndo("Forgot ${item.name}") {
+            launchSafely {
+                val id = c.pantry.addStaple(s.householdId, item.name)
+                if (item.icon.isNotBlank() && id.isNotBlank()) c.pantry.setIcon(id, item.icon)
+            }
+        }
+    }
     fun setIcon(item: PantryItem, icon: String) = launchSafely { c.pantry.setIcon(item.id, icon) }
 
     /** A scanned barcode, waiting for its name to be checked. */

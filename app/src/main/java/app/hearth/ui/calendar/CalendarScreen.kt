@@ -51,6 +51,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -93,13 +97,21 @@ class CalendarViewModel(private val c: AppContainer, private val s: Session) : H
     val month = MutableStateFlow(YearMonth.now())
     val selected = MutableStateFlow(LocalDate.now())
 
+    /** Another month: the chosen day follows, so Add adds to the month you look at. */
+    fun show(m: YearMonth) {
+        month.value = m
+        selected.value = if (m == YearMonth.now()) LocalDate.now() else m.atDay(1)
+    }
+    fun pick(d: LocalDate) { selected.value = d; month.value = YearMonth.from(d) }
+
     /** The six weeks the month's grid shows, Monday first. */
     fun gridStart(m: YearMonth): LocalDate = m.atDay(1).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
-    val grid: StateFlow<List<Occurrence>> = month.flatMapLatest { m -> c.calendar.calendar(gridStart(m), gridStart(m).plusDays(42)) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-    val soon: StateFlow<List<Occurrence>> = c.calendar.calendar(LocalDate.now(), LocalDate.now().plusDays(30))
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    // null: not there yet, which isn't the same as nothing on.
+    val grid: StateFlow<List<Occurrence>?> = month.flatMapLatest { m -> c.calendar.calendar(gridStart(m), gridStart(m).plusDays(42)) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val soon: StateFlow<List<Occurrence>?> = c.calendar.calendar(LocalDate.now(), LocalDate.now().plusDays(30))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val members: StateFlow<Map<String, String>> = c.households.household(s.householdId).map { it?.members.orEmpty() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
@@ -132,7 +144,7 @@ private fun byDay(list: List<Occurrence>): Map<LocalDate, List<Occurrence>> {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CalendarScreen() {
+fun CalendarScreen(onOpenPlan: () -> Unit = {}) {
     val session = LocalSession.current
     val vm = hearthViewModel { CalendarViewModel(it, session) }
     val month by vm.month.collectAsStateWithLifecycle()
@@ -143,24 +155,29 @@ fun CalendarScreen() {
     val editing by vm.editing.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     MessageEffect(vm, snackbar)
-    val days = remember(grid) { byDay(grid) }
+    val open = { o: Occurrence -> if (o.kind == "dinner") onOpenPlan() else vm.open(o) }
+    val days = remember(grid) { byDay(grid.orEmpty()) }
     val today = LocalDate.now()
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Calendar") }) },
+        topBar = {
+            TopAppBar(title = { Text("Calendar") }, actions = {
+                if (selected != today || month != YearMonth.from(today)) TextButton(onClick = { vm.show(YearMonth.now()) }) { Text("Today") }
+            })
+        },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = { StickerButton("Add", Icons.Outlined.Add, onClick = { vm.add(selected) }) },
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 120.dp)) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { vm.month.value = month.minusMonths(1) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Previous month") }
+                    IconButton(onClick = { vm.show(month.minusMonths(1)) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Previous month") }
                     Text(
                         month.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + month.year,
                         style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
-                    IconButton(onClick = { vm.month.value = month.plusMonths(1) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Next month") }
+                    IconButton(onClick = { vm.show(month.plusMonths(1)) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Next month") }
                 }
             }
             item {
@@ -185,7 +202,13 @@ fun CalendarScreen() {
                                     Modifier.weight(1f).aspectRatio(0.82f).clip(RoundedCornerShape(8.dp))
                                         .background(if (isSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest)
                                         .border(if (d == today) 2.dp else 1.dp, if (d == today) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
-                                        .clickable { vm.selected.value = d }
+                                        .clickable { vm.pick(d) }
+                                        .clearAndSetSemantics {
+                                            contentDescription = d.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault())) + ": " +
+                                                here.joinToString(", ") { it.title }.ifEmpty { "nothing" }
+                                            this.selected = isSel
+                                            onClick { vm.pick(d); true }
+                                        }
                                         .padding(3.dp),
                                 ) {
                                     Text(
@@ -206,16 +229,16 @@ fun CalendarScreen() {
                 }
             }
             val onDay = days[selected].orEmpty()
-            if (onDay.isEmpty()) item { Text("Nothing on this day.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(onDay) { Entry(it, vm::open) }
+            if (grid != null && onDay.isEmpty()) item { Text("Nothing on this day.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            items(onDay) { Entry(it, open) }
             item { Text("Coming up", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 24.dp, bottom = 4.dp)) }
-            if (soon.isEmpty()) item { Text("Nothing in the next 30 days. Add birthdays, bin days and trips.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            soon.groupBy { it.date }.forEach { (date, list) ->
+            if (soon?.isEmpty() == true) item { Text("Nothing in the next 30 days. Add birthdays, bin days and trips.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            soon.orEmpty().groupBy { it.date }.forEach { (date, list) ->
                 item(key = "soon-$date") {
                     Text(dayLabel(LocalDate.parse(date), today), style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
                 }
-                items(list) { Entry(it, vm::open) }
+                items(list) { Entry(it, open) }
             }
         }
     }
@@ -238,9 +261,9 @@ private fun clock(iso: String?): String = iso?.let {
 private fun Entry(o: Occurrence, onOpen: (Occurrence) -> Unit) {
     val time = if (o.allDay) o.until?.let { "until " + LocalDate.parse(it).format(DateTimeFormatter.ofPattern("d MMM")) }.orEmpty()
         else clock(o.start) + (o.end?.let { "–" + clock(it) } ?: "")
-    val who = if (o.who.isEmpty()) "" else (if (o.away) "away: " else "") + o.who.joinToString(", ")
+    val who = if (o.away) "away: " + o.who.joinToString(", ").ifEmpty { "everyone" } else o.who.joinToString(", ")
     Row(
-        Modifier.fillMaxWidth().clickable(enabled = o.kind == "event") { onOpen(o) }.padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().clickable(onClickLabel = if (o.kind == "dinner") "Open the meal plan" else "Change") { onOpen(o) }.padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(o.icon, fontSize = 24.sp, modifier = Modifier.width(40.dp))
@@ -277,8 +300,8 @@ private fun EventDialog(start: EventDraft, members: Map<String, String>, onSave:
             OutlinedTextField(d.title, { d = d.copy(title = it) }, label = { Text("What") }, singleLine = true,
                 placeholder = { Text("Sam's birthday, bins out, dentist…") }, modifier = Modifier.fillMaxWidth())
             SwitchRow("All day", d.allDay) { d = d.copy(allDay = it) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { pickDay(d.day) { v -> d = d.copy(day = v) } }) { Text(dateText(d.day)) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { pickDay(d.day) { v -> d = d.movedTo(v) } }) { Text(dateText(d.day)) }
                 if (!d.allDay) {
                     OutlinedButton(onClick = { pickTime(d.time) { v -> d = d.copy(time = v) } }) { Text(d.time.toString()) }
                     OutlinedButton(onClick = { pickTime(d.endTime ?: d.time.plusHours(1)) { v -> d = d.copy(endTime = v) } }) {
@@ -286,6 +309,7 @@ private fun EventDialog(start: EventDraft, members: Map<String, String>, onSave:
                     }
                 }
             }
+            if (!d.allDay && d.lastDay != d.day) Text("Ends the next day.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (d.allDay) {
                 TextButton(onClick = { pickDay(d.endDay ?: d.day) { v -> d = d.copy(endDay = v.takeIf { it.isAfter(d.day) }) } }) {
                     Text(d.endDay?.let { "Until ${dateText(it)}" } ?: "More than one day…")
@@ -295,6 +319,14 @@ private fun EventDialog(start: EventDraft, members: Map<String, String>, onSave:
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 REPEATS.forEach { (v, label) -> FilterChip(selected = d.repeat == v, onClick = { d = d.copy(repeat = v) }, label = { Text(label) }) }
             }
+            if (d.repeat.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { pickDay(d.until ?: d.day.plusMonths(3)) { v -> d = d.copy(until = v.takeIf { !it.isBefore(d.day) }) } }) {
+                        Text(d.until?.let { "Last time on ${dateText(it)}" } ?: "Keeps going. Choose a last day…")
+                    }
+                    if (d.until != null) TextButton(onClick = { d = d.copy(until = null) }) { Text("Clear") }
+                }
+            }
             if (members.isNotEmpty()) {
                 Text("For", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -303,7 +335,8 @@ private fun EventDialog(start: EventDraft, members: Map<String, String>, onSave:
                     }
                 }
             }
-            SwitchRow("They're away (shown on the meal plan)", d.away) { d = d.copy(away = it) }
+            SwitchRow("Away from home (shown on the meal plan)", d.away) { d = d.copy(away = it) }
+            if (d.away && d.who.isEmpty()) Text("Nobody chosen: counts for everyone.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SwitchRow("Remind us the evening before", d.remind) { d = d.copy(remind = it) }
             OutlinedTextField(d.note, { d = d.copy(note = it) }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
             Row(verticalAlignment = Alignment.CenterVertically) {

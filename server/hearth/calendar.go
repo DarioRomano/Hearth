@@ -77,7 +77,12 @@ func registerCalendarHooks(app core.App) {
 	app.OnRecordCreate("events").BindFunc(pickIcon)
 	app.OnRecordUpdate("events").BindFunc(pickIcon)
 	// Reminders, the evening before: one message per household.
-	app.Cron().MustAdd("hearthReminders", "0 18 * * *", func() { sendReminders(app, time.Now()) })
+	// PocketBase's schedule runs in UTC; reminders go out at 18:00 where the server is.
+	app.Cron().MustAdd("hearthReminders", "*/15 * * * *", func() {
+		if now := time.Now(); reminderTime(now) {
+			sendReminders(app, now)
+		}
+	})
 }
 
 func registerCalendar(auth *router.RouterGroup[*core.RequestEvent]) {
@@ -180,7 +185,13 @@ func occurrences(ev *core.Record, names map[string]string, from, to time.Time) [
 	if !end.IsZero() && end.After(start) {
 		length = end.Sub(start)
 	}
-	until := ev.GetDateTime("until").Time()
+	// The days an all-day event lasts are counted as days: one with a clock change isn't 24 hours.
+	extraDays := int((length + 12*time.Hour).Hours() / 24)
+	// The last day it repeats on, as written.
+	lastDay := ""
+	if until := ev.GetDateTime("until").Time(); !until.IsZero() {
+		lastDay = until.Format(dayFormat)
+	}
 	repeat := ev.GetString("repeat")
 	var who []string
 	for _, id := range ev.GetStringSlice("who") {
@@ -209,10 +220,13 @@ func occurrences(ev *core.Record, names map[string]string, from, to time.Time) [
 	}
 	for n := first; n < first+1000; n++ {
 		at := nth(start, repeat, n)
-		if at.IsZero() || !at.Before(to) || (!until.IsZero() && at.After(until.Add(24*time.Hour))) {
+		if at.IsZero() || !at.Before(to) || (repeat != "" && lastDay != "" && at.Format(dayFormat) > lastDay) {
 			break
 		}
 		finish := at.Add(length)
+		if allDay {
+			finish = at.AddDate(0, 0, extraDays)
+		}
 		if finish.Before(from) || (length == 0 && at.Before(from)) {
 			if repeat == "" {
 				break
@@ -279,10 +293,20 @@ func AwayOn(days []Occurrence) map[string][]string {
 			last, _ = time.ParseInLocation(dayFormat, o.Until, time.Local)
 		}
 		for ; !d.After(last); d = d.AddDate(0, 0, 1) {
-			out[d.Format(dayFormat)] = append(out[d.Format(dayFormat)], o.Who...)
+			who := o.Who
+			if len(who) == 0 {
+				who = []string{"Everyone"} // nobody named: the whole household
+			}
+			out[d.Format(dayFormat)] = append(out[d.Format(dayFormat)], who...)
 		}
 	}
 	return out
+}
+
+// reminderTime is the quarter of an hour from 18:00, local time.
+func reminderTime(now time.Time) bool {
+	now = now.In(time.Local)
+	return now.Hour() == 18 && now.Minute() < 15
 }
 
 // sendReminders tells each household about tomorrow's events that ask for a reminder.

@@ -18,3 +18,12 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       # Set to false once everyone has an account.
       HEARTH_ALLOW_SIGNUP: ${HEARTH_ALLOW_SIGNUP:-true}
+      # Which Gemini model reads photos; empty: Google's current Flash model.
+      HEARTH_GEMINI_MODEL: ${HEARTH_GEMINI_MODEL:-}
+      # An ntfy topic for news and reminders on phones.
+      HEARTH_NTFY_URL: ${HEARTH_NTFY_URL:-}
+      # Home Assistant's address and a long-lived access token.
+      HEARTH_HA_URL: ${HEARTH_HA_URL:-}
+      HEARTH_HA_TOKEN: ${HEARTH_HA_TOKEN:-}
+      # Your time zone, for "today" and the 18:00 reminders, e.g. Europe/Rome.
+      TZ: ${TZ:-UTC}

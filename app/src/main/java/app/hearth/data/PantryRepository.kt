@@ -3,6 +3,7 @@ package app.hearth.data
 import app.hearth.data.model.PantryItem
 import app.hearth.data.remote.PocketBase
 import app.hearth.data.remote.PocketBase.Companion.quote
+import app.hearth.data.remote.str
 import app.hearth.data.remote.toPantryItem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.buildJsonObject
@@ -17,9 +18,9 @@ class PantryRepository(private val pb: PocketBase) {
         pb.list("pantry", "household = ${quote(hid)}").map { it.toPantryItem() }.sortedBy { it.name.lowercase() }
     }
 
-    suspend fun addStaple(hid: String, name: String) {
-        pb.hearth("pantry/staple", buildJsonObject { put("name", name.trim()) })
-    }
+    /** Adds a staple; its id. */
+    suspend fun addStaple(hid: String, name: String): String =
+        pb.hearth("pantry/staple", buildJsonObject { put("name", name.trim()) })?.let { (it as? kotlinx.serialization.json.JsonObject)?.str("id") }.orEmpty()
 
     /** Marks [name] as run out, creating the staple if it is new. */
     suspend fun flagRanOut(hid: String, uid: String, name: String) {

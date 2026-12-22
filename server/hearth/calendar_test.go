@@ -1,6 +1,8 @@
 package hearth
 
 import (
+	"github.com/pocketbase/pocketbase/core"
+
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -24,6 +26,52 @@ func TestRepeats(t *testing.T) {
 	}
 	if !nth(leap, "", 1).IsZero() {
 		t.Error("a one-off happens once")
+	}
+}
+
+// How often and how long: repeats end on their last day, and a trip across a
+// clock change keeps its days.
+func TestRepeatEndsAndClockChanges(t *testing.T) {
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Skip(err)
+	}
+	was := time.Local
+	time.Local = berlin
+	defer func() { time.Local = was }()
+	col := core.NewBaseCollection("events")
+	col.Fields.Add(&core.TextField{Name: "title"}, &core.TextField{Name: "repeat"}, &core.BoolField{Name: "all_day"}, &core.BoolField{Name: "away"},
+		&core.DateField{Name: "start"}, &core.DateField{Name: "end"}, &core.DateField{Name: "until"})
+	at := func(s string) time.Time { d, _ := time.ParseInLocation(dayFormat, s, time.Local); return d }
+
+	swim := core.NewRecord(col)
+	swim.Load(map[string]any{"title": "Swimming", "repeat": repeatWeekly, "all_day": true, "start": "2027-01-04 00:00:00.000Z", "until": "2027-01-17 00:00:00.000Z"})
+	if got := occurrences(swim, nil, at("2027-01-01"), at("2027-03-01")); len(got) != 2 {
+		t.Errorf("until the 17th: %d times, want 2", len(got))
+	}
+	// The day after the last one isn't included.
+	swim.Set("until", "2027-01-10 00:00:00.000Z")
+	if got := occurrences(swim, nil, at("2027-01-01"), at("2027-03-01")); len(got) != 1 {
+		t.Errorf("until the 10th: %d times, want 1", len(got))
+	}
+
+	// Clocks go forward on 28 March 2027.
+	trip := core.NewRecord(col)
+	trip.Load(map[string]any{"title": "Trip", "repeat": repeatYearly, "all_day": true, "away": true, "start": "2026-03-20 00:00:00.000Z", "end": "2026-03-22 00:00:00.000Z"})
+	weekly := core.NewRecord(col)
+	weekly.Load(map[string]any{"title": "Weekend", "repeat": repeatWeekly, "all_day": true, "start": "2027-03-19 00:00:00.000Z", "end": "2027-03-22 00:00:00.000Z"})
+	got := occurrences(weekly, nil, at("2027-03-25"), at("2027-03-31"))
+	if len(got) != 1 || got[0].Date != "2027-03-26" || got[0].Until != "2027-03-29" {
+		t.Errorf("weekend across the clock change: %+v", got)
+	}
+
+	// Away with nobody named is everyone.
+	if away := AwayOn(occurrences(trip, nil, at("2026-03-01"), at("2026-04-01")))["2026-03-21"]; len(away) != 1 || away[0] != "Everyone" {
+		t.Errorf("away %v", away)
+	}
+	// 18:00 where the server is, not in UTC.
+	if !reminderTime(time.Date(2027, 7, 1, 16, 0, 0, 0, time.UTC)) || reminderTime(time.Date(2027, 7, 1, 18, 0, 0, 0, time.UTC)) {
+		t.Error("reminders don't go out at 18:00 local time")
 	}
 }
 

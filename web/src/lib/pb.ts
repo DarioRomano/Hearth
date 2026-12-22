@@ -75,5 +75,8 @@ export function relativeTime(iso?: string): string {
   if (minutes < 60) return `${minutes} min ago`;
   if (minutes < 60 * 24) return `${Math.round(minutes / 60)} h ago`;
   if (minutes < 60 * 24 * 7) return `${Math.round(minutes / 1440)} d ago`;
-  return new Date(iso.replace(' ', 'T')).toLocaleDateString();
+  const then = new Date(iso.replace(' ', 'T'));
+  return then.toLocaleDateString(undefined, {
+    day: 'numeric', month: 'short', ...(then.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),
+  });
 }

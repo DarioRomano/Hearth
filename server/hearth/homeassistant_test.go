@@ -20,6 +20,8 @@ func fakeHA(t *testing.T) (*httptest.Server, func() []string) {
 	 {"entity_id":"binary_sensor.front_door","state":"off","attributes":{"friendly_name":"Front door","device_class":"door"}},
 	 {"entity_id":"light.sofa","state":"on","attributes":{"friendly_name":"Sofa lamp"}},
 	 {"entity_id":"climate.hall","state":"heat","attributes":{"friendly_name":"Hall","current_temperature":19.5,"temperature":20,"min_temp":7,"max_temp":21}},
+	 {"entity_id":"cover.garage","state":"closed","attributes":{"friendly_name":"Garage","device_class":"garage"}},
+	 {"entity_id":"cover.blinds","state":"open","attributes":{"friendly_name":"Blinds","device_class":"blind"}},
 	 {"entity_id":"lock.front_door","state":"locked","attributes":{"friendly_name":"Front door lock"}},
 	 {"entity_id":"person.sam","state":"not_home","attributes":{"friendly_name":"Sam"}}]`
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -30,10 +32,14 @@ func fakeHA(t *testing.T) (*httptest.Server, func() []string) {
 		switch {
 		case r.URL.Path == "/api/states":
 			io.WriteString(w, states)
-		case r.URL.Path == "/api/states/climate.hall":
+		case strings.HasPrefix(r.URL.Path, "/api/states/"):
 			var all []map[string]any
 			json.Unmarshal([]byte(states), &all)
-			json.NewEncoder(w).Encode(all[3])
+			for _, one := range all {
+				if one["entity_id"] == strings.TrimPrefix(r.URL.Path, "/api/states/") {
+					json.NewEncoder(w).Encode(one)
+				}
+			}
 		case strings.HasPrefix(r.URL.Path, "/api/services/"):
 			b, _ := io.ReadAll(r.Body)
 			mu.Lock()
@@ -65,7 +71,7 @@ func TestHomeAssistant(t *testing.T) {
 			t.Error("a lock was offered")
 		}
 	}
-	if len(avail) != 5 {
+	if len(avail) != 7 {
 		t.Errorf("available %d", len(avail))
 	}
 	alice.must(400, "POST", "/api/hearth/home/devices", map[string]any{"entity": "lock.front_door"})
@@ -118,4 +124,29 @@ func TestHomeAssistant(t *testing.T) {
 	mallory.deny("POST", "/api/hearth/home/"+got["light.sofa"].ID+"/act", nil)
 	alice.must(200, "GET", "/api/hearth/home/available", nil)
 	_ = house
+}
+
+// A garage door shows whether it's open, but no tap opens it; blinds move.
+func TestGarageDoorIsReadOnly(t *testing.T) {
+	ha, calls := fakeHA(t)
+	t.Setenv("HEARTH_HA_URL", ha.URL)
+	t.Setenv("HEARTH_HA_TOKEN", "secret-token")
+	hass.forget()
+	srv := server(t, nil, Config{AllowSignup: true})
+	alice := signUp(t, srv.URL, "Alice")
+	alice.must(200, "POST", "/api/hearth/household", map[string]any{"name": "Home"})
+	garage := alice.must(200, "POST", "/api/hearth/home/devices", map[string]any{"entity": "cover.garage"})
+	blinds := alice.must(200, "POST", "/api/hearth/home/devices", map[string]any{"entity": "cover.blinds"})
+	var home struct{ Devices []Device }
+	alice.getJSON("/api/hearth/home", &home)
+	for _, d := range home.Devices {
+		if want := map[string]string{"cover.garage": "", "cover.blinds": "toggle"}[d.Entity]; d.Action != want {
+			t.Errorf("%s action %q, want %q", d.Entity, d.Action, want)
+		}
+	}
+	alice.must(400, "POST", "/api/hearth/home/"+garage["id"].(string)+"/act", nil)
+	alice.must(204, "POST", "/api/hearth/home/"+blinds["id"].(string)+"/act", nil)
+	if got := calls(); len(got) != 1 || !strings.Contains(got[0], "cover.blinds") {
+		t.Errorf("services called: %v", got)
+	}
 }

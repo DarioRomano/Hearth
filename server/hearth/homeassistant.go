@@ -92,7 +92,7 @@ var haKinds = map[string]struct {
 
 // Sensor icons by what they measure.
 var haClassIcons = map[string]string{
-	"temperature": "🌡️", "humidity": "💧", "power": "⚡", "energy": "⚡", "battery": "🔋", "door": "🚪", "garage_door": "🚪",
+	"temperature": "🌡️", "humidity": "💧", "power": "⚡", "energy": "⚡", "battery": "🔋", "door": "🚪", "garage_door": "🚪", "garage": "🚪", "gate": "🚪",
 	"window": "🪟", "opening": "🚪", "motion": "🏃", "occupancy": "🏠", "moisture": "💧", "smoke": "🔥", "carbon_dioxide": "🫧",
 	"pm25": "🫧", "illuminance": "☀️", "gas": "🔥", "plug": "🔌", "presence": "🏠", "sound": "🔊", "precipitation": "🌧️",
 }
@@ -111,6 +111,19 @@ func (s haState) attr(k string) string {
 		return strconv.FormatFloat(v, 'f', -1, 64)
 	}
 	return ""
+}
+
+// opensTheHouse: a garage door, gate or door with a motor. Hearth shows
+// whether it's open, but a stray tap must not open it, as with locks.
+func opensTheHouse(s haState) bool {
+	if !strings.HasPrefix(s.EntityID, "cover.") {
+		return false
+	}
+	switch s.attr("device_class") {
+	case "garage", "gate", "door":
+		return true
+	}
+	return false
 }
 
 // Device is one of the household's things, as the apps show it.
@@ -143,7 +156,7 @@ func describe(s haState, name, icon string) Device {
 	if d.Icon == "" {
 		d.Icon = haKinds[kind].icon
 	}
-	if k := haKinds[kind]; k.service != "" && d.Available {
+	if k := haKinds[kind]; k.service != "" && d.Available && !opensTheHouse(s) {
 		d.Action = "toggle"
 		if kind == "scene" || kind == "script" || kind == "button" || kind == "input_button" || kind == "vacuum" {
 			d.Action = "run"
@@ -457,6 +470,15 @@ func registerHome(auth *router.RouterGroup[*core.RequestEvent]) {
 			service := haKinds[kind].service
 			if service == "" {
 				return e.BadRequestError("This only shows a reading.", nil)
+			}
+			if kind == "cover" {
+				var s haState
+				if err := hass.do(ctx, e.App, http.MethodGet, "/api/states/"+entity, nil, &s); err != nil {
+					return e.Error(http.StatusBadGateway, err.Error(), nil)
+				}
+				if s.EntityID = entity; opensTheHouse(s) {
+					return e.BadRequestError("Garage doors and gates are opened in Home Assistant; Hearth only shows them.", nil)
+				}
 			}
 			if err := hass.do(ctx, e.App, http.MethodPost, "/api/services/"+service, map[string]string{"entity_id": entity}, nil); err != nil {
 				return e.Error(http.StatusBadGateway, err.Error(), nil)

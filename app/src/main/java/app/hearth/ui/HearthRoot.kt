@@ -227,7 +227,7 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
             composable(Tab.Plan.route) { PlanScreen(onOpenRecipe = { nav.navigate("recipe/$it") }) }
             // Ran out is one tap from Lists (the sticky note, or the button at the top).
             composable("pantry") { PantryScreen(onBack = { nav.popBackStack() }) }
-            composable(Tab.Calendar.route) { app.hearth.ui.calendar.CalendarScreen() }
+            composable(Tab.Calendar.route) { app.hearth.ui.calendar.CalendarScreen(onOpenPlan = { nav.switchTab(Tab.Plan.route) }) }
             composable(Tab.Home.route) {
                 app.hearth.ui.home.HomeScreen(
                     onNotes = { nav.navigate("notes") }, onCats = { nav.navigate("cats") }, onHousehold = { nav.navigate("household") },

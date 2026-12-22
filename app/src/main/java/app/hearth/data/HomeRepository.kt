@@ -1,6 +1,7 @@
 package app.hearth.data
 
 import app.hearth.data.remote.PocketBase
+import app.hearth.data.remote.str
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -34,7 +35,8 @@ class HomeRepository(private val pb: PocketBase) {
     suspend fun available(): List<Device> =
         pb.send("GET", "api/hearth/home/available")?.let { pb.json.decodeFromJsonElement(ListSerializer(Device.serializer()), it) }.orEmpty()
 
-    suspend fun add(entity: String) { pb.hearth("home/devices", buildJsonObject { put("entity", entity) }) }
+    /** Adds one; its new id. */
+    suspend fun add(entity: String): String = pb.hearth("home/devices", buildJsonObject { put("entity", entity) })?.let { (it as? kotlinx.serialization.json.JsonObject)?.str("id") }.orEmpty()
 
     /** A tap: switch or run it; a thermostat by [change] degrees. */
     suspend fun act(device: Device, change: Double? = null) {

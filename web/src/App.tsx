@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BASE } from './lib/base';
-import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider } from 'react-router';
-import { BookOpen, CalendarDays, CalendarHeart, Cat as CatIcon, House, Lightbulb, ListChecks, NotebookPen, PackageOpen } from 'lucide-react';
+import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, useLocation } from 'react-router';
+import { BookOpen, CalendarDays, Cat as CatIcon, Ellipsis, House, ListChecks, NotebookPen, PackageOpen, Users, Utensils } from 'lucide-react';
 import { Pot, Strawberry } from './doodles';
 import { Pets } from './pets';
 import { petCat, useGame } from './lib/game';
@@ -9,7 +9,7 @@ import { applyTheme } from './theme';
 import { CatsPage } from './pages/Cats';
 import { pb, type Household, type PantryItem, type ServerConfig } from './lib/pb';
 import { useRecord, useRecords, useUser } from './lib/hooks';
-import { ToastProvider } from './ui';
+import { Dialog, ToastProvider } from './ui';
 import { AuthPage } from './pages/Auth';
 import { SetupPage } from './pages/Setup';
 import { ListsPage } from './pages/Lists';
@@ -22,7 +22,7 @@ import { NotesPage, NotePage } from './pages/Notes';
 import { HouseholdPage } from './pages/Household';
 import { PlanPage } from './pages/Plan';
 import { CalendarPage } from './pages/Calendar';
-import { HomePage, useHome } from './pages/Home';
+import { HomePage, useHasHome } from './pages/Home';
 
 let configPromise: Promise<ServerConfig> | null = null;
 export function serverConfig(): Promise<ServerConfig> {
@@ -47,20 +47,24 @@ function Shell() {
   const ranOut = pantry?.length ?? 0;
   const { game } = useGame();
   const toys = new Set((game?.toys ?? []).filter((t) => t.unlocked).map((t) => t.id));
-  const { home } = useHome();
+  const hasHome = useHasHome();
+  const [more, setMore] = useState(false);
+  const { pathname } = useLocation();
   useEffect(() => applyTheme(user.theme), [user.theme]);
 
-  const links = [
-    { to: '/lists', label: 'Lists', icon: ListChecks, color: 'butter' },
-    { to: '/recipes', label: 'Recipes', icon: BookOpen, color: 'tomato' },
-    { to: '/plan', label: 'Meal plan', icon: CalendarDays, color: 'leaf' },
-    { to: '/calendar', label: 'Calendar', icon: CalendarHeart, color: 'lilac' },
+  // On a phone the first four are tabs at the bottom, as in the Android app; the rest are under More.
+  const links: { to: string; label: string; icon: typeof House; color: string; count?: number; tab?: boolean }[] = [
+    { to: '/lists', label: 'Lists', icon: ListChecks, color: 'butter', tab: true },
+    { to: '/recipes', label: 'Recipes', icon: BookOpen, color: 'tomato', tab: true },
+    { to: '/plan', label: 'Meal plan', icon: Utensils, color: 'leaf', tab: true },
+    { to: '/calendar', label: 'Calendar', icon: CalendarDays, color: 'lilac', tab: true },
     { to: '/ran-out', label: 'Ran out', icon: PackageOpen, color: 'orange', count: ranOut },
     { to: '/notes', label: 'Notes', icon: NotebookPen, color: 'radish' },
-    ...(home?.enabled ? [{ to: '/home', label: 'Home', icon: Lightbulb, color: 'butter' }] : []),
+    ...(hasHome ? [{ to: '/home', label: 'Home', icon: House, color: 'butter' }] : []),
     { to: '/cats', label: 'Haku & Milo', icon: CatIcon, color: 'peach' },
-    { to: '/household', label: 'Household', icon: House, color: 'lilac' },
+    { to: '/household', label: 'Household', icon: Users, color: 'lilac' },
   ];
+  const underMore = links.some((l) => !l.tab && pathname.startsWith(l.to));
   return (
     <div className="shell">
       <nav className="sidebar" aria-label="Main">
@@ -71,14 +75,33 @@ function Shell() {
             <div className="house">{household?.name ?? ''}</div>
           </div>
         </div>
-        {links.map(({ to, label, icon: Icon, color, count }) => (
-          <NavLink key={to} to={to} className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}>
+        {links.map(({ to, label, icon: Icon, color, count, tab }) => (
+          <NavLink key={to} to={to} className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '') + (tab ? '' : ' not-tab')}>
             <span className={`chip ${color}`}><Icon size={18} aria-hidden /></span>
             {label}
             {!!count && <span className="nav-count" aria-label={`${count} ran out`}>{count}</span>}
           </NavLink>
         ))}
+        <button className={'nav-link more-tab' + (underMore ? ' active' : '')} aria-haspopup="dialog" onClick={() => setMore(true)}>
+          <span className="chip peach"><Ellipsis size={18} aria-hidden /></span>
+          More
+          {ranOut > 0 && <span className="nav-count" aria-label={`${ranOut} ran out`}>{ranOut}</span>}
+        </button>
       </nav>
+      <Dialog open={more} onClose={() => setMore(false)}>
+        <div className="stack">
+          <h2>{household?.name ?? 'More'}</h2>
+          <div className="more-links">
+            {links.filter((l) => !l.tab).map(({ to, label, icon: Icon, count }) => (
+              <NavLink key={to} to={to} className="btn quiet" onClick={() => setMore(false)}>
+                <Icon size={18} aria-hidden /><span className="grow">{label}</span>
+                {!!count && <span className="nav-count" aria-label={`${count} ran out`}>{count}</span>}
+              </NavLink>
+            ))}
+          </div>
+          <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn bare" onClick={() => setMore(false)}>Close</button></div>
+        </div>
+      </Dialog>
       <main className="main">
         <Outlet />
       </main>

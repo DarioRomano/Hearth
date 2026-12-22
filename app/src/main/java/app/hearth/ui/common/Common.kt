@@ -126,7 +126,14 @@ fun relativeTime(millis: Long?, now: Long = System.currentTimeMillis()): String 
         minutes < 60 -> "${minutes}m ago"
         minutes < 60 * 24 -> "${minutes / 60}h ago"
         minutes < 60 * 24 * 7 -> "${minutes / (60 * 24)}d ago"
-        else -> java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(millis))
+        else -> {
+            // "9 Dec" or "Dec 9", as the phone's language has it; the year only for another year.
+            val then = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault())
+            val locale = java.util.Locale.getDefault()
+            val thisYear = then.year == java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).year
+            then.format(java.time.format.DateTimeFormatter.ofPattern(
+                android.text.format.DateFormat.getBestDateTimePattern(locale, if (thisYear) "dMMM" else "dMMMy"), locale))
+        }
     }
 }
 

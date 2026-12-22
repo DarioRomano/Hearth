@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"log"
 	"os"
+	_ "time/tzdata" // time zones, also where the system has none (the container)
 
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"

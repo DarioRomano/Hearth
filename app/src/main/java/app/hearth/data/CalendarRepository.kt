@@ -34,7 +34,15 @@ data class EventDraft(
     val endDay: LocalDate? = null, val endTime: LocalTime? = null, val repeat: String = "",
     val who: List<String> = emptyList(), val away: Boolean = false, val remind: Boolean = false, val note: String = "",
     val icon: String = "",
-)
+    /** The last day it repeats on; null: keeps going. */
+    val until: LocalDate? = null,
+) {
+    /** Another first day: a stay of several days stays as long. */
+    fun movedTo(to: LocalDate) = copy(day = to, endDay = if (allDay) endDay?.plusDays(java.time.temporal.ChronoUnit.DAYS.between(day, to)) else null)
+
+    /** The day a timed event ends: the same one, or the next when it runs past midnight. */
+    val lastDay: LocalDate get() = if (endTime != null && !endTime.isAfter(time)) day.plusDays(1) else day
+}
 
 val REPEATS = linkedMapOf("" to "Once", "weekly" to "Every week", "fortnightly" to "Every two weeks", "monthly" to "Every month", "yearly" to "Every year")
 
@@ -57,7 +65,8 @@ class CalendarRepository(private val pb: PocketBase) {
             id = id, title = o.str("title"), allDay = allDay, icon = o.str("icon"),
             day = if (allDay) start.toLocalDate() else local(start).toLocalDate(),
             time = if (allDay) LocalTime.of(9, 0) else local(start).toLocalTime(),
-            endDay = end?.let { if (allDay) it.toLocalDate() else local(it).toLocalDate() },
+            endDay = end?.takeIf { allDay }?.toLocalDate(),
+            until = o.str("until").takeIf { it.isNotBlank() }?.let { parse(it).toLocalDate() },
             endTime = end?.takeIf { !allDay }?.let { local(it).toLocalTime() },
             repeat = o.str("repeat"),
             who = (o["who"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty(),
@@ -74,9 +83,10 @@ class CalendarRepository(private val pb: PocketBase) {
             put("start", if (d.allDay) stored(d.day, null) else stored(d.day, d.time))
             put("end", when {
                 d.allDay && d.endDay != null && d.endDay.isAfter(d.day) -> stored(d.endDay, null)
-                !d.allDay && d.endTime != null -> stored(d.endDay ?: d.day, d.endTime)
+                !d.allDay && d.endTime != null -> stored(d.lastDay, d.endTime)
                 else -> ""
             })
+            put("until", if (d.repeat.isNotEmpty() && d.until != null) stored(d.until, null) else "")
             putJsonArray("who") { d.who.forEach { add(JsonPrimitive(it)) } }
             if (titleChanged) put("icon", "") // a new title picks a new emoji
         }

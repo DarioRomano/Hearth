@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { errorMessage, hearth, pb, type Item, type PantryItem } from '../lib/pb';
-import { useAction } from '../ui';
+import { useAction, useToast } from '../ui';
+import { cheer } from '../pets';
 
 // After shopping and when something runs out: a receipt photo ticks off
 // what was bought; a barcode flags a staple.
@@ -37,7 +38,7 @@ export function ReceiptReview({ listId, file, items, ranOut, onClose }: {
         }
       }
     }, `Ticked off ${lines.length} ${lines.length === 1 ? 'thing' : 'things'}`);
-    if (ok) onClose();
+    if (ok) { cheer(2 * lines.length); onClose(); }
   }
 
   if (error) return <div className="stack"><h2>Receipt</h2><p role="alert">{error}</p><div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={onClose}>Close</button></div></div>;
@@ -46,7 +47,9 @@ export function ReceiptReview({ listId, file, items, ranOut, onClose }: {
   return (
     <div className="stack">
       <h2>{receipt.shop || 'Receipt'}{receipt.total ? ` · ${money(receipt.total)}` : ''}</h2>
-      <p className="small muted">Ticked: what Hearth found on the list or the Ran out list. Check, then tick them off.</p>
+      <p className="small muted">{receipt.lines.some((l) => l.match)
+        ? 'Ticked: what Hearth found on the list or the Ran out list. Check, then tick them off.'
+        : 'Nothing on it matches the list or what ran out.'}</p>
       <div style={{ maxHeight: '50vh', overflow: 'auto' }}>
         {receipt.lines.map((l, i) => (
           <label key={i} className="item" style={{ cursor: l.match ? 'pointer' : 'default' }}>
@@ -74,6 +77,7 @@ type Detector = { detect(src: HTMLVideoElement): Promise<{ rawValue: string }[]>
 /** Flags a staple by its barcode: the camera reads it where the browser can, or type the number. */
 export function BarcodeFlag({ onClose }: { onClose: () => void }) {
   const act = useAction();
+  const toast = useToast();
   const video = useRef<HTMLVideoElement>(null);
   const [code, setCode] = useState('');
   const [found, setFound] = useState<Barcode | null>(null);
@@ -107,6 +111,13 @@ export function BarcodeFlag({ onClose }: { onClose: () => void }) {
     setCode(clean);
     try {
       const b = await pb.send<Barcode>(`/api/hearth/barcode/${clean}`, {});
+      // Linked before: straight to Ran out.
+      if (b.known) {
+        await hearth('/barcode', { code: b.code, name: b.name });
+        toast(`${b.name} goes on every list`);
+        onClose();
+        return;
+      }
       setFound(b);
       setName(b.name);
     } catch (e) {
@@ -135,7 +146,7 @@ export function BarcodeFlag({ onClose }: { onClose: () => void }) {
       )}
       {found && (
         <form className="stack" onSubmit={flag}>
-          <p>{found.known ? 'You linked this barcode before:' : found.product ? `It's ${found.product}. What do you call it on your lists?` : "Hearth doesn't know this one. What is it?"}</p>
+          <p>{found.product ? `It's ${found.product}. What do you call it on your lists?` : "Hearth doesn't know this one. What is it?"}</p>
           <input className="field" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="oat milk" aria-label="Staple name" />
           <p className="small muted">Next time this barcode flags it straight away.</p>
           <div className="row" style={{ justifyContent: 'flex-end' }}>

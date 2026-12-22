@@ -10,6 +10,25 @@ export function fromKey(s: string): Date {
   return new Date(y, m - 1, d);
 }
 
+/** A day some days later (or earlier). */
+export function addDays(day: string, n: number): string {
+  const d = fromKey(day);
+  d.setDate(d.getDate() + n);
+  return dayKey(d);
+}
+
+/** The last day of a stay when its first day moves: just as long as before. */
+export function movedEnd(from: string, to: string, end: string): string {
+  if (!end || !to) return end;
+  const days = Math.round((fromKey(end).getTime() - fromKey(from).getTime()) / 86400000);
+  return addDays(to, days);
+}
+
+/** The day a timed event ends: the same one, or the next when it runs past midnight. */
+export function endDayOf(day: string, start: string, end: string): string {
+  return end <= start ? addDays(day, 1) : day;
+}
+
 /** "15:30" from an occurrence's start (in this device's time zone). */
 export function timeOf(iso?: string): string {
   if (!iso) return '';

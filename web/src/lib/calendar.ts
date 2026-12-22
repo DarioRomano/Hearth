@@ -3,7 +3,7 @@ import { pb } from './pb';
 import { useLive } from './hooks';
 import type { RecordModel } from 'pocketbase';
 import { dayKey, timeOf } from './days';
-export { dayKey, fromKey, storeAllDay, storeTimed, timeOf } from './days';
+export { dayKey, endDayOf, fromKey, movedEnd, storeAllDay, storeTimed, timeOf } from './days';
 
 /** One event on one day (a repeating event has many), or a picked dinner. */
 export type Occurrence = {

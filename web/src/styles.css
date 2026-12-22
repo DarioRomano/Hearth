@@ -485,7 +485,7 @@ dialog::backdrop { background: rgba(43, 27, 36, 0.4); }
 [data-theme='ledger'] .note-card.lilac { border-top-color: var(--lilac); } [data-theme='ledger'] .note-card.peach { border-top-color: var(--peach); }
 [data-theme='ledger'] .note-sheet { background: var(--surface) !important; border-width: 1px; border-color: var(--line); box-shadow: none; }
 [data-theme='ledger'] .recipe-card:hover, [data-theme='ledger'] .note-card:hover { transform: none !important; }
-[data-theme='ledger'] .recipe-card .initial { font-family: var(--display); font-size: 3rem; font-variation-settings: normal; color: #fff; }
+[data-theme='ledger'] .recipe-card .initial { font-family: var(--display); font-size: 3rem; font-variation-settings: normal; color: var(--ink); }
 [data-theme='ledger'] .item { border-bottom-style: solid; border-bottom-width: 1px; }
 [data-theme='ledger'] .item.done .name { text-decoration-color: var(--muted); text-decoration-thickness: 1px; }
 [data-theme='ledger'] .section-title { font-family: var(--body); text-transform: none; font-size: 0.95rem; color: var(--muted); }
@@ -505,7 +505,7 @@ dialog::backdrop { background: rgba(43, 27, 36, 0.4); }
  * Soft and girly: pastel strawberry milk, rose, lavender and mint; flowers
  * in the corners, stitched pastel edges, no bold outlines and no hard shadows. */
 [data-theme='strawberry'] {
-  --plum: #e889a9; --plum-deep: #d9739a; --paper: #fff6f9; --surface: #ffffff; --ink: #6b3a52; --muted: #a27a8c;
+  --plum: #e889a9; --plum-deep: #d9739a; --paper: #fff6f9; --surface: #ffffff; --ink: #6b3a52; --muted: #87606f;
   --line: #f6d6e1; --blush: #fdebf1; --danger: #c94d6a; --leaf: #a9d8b8;
   --butter: #fff1c1; --butter-soft: #fff8dd; --tomato: #f9c2cf; --tomato-soft: #fde4ea; --radish: #f7b6cc; --radish-soft: #fde6ee;
   --orange: #ffd9c7; --orange-soft: #ffeee6; --lilac: #e3d5f5; --lilac-soft: #f3ecfb; --peach: #d4f0e4; --peach-soft: #eaf8f1;
@@ -562,7 +562,7 @@ dialog::backdrop { background: rgba(43, 27, 36, 0.4); }
 }
 [data-theme='strawberry'] .note-sheet { border: 2px dashed rgba(107, 58, 82, 0.18); box-shadow: none; border-radius: 22px; }
 [data-theme='strawberry'] .recipe-card .cover { border: 0; border-radius: 26px; box-shadow: none; }
-[data-theme='strawberry'] .recipe-card .initial { color: #fff; text-shadow: 0 2px 0 rgba(107, 58, 82, 0.15); }
+[data-theme='strawberry'] .recipe-card .initial { color: var(--ink); }
 [data-theme='strawberry'] .cover.tomato { background: #f9c2cf; } [data-theme='strawberry'] .cover.radish { background: #f7b6cc; }
 [data-theme='strawberry'] .cover.butter { background: #fde49a; } [data-theme='strawberry'] .cover.orange { background: #ffc9b0; }
 [data-theme='strawberry'] .cover.lilac { background: #d9c6f2; } [data-theme='strawberry'] .cover.peach { background: #bfe8d6; }
@@ -687,7 +687,7 @@ dialog::backdrop { background: rgba(43, 27, 36, 0.4); }
 .paw-earn { flex: 1; min-width: 280px; }
 .paw-earn ul { margin: 4px 0 0 1.1em; }
 .paw-earn li { margin: 2px 0; }
-.paw-pts { color: var(--leaf); font-weight: 800; }
+.paw-pts { color: #2c7a45; font-weight: 800; }
 [data-theme='strawberry'] .paw-pts, [data-theme='ledger'] .paw-pts { color: var(--ink); }
 .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; margin-bottom: 18px; }
 .shop-card {
@@ -750,7 +750,7 @@ body.cooking .pets { display: none; }
 }
 .cal-day.other { opacity: 0.45; }
 .cal-day.today .cal-num { background: var(--ink); color: #fff; border-radius: 999px; padding: 0 7px; }
-.cal-day[aria-selected='true'] { border: 2px solid var(--ink); box-shadow: var(--pop); }
+.cal-day[aria-pressed='true'] { border: 2px solid var(--ink); box-shadow: var(--pop); }
 .cal-num { font-weight: 700; font-size: 0.85rem; }
 .cal-icons { font-size: 0.95rem; line-height: 1.2; overflow-wrap: anywhere; }
 .cal-entry {
@@ -783,3 +783,58 @@ button.device-main:active { transform: translate(2px, 2px); box-shadow: 1px 1px 
 .round { width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--ink); background: var(--surface); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
 .btn.listening { animation: ring 0.6s ease infinite alternate; background: #f49ac1; }
 .barcode-video { width: 100%; max-height: 40vh; border-radius: var(--radius-s); background: #000; object-fit: cover; }
+.device-text { color: var(--ink); opacity: 0.75; }
+.note-card .muted, .note-sheet .muted { color: #5d4a54; }
+.round:disabled { opacity: 0.45; cursor: default; }
+.item-name { padding: 4px 0; color: inherit; text-align: left; }
+.more-tab { display: none; }
+.more-links { display: grid; gap: 10px; }
+.more-links .btn { justify-content: flex-start; text-align: left; }
+.more-links .btn .grow { flex: 1; }
+/* No mouse, no hover: what shows on hover shows always. */
+@media (hover: none) {
+  .item .del, .staple-edit, .device .staple-edit { opacity: 1; }
+  .item { gap: 6px; }
+  .item .del { padding: 10px 8px; color: var(--muted); }
+}
+
+/* Phones: tabs along the bottom, like the Android app, instead of a menu that fills the screen. */
+@media (max-width: 860px) {
+  .shell { --tabs: calc(62px + env(safe-area-inset-bottom, 0px)); min-height: 100dvh; align-content: start; }
+  .brand, .nav-link.not-tab { display: none; }
+  .more-tab { display: flex; border: 0; background: none; cursor: pointer; }
+  .shell .sidebar {
+    position: fixed; inset: auto 0 0 0; z-index: 30; height: var(--tabs); flex-flow: row nowrap; gap: 0; align-items: stretch;
+    padding: 4px 4px env(safe-area-inset-bottom, 0px); border-right: 0; overflow: visible;
+  }
+  .shell .sidebar .nav-link {
+    position: relative; flex: 1 1 0; min-width: 0; margin: 0; padding: 2px 0; flex-direction: column; justify-content: center; align-items: center;
+    gap: 1px; font-size: 0.75rem; line-height: 1.2; white-space: nowrap; border-radius: 14px;
+  }
+  .shell .sidebar .chip { width: 30px; height: 30px; }
+  .shell .sidebar .nav-count { position: absolute; top: 0; left: 55%; margin: 0; font-size: 0.7rem; padding: 0 6px; }
+  [data-theme='ledger'] .shell .sidebar { border-top: 1px solid var(--line); }
+  [data-theme='strawberry'] .shell .sidebar { border-top: 2px dashed #f6c3d4; }
+  .main { padding-bottom: calc(var(--tabs) + 56px); }
+  .shell .pets { bottom: var(--tabs); }
+  .toast { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 40; width: max-content; max-width: calc(100vw - 32px); }
+  .wide-only { display: none; }
+  .flag-form { flex-wrap: wrap; }
+  .flag-form .field { flex: 1 1 100%; }
+  .flag-form .btn { flex: 1; justify-content: center; }
+  .round, .servings button { min-width: 40px; min-height: 40px; }
+  .tag-row .tag, .quick-add button { min-height: 36px; }
+  .staple-edit { width: 32px; height: 32px; }
+  .meal button { min-height: 40px; }
+  /* The sign-in page's magnets keep off the name. */
+  .auth .magnets svg:nth-child(3), .auth .magnets svg:nth-child(5) { display: none; }
+}
+
+/* Staples and devices in the other looks' own lines. */
+[data-theme='ledger'] .staple-flag, [data-theme='ledger'] .device { border: 1px solid var(--line); }
+[data-theme='strawberry'] .staple-flag, [data-theme='strawberry'] .device { border: 1.5px dashed #f3b5c4; }
+[data-theme='ledger'] .staple-edit, [data-theme='strawberry'] .staple-edit { border-color: transparent; background: transparent; }
+/* Light enough to read dark text on. */
+[data-theme='ledger'] .paw-balance, [data-theme='ledger'] .today-tag, [data-theme='ledger'] .btn.quiet.on, [data-theme='ledger'] .goal-done { background: #cfe6d8; }
+[data-theme='strawberry'] .btn.danger { color: #b23a57; }
+[data-theme='strawberry'] .btn.quiet.on { color: var(--ink); }

@@ -91,6 +91,7 @@ class ScreenshotTest {
 
         tab("Calendar")
         waitFor("Coming up")
+        waitFor("Bins out", substring = true)
         shot("07-calendar")
 
         tab("Home")

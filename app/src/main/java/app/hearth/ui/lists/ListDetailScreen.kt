@@ -435,9 +435,8 @@ private fun LazyListScope.section(title: String) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ItemRow(item: Item, onToggle: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
-    var menu by remember { mutableStateOf(false) }
     ListItem(
-        modifier = Modifier.combinedClickable(onClick = onToggle, onLongClick = { menu = true }),
+        modifier = Modifier.combinedClickable(onLongClickLabel = "Edit", onClick = onToggle, onLongClick = onEdit),
         headlineContent = {
             Text(
                 item.name,
@@ -453,9 +452,6 @@ private fun ItemRow(item: Item, onToggle: () -> Unit, onEdit: () -> Unit, onDele
         leadingContent = { Checkbox(checked = item.checked, onCheckedChange = { onToggle() }) },
         trailingContent = {
             IconButton(onClick = onDelete) { Icon(Icons.Outlined.Close, "Remove ${item.name}") }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text("Edit") }, onClick = { menu = false; onEdit() })
-            }
         },
     )
 }

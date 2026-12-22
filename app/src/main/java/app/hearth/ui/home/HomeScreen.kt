@@ -19,7 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Pets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -58,6 +58,10 @@ import app.hearth.data.Device
 import app.hearth.data.HomeState
 import app.hearth.ui.common.HearthViewModel
 import app.hearth.ui.common.MessageEffect
+import app.hearth.ui.common.OnPaper
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import app.hearth.ui.common.hearthViewModel
 import app.hearth.ui.common.sticker
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -78,7 +82,15 @@ class HomeViewModel(private val c: AppContainer) : HearthViewModel() {
     fun loadAvailable() = launchSafely { available.value = c.home.available() }
     fun add(d: Device) = launchSafely { c.home.add(d.entity); say("Added ${d.name}") }
     fun rename(d: Device, name: String, icon: String) = launchSafely { c.home.rename(d, name, icon) }
-    fun remove(d: Device) = launchSafely { c.home.remove(d); say("Removed ${d.name}") }
+    fun remove(d: Device) = launchSafely {
+        c.home.remove(d)
+        sayWithUndo("Removed ${d.name}") {
+            launchSafely {
+                val again = c.home.add(d.entity)
+                c.home.rename(d.copy(id = again), d.name, d.icon)
+            }
+        }
+    }
 }
 
 /**
@@ -105,7 +117,7 @@ fun HomeScreen(onNotes: () -> Unit, onCats: () -> Unit, onHousehold: () -> Unit)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     HubButton(Icons.AutoMirrored.Outlined.StickyNote2, "Notes", onNotes, Modifier.weight(1f))
                     HubButton(Icons.Outlined.Pets, "Haku & Milo", onCats, Modifier.weight(1f))
-                    HubButton(Icons.Outlined.Home, "Household", onHousehold, Modifier.weight(1f))
+                    HubButton(Icons.Outlined.Group, "Household", onHousehold, Modifier.weight(1f))
                 }
             }
             if (h?.enabled == true) {
@@ -150,11 +162,12 @@ fun HomeScreen(onNotes: () -> Unit, onCats: () -> Unit, onHousehold: () -> Unit)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DeviceTile(d: Device, busy: Boolean, width: androidx.compose.ui.unit.Dp, onTap: () -> Unit, onChange: (Double) -> Unit, onEdit: () -> Unit) {
+internal fun DeviceTile(d: Device, busy: Boolean, width: androidx.compose.ui.unit.Dp, onTap: () -> Unit, onChange: (Double) -> Unit, onEdit: () -> Unit) {
     val on = d.on && d.available
+    val paper = if (on) Color(0xFFFDEBA8) else MaterialTheme.colorScheme.surfaceContainerLowest
     Column(
         Modifier.width(width).heightIn(min = 120.dp)
-            .sticker(if (on) Color(0xFFFDEBA8) else MaterialTheme.colorScheme.surfaceContainerLowest, offset = 3.dp)
+            .sticker(paper, offset = 3.dp).alpha(if (d.available) 1f else 0.55f)
             .combinedClickable(
                 enabled = !busy, onClickLabel = when (d.action) { "toggle" -> "Switch"; "run" -> "Run"; else -> null },
                 onLongClickLabel = "Change", onClick = { if (!d.action.isNullOrEmpty()) onTap() }, onLongClick = onEdit,
@@ -163,15 +176,18 @@ private fun DeviceTile(d: Device, busy: Boolean, width: androidx.compose.ui.unit
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
+        // A tile that's on stays yellow in dark mode; its text has to stay dark.
+        OnPaper(paper) {
         Text(d.icon, fontSize = 30.sp)
         Text(d.name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2)
         Text(if (d.action == "run") "Tap to run" else d.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         d.target?.let { t ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { onChange(-d.step) }) { Text("−", fontSize = 20.sp) }
-                Text("$t °C", fontWeight = FontWeight.Bold)
-                IconButton(onClick = { onChange(d.step) }) { Text("+", fontSize = 20.sp) }
+                IconButton(enabled = !busy, onClick = { onChange(-d.step) }) { Text("−", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "${d.name} down" }) }
+                Text((if (t % 1.0 == 0.0) "${t.toInt()}" else "$t") + " °C", fontWeight = FontWeight.Bold)
+                IconButton(enabled = !busy, onClick = { onChange(d.step) }) { Text("+", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "${d.name} up" }) }
             }
+        }
         }
     }
 }
@@ -212,7 +228,7 @@ private fun AddDevices(vm: HomeViewModel, have: List<Device>, onDismiss: () -> U
                         }
                     }
                 }
-                Text("Locks and alarm panels stay in Home Assistant.", style = MaterialTheme.typography.bodySmall)
+                Text("Locks and alarm panels stay in Home Assistant. Garage doors and gates only show whether they're open.", style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },

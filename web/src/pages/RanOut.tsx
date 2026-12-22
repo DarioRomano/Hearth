@@ -3,7 +3,7 @@ import { Barcode, Pencil, Trash2 } from 'lucide-react';
 import { BarcodeFlag } from './ShoppingTools';
 import { hearth, pb, relativeTime, type PantryItem, type User } from '../lib/pb';
 import { useRecords, useUser } from '../lib/hooks';
-import { Dialog, useAction } from '../ui';
+import { Dialog, useAction, useToast } from '../ui';
 import { isEmoji, STAPLE_EMOJI } from '../lib/emoji';
 import { nameKey } from '../lib/names';
 import { Egg } from '../doodles';
@@ -39,7 +39,7 @@ export function RanOutPage() {
       <div className="page-head"><h1>Ran out</h1></div>
       <form className="row flag-form" onSubmit={flag}>
         <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Uh oh, what ran out? e.g. olive oil" aria-label="What ran out?" />
-        <button className="btn" disabled={!name.trim()}>Flag it</button>
+        <button className="btn" disabled={!name.trim()}>Ran out</button>
         <button type="button" className="btn quiet" onClick={() => setScanning(true)} title="Scan its barcode"><Barcode size={18} aria-hidden />Scan</button>
       </form>
       <Dialog open={scanning} onClose={() => setScanning(false)}>{scanning && <BarcodeFlag onClose={() => setScanning(false)} />}</Dialog>
@@ -65,7 +65,13 @@ export function RanOutPage() {
           <h2>Staples at home</h2>
           <p className="small muted">Tap one when it runs out. Typing above finds it too.</p>
           {pantry && home.length === 0 && (
-            <p className="muted">{typed ? `No staple called "${name.trim()}" yet: Flag it adds it.` : 'Anything you flag stays here once it\'s bought.'}</p>
+            <p className="muted" style={{ marginTop: 8 }}>{typed ? `No staple called "${name.trim()}" yet: Ran out adds it.` : 'Anything you flag stays here once it\'s bought.'}</p>
+          )}
+          {typed && home.length === 0 && (
+            <button className="btn bare" style={{ marginTop: 6 }}
+              onClick={() => act(() => hearth('/pantry/staple', { name: name.trim() }), `${name.trim()} is a staple now`).then((ok) => ok && setName(''))}>
+              Just add it as a staple
+            </button>
           )}
           <div className="staples">
             {home.map((p) => (
@@ -95,6 +101,15 @@ export function RanOutPage() {
 /** Picks a staple's emoji, or forgets the staple. */
 function StapleEditor({ item, onClose }: { item: PantryItem; onClose: () => void }) {
   const act = useAction();
+  const toast = useToast();
+  async function forget() {
+    if (!await act(() => pb.collection('pantry').delete(item.id))) return;
+    onClose();
+    toast(`Forgot ${item.name}`, async () => {
+      const r = await hearth<{ id: string }>('/pantry/staple', { name: item.name });
+      if (item.icon) await pb.collection('pantry').update(r.id, { icon: item.icon });
+    });
+  }
   const [own, setOwn] = useState('');
   const choose = (icon: string) => act(() => pb.collection('pantry').update(item.id, { icon })).then((ok) => ok && onClose());
   return (
@@ -111,7 +126,7 @@ function StapleEditor({ item, onClose }: { item: PantryItem; onClose: () => void
         <button className="btn quiet" disabled={!isEmoji(own)}>Use it</button>
       </form>
       <div className="row">
-        <button className="btn bare" onClick={() => act(() => pb.collection('pantry').delete(item.id)).then((ok) => ok && onClose())}>
+        <button className="btn bare" onClick={forget}>
           <Trash2 size={16} aria-hidden /> Forget this staple
         </button>
         <span className="grow" />
