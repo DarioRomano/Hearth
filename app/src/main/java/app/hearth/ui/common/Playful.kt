@@ -91,7 +91,7 @@ fun Modifier.sticker(
     val style = LocalHearthStyle.current
     if (style.magnets && !pressable) {
         val paper = shape ?: RoundedCornerShape(6.dp)
-        return@composed shadow(4.dp, paper, clip = false).clip(paper).background(color)
+        return@composed this.shadow(4.dp, paper, clip = false).clip(paper).background(color)
     }
     val shape = shape ?: RoundedCornerShape(16.dp)
     val shadowColor = if (!style.playful || style.flowers) Color.Transparent else shadow ?: style.shadow
