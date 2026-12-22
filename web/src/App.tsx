@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { BASE } from './lib/base';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, useLocation } from 'react-router';
 import { BookOpen, CalendarDays, Cat as CatIcon, Ellipsis, House, ListChecks, NotebookPen, PackageOpen, Users, Utensils } from 'lucide-react';
-import { Pot, Strawberry } from './doodles';
+import { HearthIcon, Strawberry } from './doodles';
 import { Pets } from './pets';
 import { petCat, useGame } from './lib/game';
 import { applyTheme } from './theme';
@@ -69,7 +69,7 @@ function Shell() {
     <div className="shell">
       <nav className="sidebar" aria-label="Main">
         <div className="brand">
-          {user.theme === 'strawberry' ? <Strawberry size={44} /> : <Pot size={44} />}
+          {user.theme === 'strawberry' ? <Strawberry size={44} /> : <HearthIcon size={44} />}
           <div>
             <div className="word">hearth</div>
             <div className="house">{household?.name ?? ''}</div>

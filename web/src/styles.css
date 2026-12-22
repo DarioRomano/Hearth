@@ -788,7 +788,7 @@ button.device-main:active { transform: translate(2px, 2px); box-shadow: 1px 1px 
 .device-text { color: var(--ink); opacity: 0.75; }
 .note-card .muted, .note-sheet .muted { color: #5d4a54; }
 .round:disabled { opacity: 0.45; cursor: default; }
-.item-name { padding: 4px 0; color: inherit; text-align: left; }
+.btn.item-name { padding: 4px 0; border-width: 2px 0; color: inherit; text-align: left; }
 .more-tab { display: none; }
 .more-links { display: grid; gap: 10px; }
 .more-links .btn { justify-content: flex-start; text-align: left; }

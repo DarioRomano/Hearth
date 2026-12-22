@@ -6,6 +6,18 @@ const ink = { stroke: 'var(--ink)', strokeWidth: 2.5, strokeLinecap: 'round', st
 type P = SVGProps<SVGSVGElement> & { size?: number };
 const svg = ({ size = 96, ...rest }: P) => ({ width: size, height: size, viewBox: '0 0 96 96', 'aria-hidden': true, ...rest });
 
+/** Hearth's icon, a cat by the fire: the same drawing as the Android launcher's (ic_launcher_foreground.xml). */
+export function HearthIcon({ size = 44 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="18 18 72 72" style={{ borderRadius: '24%' }} aria-hidden>
+      <path fill="#ee6a4c" d="M18 18h72v72H18z" />
+      <path fill="#f7c948" d="M30 80V55C30 39.5 40.5 29 54 29S78 39.5 78 55V80Z" />
+      <path fill="#4b2142" d="M18 78h72v12H18z" />
+      <path fill="#4b2142" d="M69.5 80H38.5C37.5 71 41 65 44.5 61.5C41.5 58.5 40.5 55 41 51L41.5 40.5L48.5 45.5C52 44.5 56 44.5 59.5 45.5L66.5 40.5L67 51C67.5 55 66.5 58.5 63.5 61.5C67 65 69.5 70.5 69.6 75.4C72.9 75.4 73.4 71.6 70.6 69.4A2.4 2.4 0 0 1 73.5 65.6C79.8 70.4 78 80 69.5 80Z" />
+    </svg>
+  );
+}
+
 export function Pot(p: P) {
   return (
     <svg {...svg(p)}>
