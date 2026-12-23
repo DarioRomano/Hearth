@@ -498,3 +498,8 @@ settings     + ha_url, ha_token, ha_households
   automations, history and dashboards stay in Home Assistant.
 - Removing another member from a household isn't supported; members can only
   leave themselves.
+
+## Licence
+
+Hearth is open source under the [MIT licence](LICENSE). The fonts, Shantell
+Sans and Atkinson Hyperlegible, are under the SIL Open Font License.
