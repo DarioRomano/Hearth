@@ -125,7 +125,7 @@ Hearth is a little game too, centred on the household's two cats:
 drum and sometimes eats Milo's food; and **Milo**, a silver tabby, busy,
 climbing and running about, and a big cuddler. They chase each other.
 
-- **They live in the app.** Both wander across the screen as pixel art: Milo
+- **They live in the app.** Both wander across the screen in bold ink: Milo
   climbs onto cards and headings, Haku loafs and naps, and now and then wanders
   over to Milo's bowl. Click (or tap) Haku to bongo him; click Milo for a
   cuddle. Each person can switch them off (Household, Look).
