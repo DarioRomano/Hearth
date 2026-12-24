@@ -53,7 +53,7 @@ type ShopItem struct {
 	WornBy string `json:"wornBy,omitempty"` // "haku", "milo" or ""
 }
 
-// The ids match the pictures in web/src/pixelcats.ts (OUTFITS and SHOP_TOYS).
+// The ids match the pictures in web/src/inkcats.ts (OUTFITS and SHOP_TOYS).
 var shopItems = []ShopItem{
 	{ID: "bowtie", Kind: "outfit", Name: "Plum bow tie", Desc: "For a cat of taste. Milo insists.", Price: 40},
 	{ID: "bandana", Kind: "outfit", Name: "Red bandana", Desc: "Polka dots and a bit of swagger.", Price: 30},

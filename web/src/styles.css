@@ -395,7 +395,7 @@ dialog::backdrop { background: rgba(20, 32, 26, 0.45); }
 }
 @keyframes float-up { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -60px); } }
 .pet-prop { position: absolute; bottom: 0; pointer-events: none; }
-.cat.pixel { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+img.cat { display: block; }
 
 /* ---- Haku & Milo page ---- */
 .pet-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 26px; margin-bottom: 36px; }
@@ -702,9 +702,8 @@ dialog::backdrop { background: rgba(20, 32, 26, 0.45); }
 .shop-card h3 { font-size: 1.05rem; }
 .shop-card p { flex: 1; }
 .shop-pic { height: 100px; display: grid; place-items: center; background: var(--paper); border-radius: var(--radius-s); }
-.shop-pic img { image-rendering: pixelated; }
 .btn.quiet.on { background: var(--leaf); }
-.toy-prop img { image-rendering: pixelated; display: block; }
+.toy-prop img { display: block; }
 [data-theme='ledger'] .paw-balance, [data-theme='ledger'] .shop-card { box-shadow: none; border-width: 1px; }
 [data-theme='strawberry'] .paw-balance, [data-theme='strawberry'] .shop-card { box-shadow: none; border-style: dashed; }
 .goals { display: flex; gap: 14px; flex-wrap: wrap; align-items: stretch; margin: -6px 0 24px; max-width: 1100px; }

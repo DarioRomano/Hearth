@@ -28,7 +28,7 @@ function bounds() {
   const main = document.querySelector('.main')?.getBoundingClientRect();
   const left = main ? main.left + 12 : 12;
   const right = (main ? main.right : window.innerWidth) - 12;
-  return { left, right, size: window.innerWidth < 700 ? 64 : 84 };
+  return { left, right, size: window.innerWidth < 700 ? 68 : 96 };
 }
 
 /** Somewhere on screen for Milo to climb onto: the top of a heading or card. */
