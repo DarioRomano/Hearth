@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.random.Random
 
-/** Poses the cats have pixel-art frames for (CatFrames.kt), and how long each frame shows. */
+/** Poses the cats have pictures for (CatFrames.kt), and how long each frame shows. */
 enum class Pose(val key: String, val frameMs: Long) {
     Walk("walk", 150), Run("run", 80), Sit("sit", 0), Eat("eat", 320), Loaf("loaf", 0), Sleep("sleep", 1400), Bongo("bongo", 140),
 }
@@ -59,12 +59,15 @@ enum class Pose(val key: String, val frameMs: Long) {
 private fun frames(cat: String, pose: Pose): IntArray =
     catFrames["${cat}_${pose.key}"] ?: catFrames["${cat}_sit"]!!
 
-/** One cat, in pixel art, animated for poses with several frames. */
+/** One cat, animated for poses with several frames. */
 @Composable
 fun CatImage(cat: String, pose: Pose, width: Dp, modifier: Modifier = Modifier, facingLeft: Boolean = false, outfit: String? = null) {
     val ids = frames(cat, pose)
     // The outfit is a layer of its own over each frame (CatFrames.kt).
     val dressed = outfit?.takeIf { it.isNotBlank() }?.let { outfitFrames["${cat}_${pose.key}_$it"] ?: outfitFrames["${cat}_sit_$it"] }
+    // Every frame is read before the first one shows, so none is read mid-stride.
+    val pictures = ids.map { ImageBitmap.imageResource(it) }
+    val layers = dressed?.map { ImageBitmap.imageResource(it) }
     var frame by remember { mutableStateOf(0) }
     LaunchedEffect(pose, cat) {
         frame = 0
@@ -75,17 +78,17 @@ fun CatImage(cat: String, pose: Pose, width: Dp, modifier: Modifier = Modifier, 
     }
     Box(modifier.width(width).graphicsLayer { scaleX = if (facingLeft) -1f else 1f }) {
         Image(
-            bitmap = ImageBitmap.imageResource(ids[frame % ids.size]),
+            bitmap = pictures[frame % pictures.size],
             contentDescription = if (cat == "haku") "Haku" else "Milo",
-            filterQuality = FilterQuality.None,
+            filterQuality = FilterQuality.Medium,
             contentScale = ContentScale.FillWidth,
             modifier = Modifier.width(width),
         )
-        if (dressed != null && dressed.size == ids.size) {
+        if (layers != null && layers.size == pictures.size) {
             Image(
-                bitmap = ImageBitmap.imageResource(dressed[frame % dressed.size]),
+                bitmap = layers[frame % layers.size],
                 contentDescription = null,
-                filterQuality = FilterQuality.None,
+                filterQuality = FilterQuality.Medium,
                 contentScale = ContentScale.FillWidth,
                 modifier = Modifier.width(width),
             )
@@ -93,14 +96,14 @@ fun CatImage(cat: String, pose: Pose, width: Dp, modifier: Modifier = Modifier, 
     }
 }
 
-/** A toy from the cats' shop, as pixel art. */
+/** A toy from the cats' shop. */
 @Composable
 fun ToyImage(toy: String, width: Dp, modifier: Modifier = Modifier) {
     val id = toyPictures[toy] ?: return
     Image(
         bitmap = ImageBitmap.imageResource(id),
         contentDescription = null,
-        filterQuality = FilterQuality.None,
+        filterQuality = FilterQuality.Medium,
         contentScale = ContentScale.FillWidth,
         modifier = modifier.width(width),
     )

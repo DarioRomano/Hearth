@@ -1,39 +1,30 @@
-// Haku and Milo, as pixel-art sprites (drawn by pixelcats.ts).
+// Haku and Milo as animated pictures (drawn by inkcats.ts).
 import { useEffect, useState, type CSSProperties } from 'react';
-import { drawCat, drawToy, FRAMES, H, TOY_H, TOY_W, W, type CatName, type Outfit, type Pose, type ShopToy } from './pixelcats';
+import { drawCat, drawToy, FRAMES, H, SHOP_TOYS, TOY_H, TOY_W, W, type CatName, type Outfit, type Pose, type ShopToy } from './inkcats';
 
 export type { CatName, Outfit, Pose, ShopToy };
 
 const cache = new Map<string, string>();
 
-/** A data URL for one frame, drawn once and kept. */
-function frameUrl(name: CatName, pose: Pose, frame: number, outfit?: string | null): string {
-  const key = `${name}-${pose}-${frame}-${outfit ?? ''}`;
+/** An SVG as a data URL, drawn once and kept. */
+function pictureUrl(key: string, draw: () => string): string {
   let url = cache.get(key);
   if (!url) {
-    url = pixelsUrl(drawCat(name, pose, frame, (outfit || null) as Outfit | null), W, H);
+    url = `data:image/svg+xml,${encodeURIComponent(draw())}`;
     cache.set(key, url);
   }
   return url;
 }
 
-function pixelsUrl(px: Uint8ClampedArray, w: number, h: number): string {
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  canvas.getContext('2d')!.putImageData(new ImageData(px as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
-  return canvas.toDataURL();
+function frameUrl(name: CatName, pose: Pose, frame: number, outfit?: string | null): string {
+  return pictureUrl(`${name}-${pose}-${frame}-${outfit ?? ''}`, () => drawCat(name, pose, frame, (outfit || null) as Outfit | null));
 }
 
-/** A toy from the cats' shop, as pixel art. */
+/** A toy from the cats' shop. */
 export function ToyPic({ toy, size = 48, className }: { toy: string; size?: number; className?: string }) {
-  const key = `toy-${toy}`;
-  let url = cache.get(key);
-  if (!url) {
-    url = pixelsUrl(drawToy(toy as ShopToy), TOY_W, TOY_H);
-    cache.set(key, url);
-  }
-  return <img src={url} width={size} height={(size * TOY_H) / TOY_W} alt="" className={`pixel ${className ?? ''}`} draggable={false} />;
+  if (!(SHOP_TOYS as string[]).includes(toy)) return null;
+  const url = pictureUrl(`toy-${toy}`, () => drawToy(toy as ShopToy));
+  return <img src={url} width={size} height={(size * TOY_H) / TOY_W} alt="" className={className} draggable={false} />;
 }
 
 // How long each frame shows, per pose.
@@ -58,7 +49,7 @@ export function Cat({ name, pose, size = 96, facing = 'right', style, className,
       width={size}
       height={(size * H) / W}
       alt={name === 'haku' ? 'Haku' : 'Milo'}
-      className={`cat pixel cat-${name} pose-${pose} ${className ?? ''}`}
+      className={`cat cat-${name} pose-${pose} ${className ?? ''}`}
       style={{ transform: facing === 'left' ? 'scaleX(-1)' : undefined, ...style }}
       draggable={false}
     />
