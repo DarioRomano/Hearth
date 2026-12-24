@@ -11,18 +11,30 @@ function frameUrl(name: CatName, pose: Pose, frame: number, outfit?: string | nu
   const key = `${name}-${pose}-${frame}-${outfit ?? ''}`;
   let url = cache.get(key);
   if (!url) {
-    url = pixelsUrl(drawCat(name, pose, frame, (outfit || null) as Outfit | null), W, H);
+    url = pixelsUrl(drawCat(name, pose, frame, (outfit || null) as Outfit | null), W, H, 4);
     cache.set(key, url);
   }
   return url;
 }
 
-function pixelsUrl(px: Uint8ClampedArray, w: number, h: number): string {
+/**
+ * A picture as a data URL, each pixel `zoom` wide. Zoomed in, the browser can
+ * shrink it smoothly to any size and the pixels stay even; stretched straight
+ * from the grid, some would come out twice as wide as others.
+ */
+function pixelsUrl(px: Uint8ClampedArray, w: number, h: number, zoom = 1): string {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   canvas.getContext('2d')!.putImageData(new ImageData(px as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
-  return canvas.toDataURL();
+  if (zoom === 1) return canvas.toDataURL();
+  const big = document.createElement('canvas');
+  big.width = w * zoom;
+  big.height = h * zoom;
+  const ctx = big.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(canvas, 0, 0, big.width, big.height);
+  return big.toDataURL();
 }
 
 /** A toy from the cats' shop, as pixel art. */

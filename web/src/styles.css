@@ -395,7 +395,7 @@ dialog::backdrop { background: rgba(20, 32, 26, 0.45); }
 }
 @keyframes float-up { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -60px); } }
 .pet-prop { position: absolute; bottom: 0; pointer-events: none; }
-.cat.pixel { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+.cat.pixel { display: block; } /* drawn enlarged already: see pixelsUrl in cats.tsx */
 
 /* ---- Haku & Milo page ---- */
 .pet-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 26px; margin-bottom: 36px; }
