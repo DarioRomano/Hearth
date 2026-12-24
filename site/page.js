@@ -5,8 +5,12 @@ const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* ---- The cats ---- */
-// Columns in img/sprites.png, and how long each frame shows.
-const POSES = { sit: [[0]], loaf: [[1]], sleep: [[2, 3], 1400], walk: [[4, 5, 6, 7], 150], run: [[8, 9, 10, 11], 80], bongo: [[12, 13], 140] };
+// Where each pose is in img/cats.webp: its columns, how long each shows, and
+// its row (none: the row of the outfit the cat is wearing).
+const POSES = {
+  haku: { sit: [[0]], bongo: [[1, 2], 140], loaf: [[0], 0, 9] },
+  milo: { sit: [[3]], loaf: [[4]], run: [[1, 2, 3, 4], 80, 9] },
+};
 const OUTFITS = [
   ['', 'Just fur'], ['bowtie', 'Plum bow tie'], ['bandana', 'Red bandana'], ['bell', 'Bell collar'], ['flowers', 'Flower crown'],
   ['beret', 'Beret'], ['glasses', 'Reading glasses'], ['scarf', 'Winter scarf'], ['crown', 'Tiny crown'],
@@ -16,10 +20,13 @@ const SAYS = {
   milo: ['purrrrr!', 'again! again!', 'mrrp ♥', '*headbutt*', 'best day ever'],
 };
 
+const outfitOf = (cat) => Math.max(0, OUTFITS.findIndex(([id]) => id === cat.dataset.fit));
+
 function pose(cat, name) {
   clearInterval(cat.timer);
-  const [cols, ms] = POSES[name];
+  const [cols, ms, row = outfitOf(cat)] = POSES[cat.dataset.cat][name];
   let i = 0;
+  cat.style.setProperty('--row', row);
   cat.style.setProperty('--col', cols[0]);
   if (ms && !still.matches) cat.timer = setInterval(() => cat.style.setProperty('--col', cols[++i % cols.length]), ms);
 }
@@ -44,12 +51,12 @@ for (const cat of $$('.cat')) {
 
 for (const seat of $$('.seat')) {
   const cat = seat.querySelector('.cat');
-  let at = OUTFITS.findIndex(([id]) => id === cat.dataset.fit);
   for (const b of $$('[data-turn]', seat)) {
     b.addEventListener('click', () => {
-      at = (at + Number(b.dataset.turn) + OUTFITS.length) % OUTFITS.length;
-      cat.style.setProperty('--row', at + (cat.dataset.cat === 'milo' ? 9 : 0));
-      seat.querySelector('output').textContent = OUTFITS[at][1];
+      const [id, name] = OUTFITS[(outfitOf(cat) + Number(b.dataset.turn) + OUTFITS.length) % OUTFITS.length];
+      cat.dataset.fit = id;
+      cat.style.setProperty('--row', outfitOf(cat));
+      seat.querySelector('output').textContent = name;
     });
   }
 }

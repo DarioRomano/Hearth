@@ -107,21 +107,23 @@ button, input { font: inherit; color: inherit; }
 .item.new { animation: land 0.35s ease-out; }
 @keyframes land { from { background: var(--butter-soft); translate: 0 -10px; } }
 
-/* The cats: frames of img/sprites.png, 64×44 each, a row per outfit */
+/* The cats: frames of img/cats.webp, 384×264 each, five to a row. A row per
+ * outfit (Haku sitting and two of him being bongoed, Milo sitting and loafing),
+ * then a last row of Haku loafing and Milo running. page.js moves through them. */
 .cat {
-  --px: 2px; --col: 0; --row: 0;
-  position: relative; display: block; width: calc(64 * var(--px)); height: calc(44 * var(--px)); padding: 0; border: 0; cursor: pointer; background: none;
+  --unit: 2.2px; --col: 0; --row: 0; /* a frame is 64 units wide */
+  position: relative; display: block; width: calc(64 * var(--unit)); height: calc(44 * var(--unit)); padding: 0; border: 0; cursor: pointer; background: none;
 }
 .cat::before {
-  content: ''; position: absolute; inset: 0; image-rendering: pixelated;
-  background: url(img/sprites.png) calc(var(--col) * -64 * var(--px)) calc(var(--row) * -44 * var(--px)) / calc(896 * var(--px)) calc(792 * var(--px));
+  content: ''; position: absolute; inset: 0; clip-path: inset(1px 1px 0); /* never a sliver of the next frame */
+  background: url(img/cats.webp) calc(var(--col) * -64 * var(--unit)) calc(var(--row) * -44 * var(--unit)) / calc(320 * var(--unit)) calc(440 * var(--unit));
 }
 .cat.flip::before { transform: scaleX(-1); }
-.cat[data-cat='milo'] { --row: 9; }
-.cat[data-pose='loaf'] { --col: 1; }
-.cat[data-cat='haku'][data-fit='bandana'] { --row: 2; }
-.cat[data-cat='milo'][data-fit='bowtie'] { --row: 10; }
-.cat.big { --px: 4px; }
+.cat[data-cat='milo'] { --col: 3; }
+.cat[data-pose='loaf'] { --row: 9; }
+.cat[data-fit='bowtie'] { --row: 1; }
+.cat[data-fit='bandana'] { --row: 2; }
+.cat.big { --unit: 4.3px; }
 .bubble {
   position: absolute; bottom: calc(100% + 4px); left: 50%; translate: -50% 0; white-space: nowrap; pointer-events: none;
   background: #fff; color: #20241f; border: 2px solid #20241f; border-radius: 14px; padding: 2px 12px; font: 600 0.95rem/1.5 var(--display);
@@ -187,7 +189,7 @@ button, input { font: inherit; color: inherit; }
 .steps li::before { content: counter(step); position: absolute; left: 0; top: -2px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--butter); color: #20241f; font: 800 1.1rem/1 var(--display); }
 .tip { background: var(--butter-soft); border-radius: 4px; padding: 12px 16px; margin-top: 20px; font-size: 0.96rem; max-width: 46em; }
 .phone-row { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 48px; align-items: start; }
-.phone-row img { border-radius: 24px; border: 7px solid #20241f; }
+.phone-row img { border-radius: 24px 24px 0 0; border: 7px solid #20241f; border-bottom: 0; align-self: end; margin-bottom: -48px; } /* a phone standing behind the shelf */
 .two { display: grid; grid-template-columns: 1fr 1.35fr; gap: 40px; }
 details { border-bottom: 2px solid var(--line); padding: 4px 0; }
 details:last-child { border-bottom: 0; }
@@ -224,8 +226,9 @@ footer a { color: inherit; }
   .week li, .two, .phone-row { grid-template-columns: minmax(0, 1fr); }
   .week li { padding: 34px 0 40px; }
   .pic { margin-top: 14px; }
-  .phone-row img { width: 220px; margin: 0 auto; }
-  .cat.big { --px: 2.5px; }
+  .phone-row img { width: 220px; margin: 0 auto -36px; }
+  .cat { --unit: 1.9px; }
+  .cat.big { --unit: 2.7px; }
   .fit output { width: 5.4em; }
   .fit button { width: 40px; }
   .scene { padding-inline: 0; min-height: 400px; }
