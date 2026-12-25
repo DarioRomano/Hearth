@@ -100,6 +100,7 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 		registerMore(auth)
 		registerCalendar(auth)
 		registerHome(auth)
+		registerFriends(auth)
 		registerShoppingExtras(auth, func(app core.App) recognizer { s, _ := settings.scannerFor(app); return s })
 		return se.Next()
 	})
