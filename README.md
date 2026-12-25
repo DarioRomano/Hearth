@@ -86,8 +86,20 @@ stays at home.
 Plan the week's dinners together. Anyone suggests a meal for a day (a recipe
 from the book, or anything: "Leftovers", "Takeaway"), everyone votes for the
 ones they fancy, and someone picks one per day; until then, the most-voted
-idea leads. **Shop for the week** puts what the picked recipes need on a list,
-merged with what's on it.
+idea leads.
+
+**Shop for the week** works out what the dinners still to come need, and shows
+it for checking before anything goes on a list:
+
+- Amounts are for **who's home**: people marked *away* in the calendar aren't
+  counted, and you can set any dinner to more or fewer, or leave it out. (A
+  recipe that doesn't say how many people it serves stays as written.)
+- **Staples you have at home** start unticked. Untick something else and
+  *Always have it* remembers it as a staple.
+- The same ingredient in several dinners is added up ("200 g + 300 g" is
+  500 g), and things sold whole are rounded up.
+- What you added to that list before for the same dinner starts unticked, so
+  shopping again midweek doesn't buy it twice.
 
 Every recipe gets a friendly health rating, worked out from its ingredients,
 tags and method: **Everyday** (lots of vegetables, beans, whole grains, fish),

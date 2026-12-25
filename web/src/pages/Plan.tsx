@@ -1,13 +1,14 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { Check, ChevronLeft, ChevronRight, Heart, Plus, ShoppingBasket, X } from 'lucide-react';
-import { pb, type Recipe, type ShoppingList, type User } from '../lib/pb';
+import { pb, type Recipe, type User } from '../lib/pb';
 import { useRecords, useUser } from '../lib/hooks';
 import {
-  earned, isoDay, LEVEL, mondayOf, parseDay, pickMeal, shopWeek, suggestMeal, swapMeal, toggleVote, usePlan,
+  earned, isoDay, LEVEL, mondayOf, parseDay, pickMeal, suggestMeal, swapMeal, toggleVote, usePlan,
   type Alternative, type Hint, type Level, type Plan, type PlanDay, type PlanMeal,
 } from '../lib/plan';
 import { magnet } from '../doodles';
+import { WeekShopping } from './WeekShopping';
 import { Dialog, useAction, useToast } from '../ui';
 import { cheer } from '../pets';
 
@@ -294,41 +295,25 @@ function Ideas({ plan, done }: { plan: Plan; done: () => void }) {
   );
 }
 
-/** The week's chosen recipes onto a shopping list. */
+/** The week's dinners onto a shopping list, checked first. */
 function ShopWeek({ plan }: { plan: Plan }) {
-  const user = useUser()!;
-  const act = useAction();
   const [open, setOpen] = useState(false);
-  const { records: lists } = useRecords<ShoppingList>('lists', open ? `household = "${user.household}"` : null);
+  const today = isoDay(new Date());
   const fromBook = useMemo(
-    () => plan.days.filter((d) => d.meals.some((m) => m.id === d.chosen && m.recipe)).length,
-    [plan],
+    () => plan.days.filter((d) => d.date >= today && d.meals.some((m) => m.id === d.chosen && m.recipe)).length,
+    [plan, today],
   );
   if (fromBook === 0) return null;
   return (
     <div className="shop-week">
       <button className="btn" onClick={() => setOpen(true)}><ShoppingBasket size={18} aria-hidden />Shop for the week</button>
-      <span className="small muted">Adds what the {fromBook} {fromBook === 1 ? 'recipe' : 'recipes'} on the plan need to a list, merged with what's on it.</span>
-      {open && (
-        <Dialog open={open} onClose={() => setOpen(false)}>
-          <h2>Shop for the week</h2>
-          <p className="small muted">Which list should it go on?</p>
-          {!lists ? <p className="muted">Loading lists…</p> : lists.length === 0 ? (
-            <p>Make a list first, on the Lists page.</p>
-          ) : (
-            <div className="stack">
-              {lists.map((l) => (
-                <button key={l.id} className="btn quiet" onClick={() => act(async () => {
-                  const r = await shopWeek(plan.from, l.id);
-                  setOpen(false);
-                  cheer(5);
-                  return r;
-                }, `The week's shopping is on ${l.name}`)}>{l.name}</button>
-              ))}
-            </div>
-          )}
-        </Dialog>
-      )}
+      <span className="small muted">
+        Works out what the {fromBook === 1 ? 'recipe' : `${fromBook} recipes`} still to come {fromBook === 1 ? 'needs' : 'need'} for
+        whoever is home, and lets you check it first.
+      </span>
+      <Dialog open={open} onClose={() => setOpen(false)}>
+        <WeekShopping from={plan.from} onDone={() => setOpen(false)} />
+      </Dialog>
     </div>
   );
 }

@@ -674,6 +674,20 @@ img.cat { display: block; }
 .idea > span:nth-child(2) { flex: 1; }
 .shop-week { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 30px; }
 .shop-week .small { max-width: 52ch; }
+dialog:has(.week-shop) { width: min(560px, 94vw); padding: 0; overflow: hidden; }
+.week-shop { display: flex; flex-direction: column; max-height: min(760px, 88dvh); }
+.week-shop > header { padding: 24px 26px 14px; }
+.week-shop > footer { padding: 14px 26px 18px; border-top: 2px solid var(--line); display: flex; gap: 10px; justify-content: flex-end; }
+.week-shop .scroll { overflow-y: auto; padding: 0 26px 20px; flex: 1; min-height: 0; }
+.week-shop h3 { margin: 18px 0 4px; }
+.week-shop .dinner { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.week-shop .dinner > .grow, .week-shop .need .grow { flex: 1; min-width: 0; }
+.week-shop .dinner.out .dinner-title { color: var(--muted); }
+.week-shop .need { display: flex; align-items: center; gap: 8px; }
+.week-shop .need .ing { flex: 1; min-width: 0; }
+.week-shop .need:not(.ticked) .ing > .grow { color: var(--muted); }
+.week-shop .need .btn { padding: 4px 8px; white-space: nowrap; }
+.week-shop .working { opacity: 0.6; }
 
 [data-theme='ledger'] .hint, [data-theme='ledger'] .day-card { transform: none; box-shadow: none; border-width: 1px; }
 [data-theme='strawberry'] .hint, [data-theme='strawberry'] .day-card, [data-theme='strawberry'] .meal.picked { border-style: dashed; box-shadow: none; }

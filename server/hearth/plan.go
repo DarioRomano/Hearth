@@ -84,6 +84,7 @@ func registerPlan(auth *router.RouterGroup[*core.RequestEvent]) {
 	auth.GET("/plan", readPlan)
 	auth.POST("/plan/pick", pickMeal)
 	auth.POST("/plan/swap", swapMeal)
+	auth.POST("/plan/shop/preview", previewShop)
 	auth.POST("/plan/shop", shopPlan)
 	auth.GET("/health", readHealth)
 }
@@ -465,77 +466,4 @@ func pick(app core.App, hid, uid string, meal *core.Record, picked bool) (PickRe
 		out.Bonuses = planBonuses(app, hid, uid, weekStart(day))
 	}
 	return out, nil
-}
-
-// shopPlan adds the ingredients of the week's chosen meals to a list,
-// merged with what's on it already.
-func shopPlan(e *core.RequestEvent) error {
-	hid, err := householdOf(e)
-	if err != nil {
-		return err
-	}
-	var body struct {
-		From string `json:"from"`
-		List string `json:"list"`
-		// Days limits it to some days (2026-12-08...); all of the week when empty.
-		Days []string `json:"days"`
-	}
-	if err := e.BindBody(&body); err != nil {
-		return e.BadRequestError("Invalid body.", err)
-	}
-	from, err := weekFrom(body.From)
-	if err != nil {
-		return e.BadRequestError(err.Error(), nil)
-	}
-	list, err := e.App.FindRecordById("lists", body.List)
-	if err != nil || list.GetString("household") != hid ||
-		(!list.GetBool("shared") && list.GetString("owner") != e.Auth.Id) {
-		return e.NotFoundError("List not found.", nil)
-	}
-	plan, err := buildPlan(e.App, hid, from)
-	if err != nil {
-		return e.InternalServerError("Couldn't read the plan.", err)
-	}
-	only := map[string]bool{}
-	for _, d := range body.Days {
-		only[d] = true
-	}
-	added := 0
-	err = e.App.RunInTransaction(func(tx core.App) error {
-		for _, d := range plan.Days {
-			if d.Chosen == "" || (len(only) > 0 && !only[d.Date]) {
-				continue
-			}
-			var m PlanMeal
-			for _, x := range d.Meals {
-				if x.ID == d.Chosen {
-					m = x
-				}
-			}
-			if m.Recipe == "" {
-				continue
-			}
-			r, err := tx.FindRecordById("recipes", m.Recipe)
-			if err != nil {
-				continue
-			}
-			var ings []Ingredient
-			_ = r.UnmarshalJSONField("ingredients", &ings)
-			if len(ings) == 0 {
-				continue
-			}
-			if err := mergeIntoList(tx, list, ings, r.GetString("title"), e.Auth.Id); err != nil {
-				return err
-			}
-			added++
-		}
-		return nil
-	})
-	if err != nil {
-		return e.InternalServerError("Couldn't add to the list.", err)
-	}
-	if added > 0 {
-		awardOnce(e.App, hid, e.Auth.Id, kindAdded, 5, fmt.Sprintf("the week's shopping (%d meals)", added), "week:"+from.Format(dayFormat))
-	}
-	return e.JSON(http.StatusOK, map[string]int{"meals": added})
 }
