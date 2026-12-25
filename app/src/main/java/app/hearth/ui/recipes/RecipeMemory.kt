@@ -69,7 +69,7 @@ internal fun MemoryRow(m: Memory, me: String, rate: (String) -> Unit) {
             val on = mine == v
             FilterChip(
                 selected = on, onClick = { rate(if (on) "" else v) },
-                label = { Text(if (count > 0) "$count" else if (v == "up") "Like" else "No") },
+                label = { Text(if (count > 0) "$count" else if (v == "up") "Like" else "Dislike") },
                 leadingIcon = { Thumb(v, on) },
                 modifier = Modifier.semantics { contentDescription = if (v == "up") "I like it" else "Not for me" },
             )
@@ -167,23 +167,11 @@ internal fun HowWasItDialog(
 ) {
     var newVerdict by rememberSaveable { mutableStateOf<String?>(null) }
     var newNote by rememberSaveable { mutableStateOf<String?>(null) }
-    val shown = newVerdict ?: verdict
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("How was it?") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                asking.earned?.let { Text(it) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("up" to "I like it", "down" to "Not for me").forEach { (v, label) ->
-                        FilterChip(
-                            selected = shown == v, onClick = { newVerdict = if (shown == v) "" else v },
-                            label = { Text(label) }, leadingIcon = { Thumb(v, shown == v) },
-                        )
-                    }
-                }
-                NoteField(newNote ?: note) { newNote = it }
-            }
+            HowWasItBody(asking.earned, newVerdict ?: verdict, { newVerdict = it }, newNote ?: note, { newNote = it })
         },
         confirmButton = {
             TextButton(onClick = { onSave(newVerdict, newNote) }, enabled = asking.earned == null || newVerdict != null || newNote != null) {
@@ -192,4 +180,20 @@ internal fun HowWasItDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(if (asking.earned == null) "I didn't cook it" else "Skip") } },
     )
+}
+
+@Composable
+internal fun HowWasItBody(earned: String?, verdict: String, onVerdict: (String) -> Unit, note: String, onNote: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        earned?.let { Text(it) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("up" to "I like it", "down" to "Not for me").forEach { (v, label) ->
+                FilterChip(
+                    selected = verdict == v, onClick = { onVerdict(if (verdict == v) "" else v) },
+                    label = { Text(label) }, leadingIcon = { Thumb(v, verdict == v) },
+                )
+            }
+        }
+        NoteField(note, onNote)
+    }
 }
