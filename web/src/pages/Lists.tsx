@@ -221,7 +221,7 @@ function ListView({ id }: { id: string }) {
             <ShoppingCart size={18} />
           </button>
         )}
-        <button className="btn bare" title="Tick off from a receipt photo" aria-label="Tick off from a receipt" onClick={() => {
+        <button className="btn bare" title="Photograph the receipt: saves what it cost and ticks off what you bought" aria-label="Photograph the receipt" onClick={() => {
           if (config && !config.scanEnabled) toast('Reading receipts here needs an AI key on the server. The Android app can read them on the phone.');
           else receiptFile.current?.click();
         }}><ReceiptText size={18} /></button>
@@ -305,7 +305,7 @@ function ListView({ id }: { id: string }) {
       )}
 
       <Dialog open={!!receipt} onClose={() => setReceipt(null)}>
-        {receipt && <ReceiptReview listId={id} file={receipt} items={toBuy} ranOut={ranOut ?? []} onClose={() => setReceipt(null)} />}
+        {receipt && <ReceiptReview listId={id} file={receipt} onClose={() => setReceipt(null)} />}
       </Dialog>
       <Dialog open={editingList} onClose={() => setEditingList(false)}>
         <ListForm title="List settings" submitLabel="Save" initialName={list.name} initialShared={list.shared}

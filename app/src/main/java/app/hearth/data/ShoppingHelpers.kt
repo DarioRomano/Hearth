@@ -3,6 +3,7 @@ package app.hearth.data
 import android.graphics.Bitmap
 import app.hearth.data.remote.ApiException
 import app.hearth.data.remote.PocketBase
+import app.hearth.data.remote.str
 import app.hearth.domain.Names
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -21,50 +22,81 @@ object Spoken {
     fun items(text: String): List<String> = text.split(split).map { it.trim().trimEnd('.', '!', '?') }.filter { it.isNotEmpty() }
 }
 
-/** What a receipt line ticks off: an item on the list, or a staple that ran out. */
+/** What a receipt line ticks off: an item on a list, or a staple that ran out. */
 @Serializable
-data class ReceiptMatch(val kind: String = "", val id: String = "", val name: String = "")
+data class ReceiptMatch(val kind: String = "", val id: String = "", val name: String = "", val list: String = "")
 
 @Serializable
 data class ReceiptLine(val text: String = "", val name: String = "", val price: Double = 0.0, val match: ReceiptMatch? = null)
 
 @Serializable
-data class Receipt(val shop: String = "", val total: Double = 0.0, val lines: List<ReceiptLine> = emptyList(), val onPhone: Boolean = false)
+data class Receipt(
+    /** Empty when Hearth didn't keep it (a server from before it did). */
+    val id: String = "", val shop: String = "",
+    /** 2026-12-08, and 17:42 or empty. */
+    val date: String = "", val time: String = "",
+    val total: Double = 0.0, val currency: String = "", val lines: List<ReceiptLine>? = null,
+    /** It was in the household's spending already. */
+    val already: Boolean = false,
+    /** No total could be read: it's the lines added up. */
+    val estimated: Boolean = false,
+    val onPhone: Boolean = false,
+)
 
 /** A barcode, and what it is (the household's link, or Open Food Facts). */
 @Serializable
 data class Barcode(val code: String = "", val known: Boolean = false, val name: String = "", val product: String? = null, val icon: String = "")
 
 class ShoppingExtras(private val pb: PocketBase, private val context: android.content.Context) {
-    /** A photo, upright and at most 1568 px on its long edge: as JPEG for the server, and as a bitmap. */
-    suspend fun photo(uri: android.net.Uri): Pair<ByteArray, Bitmap> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    /** A receipt's photo as JPEG: upright, and as large as Claude looks at (receipts are long, their print small). */
+    suspend fun photo(uri: android.net.Uri): ByteArray = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val bitmap = android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(context.contentResolver, uri)) { d, info, _ ->
             d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
             val long = maxOf(info.size.width, info.size.height)
-            if (long > 1568) { val k = 1568f / long; d.setTargetSize((info.size.width * k).toInt(), (info.size.height * k).toInt()) }
+            if (long > MAX_EDGE) { val k = MAX_EDGE.toFloat() / long; d.setTargetSize((info.size.width * k).toInt(), (info.size.height * k).toInt()) }
         }
-        val jpeg = java.io.ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }.toByteArray()
-        jpeg to bitmap
+        // The camera's own copy isn't needed any more.
+        if (uri.authority == "${context.packageName}.fileprovider") runCatching { context.contentResolver.delete(uri, null, null) }
+        java.io.ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }.toByteArray()
     }
 
     /**
-     * Reads a receipt: on the server with Claude or Gemini when there's a key;
-     * otherwise on the phone (text recognition, names matched as they're printed).
+     * Has a receipt read and saved: on the server with Claude or Gemini when
+     * there's a key; otherwise on the phone, which sends what it made of it.
      */
-    suspend fun readReceipt(jpeg: ByteArray, bitmap: Bitmap, listId: String, items: List<ReceiptMatch>, staples: List<ReceiptMatch>): Receipt {
+    suspend fun readReceipt(jpeg: ByteArray, listId: String?): Receipt {
         try {
             val body = MultipartBody.Builder().setType(MultipartBody.FORM)
                 .addFormDataPart("photo", "receipt.jpg", jpeg.toRequestBody("image/jpeg".toMediaType()))
-                .addFormDataPart("list", listId)
+                .apply { if (listId != null) addFormDataPart("list", listId) }
                 .build()
             return pb.json.decodeFromJsonElement(Receipt.serializer(), pb.hearth("receipt", body)!!)
         } catch (e: ApiException) {
             if (e.status != 503) throw e // 503: no AI key on the server
         }
+        val bitmap = android.graphics.BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size) ?: throw ApiException(422, "Couldn't open that photo.")
         val text = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
             .process(InputImage.fromBitmap(bitmap, 0)).await()
-        val lines = text.textBlocks.flatMap { b -> b.lines.map { it.text } }
-        return Receipt(lines = match(lines, items, staples), onPhone = true)
+        val rows = ReceiptText.rows(text.textBlocks.flatMap { it.lines }.mapNotNull { l ->
+            l.boundingBox?.let { ReceiptText.Piece(l.text, it.left, it.top, it.bottom) }
+        })
+        val currency = runCatching { java.util.Currency.getInstance(java.util.Locale.getDefault()).currencyCode }.getOrNull() ?: "EUR"
+        val read = ReceiptText.parse(rows, currency)
+            ?: throw ApiException(422, "Couldn't find the total. Try again with the receipt flat and all of it in the picture.")
+        val kept = keepReceipt(read)
+
+        val items = pb.list("items", "checked = false" + if (listId != null) " && list = ${PocketBase.quote(listId)}" else "")
+            .map { ReceiptMatch("item", it.str("id"), it.str("name"), it.str("list")) }
+        val staples = pb.list("pantry", "out_of_stock = true").map { ReceiptMatch("staple", it.str("id"), it.str("name")) }
+        return kept.copy(lines = match(rows, items, staples), onPhone = true)
+    }
+
+    /** Saves a receipt the phone read by itself. */
+    suspend fun keepReceipt(r: Receipt): Receipt = try {
+        pb.json.decodeFromJsonElement(Receipt.serializer(),
+            pb.hearth("receipt/keep", pb.json.encodeToJsonElement(Receipt.serializer(), r) as kotlinx.serialization.json.JsonObject)!!)
+    } catch (e: ApiException) {
+        if (e.status == 404 || e.status == 405) r else throw e // an older Hearth, which doesn't keep them
     }
 
     suspend fun barcode(code: String): Barcode =
@@ -76,6 +108,8 @@ class ShoppingExtras(private val pb: PocketBase, private val context: android.co
     }
 
     companion object {
+        private const val MAX_EDGE = 2576
+
         /**
          * The phone's own matching, for receipts read without AI: a printed line
          * ticks off a thing whose name's words are all in it ("MILK 1L" → milk).

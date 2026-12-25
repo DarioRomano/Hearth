@@ -438,7 +438,7 @@ class PocketBase(
         const val ALL = "*"
         val TOPICS = listOf(
             "users", "households", "lists", "items", "notes", "recipes", "pantry", "activity",
-            "meals", "meal_votes", "purchases",
+            "meals", "meal_votes", "purchases", "receipts",
         )
         private val JSON = "application/json".toMediaType()
         private val EMPTY_JSON = "{}".toRequestBody(JSON)

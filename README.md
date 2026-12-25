@@ -31,10 +31,19 @@ stays at home.
   each becomes its own item. On Android, long-press the app icon for
   *Add by voice* or *Shopping list*, or share text from any app (a recipe's
   ingredients, a message) into Hearth to add it line by line.
-- **Receipts.** Photograph a receipt after shopping and Hearth ticks off what
-  you bought and marks the staples as in stock again. You check the matches
-  before anything changes. With an AI key the server reads the receipt; without
-  one, the Android app reads it on the phone (less accurate).
+- **Receipts.** Take a picture of the receipt after shopping; that's all it
+  needs. Hearth reads the shop, the day, the total and the prices, and keeps
+  them under **Spending**. Then it offers to tick off what you bought and to
+  mark the staples as in stock again; you check the matches before anything
+  changes. On Android, long-press the app icon for *Photograph a receipt*. A
+  photo taken without signal waits on the phone until Hearth can read it. The
+  same receipt photographed twice counts once, and the photo itself isn't kept.
+- **Spending.** What the household spent on groceries each month, compared with
+  the month before, and what **got more expensive**: the same product in the
+  same shop, against the first price in the year before. Correct or remove a
+  receipt there if something was misread. With an AI key the server reads the
+  receipts. Without one, the Android app reads them on the phone: less
+  accurate, and good for the monthly total but not for comparing prices.
 - **Shopping without signal (Android).** Lists are kept on the phone: they
   open in a shop with no connection, and ticking, adding and removing are sent
   to Hearth when the connection is back. A **home-screen widget** shows
@@ -483,6 +492,7 @@ users        + theme, hide_pets
 events       household, title, icon, start, end, all_day, repeat, until, who[], away, remind, note, created_by
 devices      household, entity, name, icon, position   (added through /api/hearth/home/devices)
 barcodes     household, code, name   (a pack's barcode and the staple it is)
+receipts     household, shop, day, time, total, currency, lines[], added_by, photo_hash   (added through /api/hearth/receipt and /receipt/keep)
 settings     + ha_url, ha_token, ha_households
 ```
 

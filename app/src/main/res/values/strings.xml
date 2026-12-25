@@ -5,4 +5,6 @@
     <string name="shortcut_list">Shopping list</string>
     <string name="shortcut_voice">Add by voice</string>
     <string name="shortcut_voice_long">Add to the shopping list by voice</string>
+    <string name="shortcut_receipt">Receipt</string>
+    <string name="shortcut_receipt_long">Photograph a receipt</string>
 </resources>
