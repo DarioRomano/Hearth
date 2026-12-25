@@ -8,7 +8,7 @@ export type PlanMeal = {
   id: string; title: string; recipe?: string; note?: string; addedBy: string; picked: boolean; votes: string[]; health?: Health;
 };
 export type PlanDay = { date: string; meals: PlanMeal[]; chosen: string; /** Who's away (from the calendar). */ away?: string[] };
-export type Alternative = { recipe: string; title: string; level: Level; why: string };
+export type Alternative = { recipe: string; title: string; level: Level; why: string; /** The household gave it a thumbs up. */ favourite?: boolean };
 export type Hint = {
   id: string; tone: 'watch' | 'good'; text: string; meals?: string[]; tips?: string[]; alternatives?: Alternative[]; instead?: string;
 };
@@ -55,7 +55,7 @@ export function usePlan(from: string): { plan: Plan | null; reload: () => void }
     setPlan(null);
     load();
   }, [load]);
-  useLive(['meals', 'meal_votes', 'recipes'], load);
+  useLive(['meals', 'meal_votes', 'recipes', 'cookings', 'recipe_ratings'], load);
   return { plan, reload: load };
 }
 

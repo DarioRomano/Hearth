@@ -96,6 +96,7 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 		})
 		registerGame(g, auth)
 		registerPlan(auth)
+		registerMemory(auth)
 		registerShop(auth)
 		registerMore(auth)
 		registerCalendar(auth)

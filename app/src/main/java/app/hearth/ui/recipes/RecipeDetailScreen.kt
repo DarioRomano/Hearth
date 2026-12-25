@@ -70,6 +70,7 @@ import app.hearth.ui.common.hearthViewModel
 import app.hearth.ui.common.shareText
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 class RecipeDetailViewModel(private val c: AppContainer, private val s: Session, private val recipeId: String) : HearthViewModel() {
@@ -88,12 +89,34 @@ class RecipeDetailViewModel(private val c: AppContainer, private val s: Session,
         say(if (level.isEmpty()) "Hearth rates it again" else "Rated ${app.hearth.data.LEVEL_NAMES[level]}")
     }
 
-    /** Adds the chosen ingredients to [listId], or to a new list named [newListName]. */
-    fun cooked() = launchSafely {
-        val points = c.game.cooked(recipeId)
-        say(if (points == null) "Already counted today. Enjoy it!" else "Cooked! +$points points, and Haku is eyeing the leftovers.")
+    /** Null until the server has answered. */
+    val memory: StateFlow<app.hearth.data.Memory?> = c.memory.all().map { it[recipeId] ?: app.hearth.data.Memory() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val cookings: StateFlow<List<app.hearth.data.PastCooking>> = c.memory.cookings(recipeId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val members: StateFlow<Map<String, String>> = c.households.household(s.householdId).map { it?.members.orEmpty() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** After cooking: how was it? */
+    val asking = kotlinx.coroutines.flow.MutableStateFlow<HowWasIt?>(null)
+
+    fun thumb(verdict: String) = launchSafely { c.memory.rate(recipeId, verdict) }
+    fun setNote(cookingId: String, note: String) = launchSafely { c.memory.setNote(cookingId, note) }
+    fun forget(cookingId: String) = launchSafely { c.memory.forget(cookingId) }
+
+    /** "I cooked this" counts straight away; the thumb and note can follow. */
+    fun cooked() = launchSafely { asking.value = HowWasIt(cookedMessage(c.memory.cooked(recipeId))) }
+
+    fun saveCooked(verdict: String?, note: String?) = launchSafely {
+        val points = c.memory.cooked(recipeId, verdict, note)
+        asking.value = null
+        say(if (points == null) "Saved for next time" else cookedMessage(points))
     }
 
+    private fun cookedMessage(points: Int?) =
+        if (points == null) "Already counted today. Enjoy it!" else "Cooked! +$points points, and Haku is eyeing the leftovers."
+
+    /** Adds the chosen ingredients to [listId], or to a new list named [newListName]. */
     fun addToList(recipe: Recipe, indices: Set<Int>, listId: String?, newListName: String?, factor: Double = 1.0) = launchSafely {
         val chosen = recipe.ingredients.filterIndexed { i, _ -> i in indices }
             .map { it.copy(quantity = app.hearth.data.Cooking.scaleQuantity(it.quantity, factor)) }
@@ -132,6 +155,10 @@ fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit)
     val lists by vm.lists.collectAsStateWithLifecycle()
     val pantry by vm.pantry.collectAsStateWithLifecycle()
     val health by vm.health.collectAsStateWithLifecycle()
+    val memory by vm.memory.collectAsStateWithLifecycle()
+    val cookings by vm.cookings.collectAsStateWithLifecycle()
+    val members by vm.members.collectAsStateWithLifecycle()
+    val asking by vm.asking.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     MessageEffect(vm, snackbar)
     val context = LocalContext.current
@@ -181,7 +208,21 @@ fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit)
         val base = app.hearth.data.Cooking.servingsOf(r.servings)
         val people = serves ?: base
         val factor = if (base > 0 && people > 0) people.toDouble() / base else 1.0
-        if (cooking) CookMode(r, factor, onClose = { cooking = false })
+        if (cooking) {
+            CookMode(
+                r, factor, notes = cookings.map { it.note }.filter { it.isNotBlank() }.take(3),
+                onClose = { cooking = false },
+                onDone = { cooking = false; vm.asking.value = HowWasIt(null) },
+            )
+        }
+        asking?.let { a ->
+            val today = java.time.LocalDate.now().toString()
+            HowWasItDialog(
+                a, verdict = memory?.verdictOf(session.uid).orEmpty(),
+                note = cookings.firstOrNull { it.user == session.uid && it.day == today }?.note.orEmpty(),
+                onSave = vm::saveCooked, onDismiss = { vm.asking.value = null },
+            )
+        }
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 96.dp)) {
             r.photoUrl?.let { url ->
                 item {
@@ -214,6 +255,7 @@ fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit)
                             r.tags.forEach { app.hearth.ui.common.MagnetChip(it) }
                         }
                     }
+                    memory?.let { MemoryRow(it, session.uid, vm::thumb) }
                     health?.let { h -> HealthRow(h, vm::rate) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (r.steps.any { it.isNotBlank() }) {
@@ -223,6 +265,7 @@ fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit)
                     }
                 }
             }
+            if (cookings.isNotEmpty()) item { CookingNotes(cookings, members, session.uid, vm::setNote, vm::forget) }
             item {
                 Row(Modifier.fillMaxWidth().padding(16.dp, 8.dp, 8.dp, 0.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Ingredients", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
@@ -328,7 +371,7 @@ private fun HealthRow(h: app.hearth.data.Health, rate: (String) -> Unit) {
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
         )
         androidx.compose.foundation.layout.Box {
-            androidx.compose.material3.TextButton(onClick = { open = true }) { Text("Rate it") }
+            androidx.compose.material3.TextButton(onClick = { open = true }) { Text("How healthy?") }
             androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 (listOf("" to "Let Hearth decide") + app.hearth.data.LEVEL_NAMES.toList()).forEach { (level, name) ->
                     androidx.compose.material3.DropdownMenuItem(text = { Text(name) }, onClick = { open = false; rate(level) })

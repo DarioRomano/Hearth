@@ -5,6 +5,7 @@ import android.util.Log
 import app.hearth.data.AuthRepository
 import app.hearth.data.GameRepository
 import app.hearth.data.HouseholdRepository
+import app.hearth.data.MemoryRepository
 import app.hearth.data.NotesRepository
 import app.hearth.data.PantryRepository
 import app.hearth.data.PlanRepository
@@ -57,6 +58,7 @@ class AppContainer(app: Application) {
     val shopping = ShoppingRepository(pb)
     val notes = NotesRepository(pb)
     val recipes = RecipeRepository(pb)
+    val memory = MemoryRepository(pb)
     val pantry = PantryRepository(pb)
     val game = GameRepository(pb)
     val plan = PlanRepository(pb)

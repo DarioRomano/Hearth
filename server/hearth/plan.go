@@ -62,7 +62,8 @@ type Plan struct {
 	Summary PlanSummary `json:"summary"`
 	Hints   []Hint      `json:"hints"`
 	// Ideas are recipes from the book for days still open: everyday ones,
-	// not planned this week, those not had for longest first.
+	// not planned this week. A few favourites come first, then those not had
+	// for longest.
 	Ideas []Alternative `json:"ideas"`
 	// Goals is how the week is doing on the paw-point bonuses.
 	Goals WeekGoals `json:"goals"`
@@ -172,6 +173,11 @@ func buildPlan(app core.App, hid string, from time.Time) (*Plan, error) {
 		rates[r.Id] = rate(r)
 	}
 
+	memory, err := recipeMemory(app, hid)
+	if err != nil {
+		return nil, err
+	}
+
 	plan := &Plan{From: from.Format(dayFormat), Hints: []Hint{}, Ideas: []Alternative{}}
 	planned := map[string]bool{}
 	byID := map[string]PlanMeal{}
@@ -236,8 +242,9 @@ func buildPlan(app core.App, hid string, from time.Time) (*Plan, error) {
 			s.Legumes++
 		}
 	}
-	plan.Hints = weekHints(*s, chosen, recipes, rates, planned, book)
-	plan.Ideas = ideas(app, hid, book, rates, planned)
+	liked := withoutDisliked(book, memory)
+	plan.Hints = weekHints(*s, chosen, recipes, rates, planned, liked)
+	plan.Ideas = ideas(app, hid, liked, rates, planned, memory, from)
 	plan.Goals = weekGoals(app, hid, plan, from)
 	return plan, nil
 }
@@ -334,10 +341,14 @@ func countWord(n int) string {
 	return fmt.Sprint(n)
 }
 
-// ideas are recipes for the days still open: everyday and lighter ones
-// first, then those planned or cooked longest ago.
-func ideas(app core.App, hid string, book []*core.Record, rates map[string]Health, planned map[string]bool) []Alternative {
-	last := map[string]string{} // recipe → the last day it was planned
+// ideas are recipes for the days still open: a few favourites that weren't
+// had lately, then everyday and lighter ones, then those planned or cooked
+// longest ago.
+func ideas(app core.App, hid string, book []*core.Record, rates map[string]Health, planned map[string]bool, memory map[string]Memory, from time.Time) []Alternative {
+	last := map[string]string{} // recipe → the last day it was planned or cooked
+	for id, m := range memory {
+		last[id] = m.Last
+	}
 	if past, err := app.FindAllRecords("meals", dbx.HashExp{"household": hid}); err == nil {
 		for _, m := range past {
 			if d := m.GetString("day"); d > last[m.GetString("recipe")] {
@@ -358,6 +369,7 @@ func ideas(app core.App, hid string, book []*core.Record, rates map[string]Healt
 		}
 		return last[rs[i].Id] < last[rs[j].Id]
 	})
+	rs = favouritesFirst(rs, memory, last, from)
 	out := []Alternative{}
 	for _, r := range rs {
 		if len(out) == 6 {
@@ -368,10 +380,14 @@ func ideas(app core.App, hid string, book []*core.Record, rates map[string]Healt
 		if h.Level == healthSometimes {
 			why = "fine now and then"
 		}
-		if last[r.Id] == "" {
+		m := memory[r.Id]
+		switch {
+		case m.Last != "":
+			why += ", last made " + agoInWords(m.Last, time.Now())
+		case last[r.Id] == "":
 			why += ", not planned before"
 		}
-		out = append(out, Alternative{Recipe: r.Id, Title: r.GetString("title"), Level: h.Level, Why: why})
+		out = append(out, Alternative{Recipe: r.Id, Title: r.GetString("title"), Level: h.Level, Why: why, Favourite: m.Favourite})
 	}
 	return out
 }

@@ -1,8 +1,10 @@
 import { useHealth, type Level } from '../lib/plan';
+import { agoInWords, useMemory, type Memory } from '../lib/memory';
+import { FavouriteBadge } from './RecipeMemory';
 import { LevelBadge } from './Plan';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Camera, Link2, PenLine, Search, Sparkles } from 'lucide-react';
+import { Camera, Link2, PenLine, Search, Sparkles, ThumbsUp } from 'lucide-react';
 import { Dialog } from '../ui';
 import { ImportFromLink, UseItUp } from './RecipeTools';
 import { photoUrl, type Recipe } from '../lib/pb';
@@ -16,15 +18,22 @@ export function RecipesPage() {
   const [params, setParams] = useSearchParams();
   const query = params.get('q') ?? '';
   const health = useHealth();
+  const memory = useMemory();
+  const favourites = params.has('favourites');
+  const anyFavourites = favourites || !!recipes?.some((r) => memory?.[r.id]?.favourite);
   const selected = useMemo(() => new Set(params.getAll('tag')), [params]);
   const tags = useMemo(() => allTags(recipes ?? []), [recipes]);
-  const shown = useMemo(() => filterRecipes(recipes ?? [], query, selected), [recipes, query, selected]);
+  const shown = useMemo(
+    () => filterRecipes(recipes ?? [], query, selected).filter((r) => !favourites || memory?.[r.id]?.favourite),
+    [recipes, query, selected, favourites, memory],
+  );
   const [tool, setTool] = useState<'link' | 'use' | null>(null);
 
-  function update(q: string, t: Set<string>) {
+  function update(q: string, t: Set<string>, fav = favourites) {
     const next = new URLSearchParams();
     if (q) next.set('q', q);
     for (const tag of t) next.append('tag', tag);
+    if (fav) next.set('favourites', '1');
     setParams(next, { replace: true });
   }
   function toggleTag(tag: string) {
@@ -61,8 +70,13 @@ export function RecipesPage() {
             <input className="field search-bar" type="search" value={query} placeholder="Search titles, ingredients and tags"
               aria-label="Search recipes" onChange={(e) => update(e.target.value, selected)} />
           </div>
-          {tags.length > 0 && (
+          {(tags.length > 0 || anyFavourites) && (
             <div className="tag-row" aria-label="Filter by tag">
+              {anyFavourites && (
+                <button className="tag radish favourites-tag" aria-pressed={favourites} onClick={() => update(query, selected, !favourites)}>
+                  <ThumbsUp size={14} aria-hidden />Favourites
+                </button>
+              )}
               {tags.map((t) => (
                 <button key={t} className={`tag ${magnet(t)}`} aria-pressed={selected.has(t)} onClick={() => toggleTag(t)}>{t}</button>
               ))}
@@ -71,11 +85,11 @@ export function RecipesPage() {
           {recipes && shown.length === 0 && (
             <p className="muted">
               Nothing matches that. Maybe it's time to invent it?{' '}
-              <button className="btn bare" style={{ padding: 0 }} onClick={() => update('', new Set())}>Clear the search</button>
+              <button className="btn bare" style={{ padding: 0 }} onClick={() => update('', new Set(), false)}>Clear the search</button>
             </p>
           )}
           <div className="recipe-grid">
-            {shown.map((r) => <RecipeCard key={r.id} recipe={r} level={health[r.id]?.level} />)}
+            {shown.map((r) => <RecipeCard key={r.id} recipe={r} level={health[r.id]?.level} memory={memory?.[r.id]} />)}
           </div>
         </>
       )}
@@ -83,7 +97,7 @@ export function RecipesPage() {
   );
 }
 
-function RecipeCard({ recipe, level }: { recipe: Recipe; level?: Level }) {
+function RecipeCard({ recipe, level, memory }: { recipe: Recipe; level?: Level; memory?: Memory }) {
   const photo = photoUrl(recipe, '600x0');
   const tags = recipeTags(recipe);
   return (
@@ -92,9 +106,12 @@ function RecipeCard({ recipe, level }: { recipe: Recipe; level?: Level }) {
         {photo ? <img src={photo} alt="" loading="lazy" /> : <span className="initial" aria-hidden>{recipe.title.trim().charAt(0) || '?'}</span>}
       </div>
       <h3>{recipe.title || 'Untitled recipe'}</h3>
-      {level && <LevelBadge level={level} />}
+      {(level || memory?.favourite) && (
+        <div className="row" style={{ gap: 10 }}>{level && <LevelBadge level={level} />}{memory?.favourite && <FavouriteBadge />}</div>
+      )}
       <p className="small muted">
         {(recipe.ingredients?.length ?? 0)} ingredients{recipe.servings ? `, serves ${recipe.servings}` : ''}
+        {memory?.last && <><br />Last made {agoInWords(memory.last)}</>}
       </p>
       {tags.length > 0 && (
         <div className="row" style={{ flexWrap: 'wrap', gap: 5 }}>

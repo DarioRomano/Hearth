@@ -30,13 +30,6 @@ class GameRepository(private val pb: PocketBase) {
     suspend fun pet(cat: String): Int =
         pb.hearth("pets/$cat")?.jsonObject?.get("points")?.jsonPrimitive?.content?.toIntOrNull() ?: 0
 
-    /** Returns the points earned, or null when it was already counted today. */
-    suspend fun cooked(recipeId: String): Int? {
-        val o = pb.hearth("recipes/$recipeId/cooked")?.jsonObject ?: return null
-        if (o["already"]?.jsonPrimitive?.content == "true") return null
-        return o["points"]?.jsonPrimitive?.content?.toIntOrNull()
-    }
-
     /** A new key for a TV dashboard (PiDash), or null after disconnecting it. */
     suspend fun dashboardToken(off: Boolean = false): String? =
         pb.hearth("dashboard-token", buildJsonObject { put("off", off) })?.jsonObject?.get("token")?.jsonPrimitive?.content
