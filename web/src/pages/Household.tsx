@@ -8,6 +8,7 @@ import { copyText, useAction } from '../ui';
 import { THEMES, applyTheme, chooseDark, darkChoice, type Dark } from '../theme';
 import { useGame } from '../lib/game';
 import { magnet } from '../doodles';
+import { FriendsSection } from './Friends';
 
 export function HouseholdPage() {
   const user = useUser()!;
@@ -54,6 +55,8 @@ export function HouseholdPage() {
             </div>
           ))}
         </section>
+
+        <FriendsSection />
 
         <section className="sheet stack">
           <h2>Names</h2>

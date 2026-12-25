@@ -61,6 +61,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import app.hearth.AppContainer
 import app.hearth.data.model.Household
 import app.hearth.ui.common.HearthViewModel
@@ -77,6 +78,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 
 class HouseholdViewModel(private val c: AppContainer, private val s: Session) : HearthViewModel() {
+    /** The code just made for another household to connect with. */
+    val friendCode = MutableStateFlow<String?>(null)
+    private var friendCount = 0
     val household: StateFlow<Household?> = c.households.household(s.householdId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     /** Null until the server has answered. */
@@ -100,6 +104,16 @@ class HouseholdViewModel(private val c: AppContainer, private val s: Session) : 
     fun renameMe(name: String) = launchSafely { c.auth.rename(s.uid, name); say("Name changed") }
     fun newCode() = launchSafely { c.households.regenerateInviteCode(); say("New invite code made; the old one no longer works") }
     fun leave() = launchSafely { c.households.leave() }
+    val friends: StateFlow<List<app.hearth.data.model.Friend>?> = c.friends.friends()
+        .onEach { now ->
+            // Someone new connected: the code on show has been used.
+            if (now.size > friendCount) friendCode.value = null
+            friendCount = now.size
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    fun makeFriendCode() = launchSafely { friendCode.value = c.friends.makeCode() }
+    fun connectFriend(code: String) = launchSafely { say("Connected to ${c.friends.connect(code).name}. You can send each other recipes now.") }
+    fun disconnectFriend(f: app.hearth.data.model.Friend) = launchSafely { c.friends.disconnect(f.id); say("Disconnected from ${f.name}") }
     val user = c.auth.user
     fun setTheme(theme: String) = launchSafely { c.auth.setLook(s.uid, theme = theme) }
     fun setPets(show: Boolean) = launchSafely { c.auth.setLook(s.uid, hidePets = !show) }
@@ -209,6 +223,8 @@ fun HouseholdScreen(onBack: () -> Unit = {}) {
                     }
                 }
             }
+
+            FriendsCard(vm)
 
             val serverUpdate by vm.serverUpdate.collectAsStateWithLifecycle()
             serverUpdate?.let { v ->

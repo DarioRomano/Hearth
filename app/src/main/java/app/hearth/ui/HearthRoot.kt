@@ -26,6 +26,8 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -131,6 +133,7 @@ private val UNDER_HOME = setOf("notes", "cats")
 private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
     val container = (androidx.compose.ui.platform.LocalContext.current.applicationContext as HearthApp).container
     val game by remember { container.game.game() }.collectAsStateWithLifecycle(null)
+    val waiting by remember(session.householdId) { container.friends.waiting(session.householdId) }.collectAsStateWithLifecycle(emptyList())
     val toys = game?.toys?.filter { it.unlocked }?.map { it.id }?.toSet().orEmpty()
     // A fresh navigation graph per household, so leaving one never shows another's screens.
     val nav = androidx.compose.runtime.key(session.householdId) { rememberNavController() }
@@ -151,7 +154,14 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
                                 if (tab == Tab.Home && destination?.route in UNDER_HOME) nav.popBackStack(Tab.Home.route, inclusive = false)
                                 else nav.switchTab(tab.route)
                             },
-                            icon = { Icon(tab.icon, null) },
+                            icon = {
+                                // Recipes another household sent, waiting to be looked at.
+                                if (tab == Tab.Recipes && waiting.isNotEmpty()) {
+                                    BadgedBox(badge = { Badge { Text("${waiting.size}") } }) { Icon(tab.icon, null) }
+                                } else {
+                                    Icon(tab.icon, null)
+                                }
+                            },
                             label = { Text(tab.label) },
                         )
                     }

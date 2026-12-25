@@ -965,3 +965,15 @@ button.device-main:active { transform: translate(2px, 2px); box-shadow: 1px 1px 
   [data-theme='fridge'] .page-head { gap: 4px; }
   [data-theme='fridge'] .page-head .btn { padding-inline: 10px; }
 }
+
+/* Recipes another household sent, waiting on the recipes page. */
+.sent-recipes { margin-bottom: 24px; max-width: 720px; }
+.sent-recipe {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 0; border: 0; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.sent-recipe > img { width: 48px; height: 48px; object-fit: cover; border-radius: 10px; flex: none; }
+.sent-recipe > .small { text-decoration: underline; white-space: nowrap; }
+.sent-preview { max-height: 55vh; overflow: auto; }
+.sent-preview img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 10px; }
+.sent-preview ul, .sent-preview ol { margin: 0; padding-left: 1.4em; }

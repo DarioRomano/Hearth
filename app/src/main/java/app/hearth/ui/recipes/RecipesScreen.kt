@@ -1,6 +1,8 @@
 package app.hearth.ui.recipes
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -78,6 +80,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class RecipesViewModel(private val c: AppContainer, s: Session) : HearthViewModel() {
+    /** Recipes other households sent, waiting to be kept or turned down. */
+    val waiting: StateFlow<List<app.hearth.data.model.SentRecipe>> = c.friends.waiting(s.householdId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    fun keep(sent: app.hearth.data.model.SentRecipe) = launchSafely { c.friends.keep(sent.id); say("\"${sent.recipe.title}\" is in your recipe book") }
+    fun turnDown(sent: app.hearth.data.model.SentRecipe) = launchSafely { c.friends.turnDown(sent.id); say("Turned down") }
+
     private val all = c.recipes.recipes(s.householdId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val query = MutableStateFlow("")
@@ -135,6 +143,10 @@ fun RecipesScreen(onOpen: (String) -> Unit, onWrite: () -> Unit, onScan: () -> U
     val query by vm.query.collectAsStateWithLifecycle()
     val hasRecipes by vm.hasRecipes.collectAsStateWithLifecycle()
 
+    val waiting by vm.waiting.collectAsStateWithLifecycle()
+    val snackbar = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
+    app.hearth.ui.common.MessageEffect(vm, snackbar)
+
     var tool by rememberSaveable { mutableStateOf<String?>(null) }
     when (tool) {
         "link" -> ImportDialog(vm, onDone = { tool = null; onImported() }, onDismiss = { tool = null })
@@ -154,6 +166,7 @@ fun RecipesScreen(onOpen: (String) -> Unit, onWrite: () -> Unit, onScan: () -> U
                 },
             )
         },
+        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
         floatingActionButton = {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 StickerButton("Write", Icons.Outlined.Edit, onClick = onWrite, color = Color.White)
@@ -162,12 +175,14 @@ fun RecipesScreen(onOpen: (String) -> Unit, onWrite: () -> Unit, onScan: () -> U
         },
     ) { padding ->
         if (hasRecipes == false) {
-            PlayfulEmpty(
-                R.drawable.doodle_pot,
-                "Your recipe book is empty",
-                "Snap a cookbook page or grandma's handwritten card and Hearth copies it out for you. Or type one in.",
-                Modifier.padding(padding),
-            )
+            Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(bottom = 160.dp)) {
+                SentToYou(waiting, vm::keep, vm::turnDown)
+                PlayfulEmpty(
+                    R.drawable.doodle_pot,
+                    "Your recipe book is empty",
+                    "Snap a cookbook page or grandma's handwritten card and Hearth copies it out for you. Or type one in.",
+                )
+            }
             return@Scaffold
         }
         LazyColumn(
@@ -187,6 +202,7 @@ fun RecipesScreen(onOpen: (String) -> Unit, onWrite: () -> Unit, onScan: () -> U
                     modifier = Modifier.fillMaxWidth().padding(16.dp, 8.dp),
                 )
             }
+            if (waiting.isNotEmpty()) item { SentToYou(waiting, vm::keep, vm::turnDown) }
             if (tags.isNotEmpty()) {
                 item {
                     LazyRow(

@@ -90,3 +90,17 @@ data class PantryItem(
     /** An emoji to find it by; Hearth picks one from the name, anyone may change it. */
     val icon: String = "",
 )
+
+/** Another household on the same server, connected for swapping recipes. */
+data class Friend(val id: String, val name: String, val people: List<String>) {
+    /** "Luca, Sofia and Tom" */
+    val peopleLabel: String
+        get() = if (people.size < 2) people.joinToString("") else people.dropLast(1).joinToString(", ") + " and " + people.last()
+}
+
+/** A copy of a recipe another household sent; [recipe] has the copy's own id. */
+data class SentRecipe(val recipe: Recipe, val fromName: String, val sender: String) {
+    val id: String get() = recipe.id
+    /** "Luca (Away)", or the household's name when the sender has none. */
+    val from: String get() = if (sender.isBlank()) fromName else "$sender ($fromName)"
+}

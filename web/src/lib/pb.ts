@@ -64,7 +64,7 @@ export function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : 'Something went wrong.';
 }
 
-export function photoUrl(r: Recipe, thumb?: string): string | null {
+export function photoUrl(r: RecordModel & { photo: string }, thumb?: string): string | null {
   return r.photo ? pb.files.getURL(r, r.photo, thumb ? { thumb } : undefined) : null;
 }
 

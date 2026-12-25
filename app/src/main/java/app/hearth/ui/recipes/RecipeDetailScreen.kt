@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.AddShoppingCart
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
@@ -103,6 +104,11 @@ class RecipeDetailViewModel(private val c: AppContainer, private val s: Session,
         say("Added ${chosen.size} ingredients to $name")
     }
 
+    /** Households to send this to; null until the server has answered. */
+    val friends: StateFlow<List<app.hearth.data.model.Friend>?> = c.friends.friends()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    fun send(to: app.hearth.data.model.Friend) = launchSafely { c.friends.send(recipeId, to.id); say("Sent to ${to.name}") }
+
     fun delete(onDone: () -> Unit) {
         c.runDetached { c.recipes.delete(s.householdId, recipeId) }
         onDone()
@@ -149,6 +155,8 @@ fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit)
         }
     }
     var picking by rememberSaveable { mutableStateOf(false) }
+    var sending by rememberSaveable { mutableStateOf(false) }
+    val friends by vm.friends.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -156,6 +164,9 @@ fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit)
                 title = {},
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") } },
                 actions = {
+                    if (recipe != null && friends != null) {
+                        IconButton(onClick = { sending = true }) { Icon(Icons.AutoMirrored.Outlined.Send, "Send to another household") }
+                    }
                     recipe?.let { r ->
                         IconButton(onClick = { shareText(context, r.title, shareableRecipe(r)) }) { Icon(Icons.Outlined.Share, "Share recipe") }
                     }
@@ -262,6 +273,9 @@ fun RecipeDetailScreen(recipeId: String, onBack: () -> Unit, onEdit: () -> Unit)
                     Text(step, style = MaterialTheme.typography.bodyLarge)
                 }
             }
+        }
+        if (sending) {
+            SendRecipeDialog(friends.orEmpty(), onSend = { sending = false; vm.send(it) }, onDismiss = { sending = false })
         }
         if (picking) {
             ListPickerDialog(

@@ -33,6 +33,7 @@ class ServerIntegrationTest {
         val notes = NotesRepository(pb)
         val recipes = RecipeRepository(pb)
         val pantry = PantryRepository(pb)
+        val friends = FriendsRepository(pb)
         val server = url
         val uid get() = auth.user.value!!.id
         val hid get() = auth.user.value!!.household!!
@@ -127,6 +128,43 @@ class ServerIntegrationTest {
 
         alice.auth.signOut()
         assertNull(alice.auth.user.value)
+    }
+
+    /** Two households connect with a code, and one sends the other a recipe, which arrives live. */
+    @Test
+    fun swapRecipesRoundTrip() = runBlocking {
+        assumeTrue("HEARTH_TEST_URL not set", url.isNotBlank())
+        val tag = System.nanoTime().toString(36)
+        val alice = Person(url)
+        val luca = Person(url)
+        alice.auth.register(url, "Alice", "alice-s$tag@example.com", "password123")
+        luca.auth.register(url, "Luca", "luca-s$tag@example.com", "password123")
+        alice.households.create("Home")
+        luca.households.create("Away")
+        assertTrue(alice.friends.friends().first().isEmpty())
+
+        assertEquals("Home", luca.friends.connect(alice.friends.makeCode().lowercase()).name)
+        val away = alice.friends.friends().first().single()
+        assertEquals("Away" to listOf("Luca"), away.name to away.people)
+
+        val jpeg = javaClass.getResourceAsStream("/tiny.jpg")!!.readBytes()
+        val recipeId = alice.recipes.save(
+            alice.hid, alice.uid, Recipe(title = "Lasagne", ingredients = listOf(Ingredient("500 g", "mince")), steps = listOf("Bake.")), jpeg,
+        )
+        val waiting = luca.friends.waiting(luca.hid)
+        assertTrue(waiting.first().isEmpty())
+        alice.friends.send(recipeId, away.id)
+        val sent = withTimeout(10_000) { waiting.first { it.size == 1 } }.single()
+        assertEquals("Lasagne" to "Alice (Home)", sent.recipe.title to sent.from)
+
+        val kept = luca.recipes.recipe(luca.hid, luca.friends.keep(sent.id)).first()!!
+        assertEquals(listOf(Ingredient("500 g", "mince")), kept.ingredients)
+        assertEquals("Alice", kept.source)
+        assertEquals(jpeg.size, luca.pb.download(kept.photoUrl!!).size)
+        assertTrue(luca.friends.waiting(luca.hid).first().isEmpty())
+
+        luca.friends.disconnect(luca.friends.friends().first().single().id)
+        assertTrue(alice.friends.friends().first().isEmpty())
     }
 
     @Test

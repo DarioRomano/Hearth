@@ -2,7 +2,7 @@ import { LEVEL, useHealth, type Level } from '../lib/plan';
 import { LevelBadge } from './Plan';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { ChefHat, Copy, Pencil, ShoppingBasket, Trash2 } from 'lucide-react';
+import { ChefHat, Copy, Pencil, Send, ShoppingBasket, Trash2 } from 'lucide-react';
 import { scaleQuantity, servingsOf } from '../lib/cooking';
 import { CookMode } from './CookMode';
 import { hearth, pb, photoUrl, type PantryItem, type Recipe, type ShoppingList } from '../lib/pb';
@@ -13,6 +13,7 @@ import { recipeTags } from '../lib/search';
 import { copyText, Dialog, useAction, useToast } from '../ui';
 import { cheer } from '../pets';
 import { magnet } from '../doodles';
+import { SendRecipe } from './Friends';
 
 export function recipeAsText(r: Recipe): string {
   return [
@@ -44,6 +45,7 @@ function RecipeView({ id }: { id: string | undefined }) {
   const [ticked, setTicked] = useState<Set<number> | null>(null);
   const [adding, setAdding] = useState(false);
   const [cooking, setCooking] = useState(false);
+  const [sending, setSending] = useState(false);
   // Cooking for more (or fewer) than the recipe says: every quantity follows.
   const [serves, setServes] = useState<number | null>(null);
 
@@ -71,6 +73,8 @@ function RecipeView({ id }: { id: string | undefined }) {
         <h1>{recipe.title || 'Untitled recipe'}</h1>
         <button className="btn bare" aria-label="Copy recipe as text" title="Copy as text"
           onClick={() => act(() => copyText(recipeAsText(recipe)), 'Recipe copied')}><Copy size={18} /></button>
+        <button className="btn bare" aria-label="Send to another household" title="Send to another household"
+          onClick={() => setSending(true)}><Send size={18} /></button>
         {!!recipe.steps?.some((s) => s.trim()) && (
           <button className="btn" onClick={() => setCooking(true)}><ChefHat size={18} aria-hidden />Start cooking</button>
         )}
@@ -139,6 +143,9 @@ function RecipeView({ id }: { id: string | undefined }) {
       {cooking && <CookMode recipe={recipe} factor={factor} onClose={() => setCooking(false)} />}
       <Dialog open={adding} onClose={() => setAdding(false)}>
         <AddToList recipe={recipe} ingredients={chosen} onDone={() => setAdding(false)} />
+      </Dialog>
+      <Dialog open={sending} onClose={() => setSending(false)}>
+        <SendRecipe recipe={recipe} onDone={() => setSending(false)} />
       </Dialog>
     </article>
   );

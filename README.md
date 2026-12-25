@@ -68,6 +68,11 @@ stays at home.
   the recipe most sites carry for search engines, with its picture, into the
   editor. No AI, no cost. The server never fetches addresses on your home
   network.
+- **Swap recipes with another household.** Family or friends with their own
+  household on the same Hearth: one of you makes a code (Household page), the
+  other enters it, and from then on either can send the other a recipe, photo
+  included. It waits under *Sent to you* until someone keeps it or says no
+  thanks. Nothing else is shared: they can't see your book, lists or plan.
 - **Use it up.** "What can I make with spinach and eggs?" lists the recipes in
   your book that use them, and what else each needs.
 - **Scan a recipe.** Photograph a cookbook page, card or handwritten note (on
@@ -222,13 +227,17 @@ password from the installer. There you can:
 ### News on your phone
 
 Hearth can tell the household's phones when someone is at the shop, when
-something ran out, and what's for dinner tonight once it's picked. It sends
+something ran out, what's for dinner tonight once it's picked, and when another
+household sends a recipe. It sends
 these through [ntfy](https://ntfy.sh), a free notification service (or your
 own ntfy server):
 
 1. Make up a topic name nobody would guess, like `our-hearth-7f3k9q`.
 2. On the admin page, set `ntfy_url` to `https://ntfy.sh/our-hearth-7f3k9q`.
 3. Everyone installs the ntfy app and subscribes to that topic.
+
+There's one topic for the whole server: with more than one household on it, each
+message starts with the household's name, and every subscriber gets them all.
 
 Anyone who knows the topic can read it, so keep the name to yourselves, or run
 ntfy on the NAS (it's a Docker container) and use its address instead.
@@ -461,6 +470,11 @@ household, adding to lists (which merges quantities) and the ran-out pantry
 go through the routes in `server/hearth/routes.go`, so the rules for those
 live in one place for both the web and Android.
 
+Two households that swap recipes stay just as separate. A sent recipe is a
+copy that belongs to the household it was sent to
+(`server/hearth/friends.go`); connecting them gives neither access to the
+other's records.
+
 ### Data model
 
 ```
@@ -484,6 +498,9 @@ events       household, title, icon, start, end, all_day, repeat, until, who[], 
 devices      household, entity, name, icon, position   (added through /api/hearth/home/devices)
 barcodes     household, code, name   (a pack's barcode and the staple it is)
 settings     + ha_url, ha_token, ha_households
+households   + friend_code, friend_code_until   (hidden; connects one other household, once)
+friendships  a, b   (two households that swap recipes; hidden, read through /api/hearth/friends)
+sent_recipes household, from_household, from_name, sender, recipe, and a copy of the recipe's own fields
 ```
 
 ## Not done yet
