@@ -80,6 +80,10 @@ stays at home.
   - Without one, the Android app reads the photo **on the phone** (ML Kit
     text recognition and a heuristic parser). Free and offline, but less
     accurate. The web app needs the key to scan.
+- **Whole cookbooks.** Drop PDFs or photos of old cookbooks and family
+  recipes into a folder on the NAS. Hearth reads them overnight and has the
+  recipes ready to check in the morning, each next to its scanned page (see
+  [The recipe inbox](#the-recipe-inbox)).
 
 ## Meal plan
 
@@ -342,6 +346,37 @@ and billed to the key (a scan typically costs a cent or a few).
 The Household page on the web and in the app shows whether scanning is on, and
 with which. Without a key, the Android app reads photos on the phone instead.
 
+## The recipe inbox
+
+For more than a page or two: a folder on the NAS that Hearth reads overnight.
+It never changes or deletes what's in it. It needs one of the API keys above.
+
+1. Put scans in the folder: PDFs, or photos of the pages (JPEG, PNG, WebP,
+   TIFF; not HEIC). For a book in photos, give it a folder of its own: the
+   pages are read in the order of their names ("page 2" before "page 10"), so
+   recipes that run over a page stay whole, and the folder's name becomes the
+   recipes' source. A PDF's name does the same.
+2. At 2:00 Hearth reads what's new. Or go to Recipes → Scan a recipe → *Put it
+   in the recipe inbox* on the web and choose **Read now**.
+3. The recipes page says how many wait to be checked. Each opens next to its
+   scan; saving it puts it in the book.
+
+Which folder: on Synology, *Recipe inbox* in the shared folder *hearth*, if the
+package made one. For another folder, set its path as `recipe_inbox` on the
+admin page (Collections → settings), for example `/volume1/scans/recipes`, and
+let Hearth read it: **Control Panel → Shared Folder → Edit → Permissions →
+System internal user**, *hearth*, read only is enough. With Docker, mount a
+folder at `/inbox` (see `docker-compose.yml`).
+
+- **What it costs:** every page is sent to Claude or Gemini and billed to your
+  key, usually a few cents or less. Hearth reads at most 40 pages a night
+  (`recipe_inbox_pages` on the admin page changes that) and carries on the next
+  night. A page is read once, or twice where one recipe ends and another
+  begins; renaming, moving or copying a file doesn't make Hearth read it again.
+- **What can go wrong** is on the same page: files that can't be opened, pages
+  that were skipped, a key that's rejected.
+- With several households on a server, the inbox belongs to the first one.
+
 ## The Android app
 
 Download `hearth.apk` from the website on the phone and open it; Android asks
@@ -393,6 +428,7 @@ and `docker compose up -d --build`. The settings in `.env`:
 | `GEMINI_API_KEY` | *(empty)* | Or with Gemini (`GOOGLE_API_KEY` works too). |
 | `HEARTH_GEMINI_MODEL` | `gemini-flash-latest` | The Gemini model to read photos with. |
 | `HEARTH_ALLOW_SIGNUP` | `true` | `false` stops new accounts from being created. |
+| `HEARTH_RECIPE_INBOX` | *(empty)* | A folder with scans of cookbooks to read overnight (see [The recipe inbox](#the-recipe-inbox)). |
 | `TZ` | `UTC` | Your time zone, like `Europe/Rome`: when a day starts, and when the 18:00 reminders go out. |
 | `HEARTH_NTFY_URL` | *(empty)* | An ntfy topic for news to phones (see [News on your phone](#news-on-your-phone)). |
 | `HEARTH_HA_URL` | *(empty)* | Home Assistant's address, as the server reaches it (see [Home Assistant](#home-assistant)). |
@@ -477,6 +513,8 @@ meal_votes   household, meal, user   (one per person and meal)
 recipes      + health   (the household's own rating; empty: worked out)
 activity     + paws   (paw points earned)
 purchases    household, item, user, price   (bought through /api/hearth/shop/buy)
+inbox_files  household, path, hash, pages, next_page, status, problem   (scans in the recipe inbox, and how far they're read)
+recipe_drafts   household, title, ..., file, page, pictures[], pdf   (recipes read from them, waiting to be checked)
 households   + wardrobe   (what each cat wears and plays with; changed through /api/hearth/shop/wear)
 activity     household, user, kind, points, label   (written by the server; the game is worked out from it)
 users        + theme, hide_pets

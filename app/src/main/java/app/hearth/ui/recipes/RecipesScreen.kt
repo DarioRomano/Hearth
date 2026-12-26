@@ -91,6 +91,10 @@ class RecipesViewModel(private val c: AppContainer, s: Session) : HearthViewMode
     val hasRecipes: StateFlow<Boolean?> = all.map { it?.isNotEmpty() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Recipes read from the inbox, waiting to be checked. */
+    val drafts: StateFlow<Int> = c.inbox.drafts(s.householdId).map { it.size }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
     fun toggleTag(tag: String) {
         selectedTags.value = selectedTags.value.let { if (tag in it) it - tag else it + tag }
     }
@@ -126,13 +130,14 @@ class RecipesViewModel(private val c: AppContainer, s: Session) : HearthViewMode
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun RecipesScreen(onOpen: (String) -> Unit, onWrite: () -> Unit, onScan: () -> Unit, onImported: () -> Unit = {}) {
+fun RecipesScreen(onOpen: (String) -> Unit, onWrite: () -> Unit, onScan: () -> Unit, onImported: () -> Unit = {}, onDrafts: () -> Unit = {}) {
     val session = LocalSession.current
     val vm = hearthViewModel { RecipesViewModel(it, session) }
     val results by vm.results.collectAsStateWithLifecycle()
     val tags by vm.tags.collectAsStateWithLifecycle()
     val selected by vm.selectedTags.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
+    val drafts by vm.drafts.collectAsStateWithLifecycle()
     val hasRecipes by vm.hasRecipes.collectAsStateWithLifecycle()
 
     var tool by rememberSaveable { mutableStateOf<String?>(null) }
@@ -162,18 +167,21 @@ fun RecipesScreen(onOpen: (String) -> Unit, onWrite: () -> Unit, onScan: () -> U
         },
     ) { padding ->
         if (hasRecipes == false) {
-            PlayfulEmpty(
-                R.drawable.doodle_pot,
-                "Your recipe book is empty",
-                "Snap a cookbook page or grandma's handwritten card and Hearth copies it out for you. Or type one in.",
-                Modifier.padding(padding),
-            )
+            Column(Modifier.padding(padding)) {
+                if (drafts > 0) DraftsWaiting(drafts, onDrafts)
+                PlayfulEmpty(
+                    R.drawable.doodle_pot,
+                    "Your recipe book is empty",
+                    "Snap a cookbook page or grandma's handwritten card and Hearth copies it out for you. Or type one in.",
+                )
+            }
             return@Scaffold
         }
         LazyColumn(
             Modifier.fillMaxSize().padding(padding).testTag("recipe-list"),
             contentPadding = PaddingValues(bottom = 160.dp),
         ) {
+            if (drafts > 0) item { DraftsWaiting(drafts, onDrafts) }
             item {
                 OutlinedTextField(
                     value = query, onValueChange = { vm.query.value = it },

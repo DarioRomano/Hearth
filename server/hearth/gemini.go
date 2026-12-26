@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -108,11 +109,17 @@ func (s *geminiScanner) Recognize(ctx context.Context, img []byte, knownTags []s
 
 // ask sends a photo with instructions and reads the JSON answer (shaped by schema) into out.
 func (s *geminiScanner) ask(ctx context.Context, system, prompt string, schema any, img []byte, out any, tooLong string) error {
+	return s.askAbout(ctx, system, schema, []geminiPart{geminiFile("image/jpeg", img), {Text: prompt}}, out, tooLong)
+}
+
+func geminiFile(mime string, data []byte) geminiPart {
+	return geminiPart{InlineData: &geminiBlob{MIMEType: mime, Data: data}}
+}
+
+// askAbout is ask for any content: several photos, or a PDF.
+func (s *geminiScanner) askAbout(ctx context.Context, system string, schema any, content []geminiPart, out any, tooLong string) error {
 	body, err := json.Marshal(geminiRequest{
-		Contents: []geminiContent{{Role: "user", Parts: []geminiPart{
-			{InlineData: &geminiBlob{MIMEType: "image/jpeg", Data: img}},
-			{Text: prompt},
-		}}},
+		Contents:          []geminiContent{{Role: "user", Parts: content}},
 		SystemInstruction: &geminiContent{Parts: []geminiPart{{Text: system}}},
 		GenerationConfig: map[string]any{
 			"responseMimeType":   "application/json",
@@ -132,7 +139,7 @@ func (s *geminiScanner) ask(ctx context.Context, system, prompt string, schema a
 	req.Header.Set("x-goog-api-key", s.key)
 	res, err := s.http.Do(req)
 	if err != nil {
-		return fmt.Errorf("couldn't reach Gemini: %w", err)
+		return fmt.Errorf("couldn't reach Gemini: %w", errors.Join(errUnreachable, err))
 	}
 	defer res.Body.Close()
 	var resp geminiResponse
@@ -146,10 +153,13 @@ func (s *geminiScanner) ask(ctx context.Context, system, prompt string, schema a
 		}
 		switch {
 		case res.StatusCode == http.StatusTooManyRequests:
-			return userError("Gemini is busy, or the key's quota is used up. Try again in a minute.")
+			return serviceError("Gemini is busy, or the key's quota is used up. Try again in a minute.")
 		case res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden ||
 			(res.StatusCode == http.StatusBadRequest && strings.Contains(strings.ToLower(msg), "api key")):
-			return userError("The server's Gemini API key was rejected. Check it on Hearth's admin page.")
+			return serviceError("The server's Gemini API key was rejected. Check it on Hearth's admin page.")
+		}
+		if res.StatusCode >= 500 {
+			return fmt.Errorf("gemini returned %d: %s (%w)", res.StatusCode, msg, errUnreachable)
 		}
 		return fmt.Errorf("gemini returned %d: %s", res.StatusCode, msg)
 	}

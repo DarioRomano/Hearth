@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { Lemon } from '../doodles';
 import { errorMessage, hearth, type Ingredient } from '../lib/pb';
 import { useServerConfig } from '../App';
@@ -74,6 +74,7 @@ export function ScanPage() {
         <input type="file" accept="image/*" hidden disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) scan(f); }} />
       </label>
       {error && <p className="error" role="alert">{error}</p>}
+      <p className="muted" style={{ marginTop: 16 }}>A whole cookbook to scan? <Link to="/recipes/drafts">Put it in the recipe inbox</Link>, and Hearth reads it overnight.</p>
     </>
   );
 }
