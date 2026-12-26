@@ -237,7 +237,7 @@ func (b *backups) run(now time.Time) {
 		if !was.Last.IsZero() {
 			since = "The last good one is from " + was.Last.In(time.Local).Format("2 January, 15:04") + "."
 		}
-		tellOwner(b.app, "The backup failed", problem+" "+since, "warning")
+		tellOwner(b.app, "The backup failed", problem+" "+since, "rotating_light")
 	}
 }
 
@@ -400,6 +400,7 @@ func firstHousehold(app core.App) string {
 }
 
 // tellOwner sends news about the server to the household it belongs to.
+// Not with the "warning" tag: that is "something ran out", which people may mute.
 func tellOwner(app core.App, title, message, tags string) {
 	if hid := firstHousehold(app); hid != "" {
 		notify(app, hid, title, message, tags)

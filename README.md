@@ -274,8 +274,8 @@ another folder:
 
 The first household made on the server sees how the backups are doing on its
 Household page, and can make one there at any time. If one fails, a warning
-shows in the web and Android apps, and goes to phones too with ntfy set up.
-Hearth then tries again every hour.
+shows in the web and Android apps, and goes to phones that get
+[Hearth's news](#news-on-your-phone). Hearth then tries again every hour.
 
 A backup holds everyone's data, and the API keys set on the admin page. Give
 only people you trust access to the folder. It's on the same NAS as Hearth, so
