@@ -11,6 +11,16 @@
     <!-- Android 17 and later: reaching the NAS (and the TV) on the home network. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
+    <!-- The household's news as notifications, fetched straight from the NAS. "Right away" keeps
+         a connection open: a foreground service, started again after the phone restarts, and
+         left alone by Android's battery saving if the person allows it. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <!-- Photos are taken with the system camera app, so no CAMERA permission is needed. -->
     <queries>
         <intent>
@@ -68,6 +78,21 @@
 
         <!-- Android says here how an update in the background went. -->
         <receiver android:name=".data.UpdateResultReceiver" android:exported="false" />
+
+        <service
+            android:name=".data.NewsService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps a connection to the household's own server open to show its notifications, without a push service." />
+        </service>
+        <receiver android:name=".data.NewsRestart" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

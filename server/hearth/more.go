@@ -18,7 +18,7 @@ import (
 
 // More for shopping and cooking: items sorted by aisle, quick-add from what
 // the household often buys, recipes from what's at home, a recipe from a
-// web link, "I'm at the shop" and other news sent to phones through ntfy,
+// web link, "I'm at the shop", news through ntfy (news.go has the app's own),
 // and a recap of last week (in the game, and so on the TV).
 
 func init() {
@@ -301,8 +301,12 @@ func atShop(e *core.RequestEvent) error {
 	if listName != "" {
 		msg = "Need anything? Add it to " + listName + " in Hearth now."
 	}
-	if !notify(e.App, hid, nameOf(e.Auth)+" is at the shop", msg, "shopping_cart") {
-		return e.JSON(http.StatusOK, map[string]any{"sent": false, "why": "News to phones isn't set up on this server (ntfy, on the admin page)."})
+	news := News{By: e.Auth.Id, Title: nameOf(e.Auth) + " is at the shop", Body: msg, Tags: "shopping_cart", Open: "lists", Keep: 2 * time.Hour}
+	if listName != "" {
+		news.Open = "list/" + body.List
+	}
+	if !sendNews(e.App, hid, news) {
+		return e.JSON(http.StatusOK, map[string]any{"sent": false, "why": "Nobody else gets notifications yet. They can turn them on in the Android app, under Household."})
 	}
 	shopNews.failed(e.Auth.Id)
 	return e.JSON(http.StatusOK, map[string]any{"sent": true})
@@ -331,12 +335,16 @@ func ntfyURL(app core.App) string {
 	return ntfyFromEnv
 }
 
-// notify sends news to the household's phones through ntfy, in the
-// background; false when that isn't set up. The household's name goes first,
-// so one topic can serve more than one household.
-func notify(app core.App, hid, title, message, tags string) bool {
+// sendNtfy sends news through ntfy too, in the background; false when that
+// isn't set up. A topic is read by everyone who knows it, so only the server's
+// first household uses it: another household's news is not for them.
+func sendNtfy(app core.App, hid string, n News) bool {
+	title, message, tags := n.Title, n.Body, n.Tags
 	topic := ntfyURL(app)
 	if !strings.HasPrefix(topic, "http://") && !strings.HasPrefix(topic, "https://") {
+		return false
+	}
+	if first, err := app.FindRecordsByFilter("households", "id != ''", "created", 1, 0); err != nil || len(first) != 1 || first[0].Id != hid {
 		return false
 	}
 	if h, err := app.FindRecordById("households", hid); err == nil && h.GetString("name") != "" {

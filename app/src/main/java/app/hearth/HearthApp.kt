@@ -5,6 +5,8 @@ import android.util.Log
 import app.hearth.data.AuthRepository
 import app.hearth.data.GameRepository
 import app.hearth.data.HouseholdRepository
+import app.hearth.data.News
+import app.hearth.data.NewsDelivery
 import app.hearth.data.NotesRepository
 import app.hearth.data.PantryRepository
 import app.hearth.data.PlanRepository
@@ -29,6 +31,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 class HearthApp : Application() {
@@ -97,7 +100,14 @@ class AppContainer(app: Application) {
         }
     }
 
+    /** The household's news as notifications, straight from the NAS. */
+    val news = News(app, pb)
+
     init {
+        // Notifications follow the switch and who is signed in.
+        CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
+            combine(news.mode, pb.user) { _, _ -> }.collect { NewsDelivery.apply(app, news) }
+        }
         // Signing out forgets the shopping kept on the phone and what the widget shows.
         CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
             var signedIn = pb.user.value != null
@@ -105,6 +115,7 @@ class AppContainer(app: Application) {
                 if (signedIn && u == null) {
                     offline.clear()
                     ShoppingWidget.forget(app)
+                    news.forget()
                 }
                 signedIn = u != null
             }

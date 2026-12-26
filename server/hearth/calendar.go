@@ -15,7 +15,7 @@ import (
 
 // The household's calendar: birthdays, bin days, who's away, appointments.
 // Events can repeat; the calendar shows the dinners picked on the meal plan
-// alongside, reminds the household the evening before (through ntfy), and
+// alongside, reminds the household the evening before (news.go), and
 // the TV shows what's coming up.
 
 const (
@@ -341,7 +341,7 @@ func sendReminders(app core.App, now time.Time) {
 		if len(lines) > 1 {
 			title = "Tomorrow: " + strconv.Itoa(len(lines)) + " things"
 		}
-		notify(app, h.Id, title, strings.Join(lines, "\n"), "calendar")
+		sendNews(app, h.Id, News{Title: title, Body: strings.Join(lines, "\n"), Tags: "calendar", Open: "calendar"})
 	}
 }
 

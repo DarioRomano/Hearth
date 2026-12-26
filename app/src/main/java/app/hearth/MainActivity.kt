@@ -29,7 +29,8 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Opened from outside: the widget (a list, or Ran out), a launcher shortcut
+     * Opened from outside: the widget (a list, or Ran out), a notification
+     * (those, the plan or the calendar), a launcher shortcut
      * (the last list, or adding to it by voice), or text shared from another app.
      */
     private fun opened(intent: android.content.Intent?) {
@@ -49,7 +50,7 @@ class MainActivity : ComponentActivity() {
             "voice" -> last?.let { "list/$it?voice=true" } ?: "lists"
             else -> asked
         }
-        if (route == "pantry" || route == "lists" || Regex("^list/[a-z0-9]{1,30}(\\?voice=true)?$").matches(route)) {
+        if (route in setOf("pantry", "lists", "plan", "calendar") || Regex("^list/[a-z0-9]{1,30}(\\?voice=true)?$").matches(route)) {
             c.openRoute.value = route
         }
         intent.removeExtra(OPEN)

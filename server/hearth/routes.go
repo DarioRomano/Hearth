@@ -51,6 +51,7 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 	registerBasePath(app)
 	registerGameHooks(app)
 	registerMoreHooks(app, cfg)
+	registerNewsHooks(app)
 	registerIconHooks(app)
 	registerCalendarHooks(app)
 	app.OnRecordCreateRequest("users").BindFunc(func(e *core.RecordRequestEvent) error {
@@ -69,8 +70,8 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 				"scanEnabled":   scanner != nil,
 				"scanWith":      map[string]string{scanClaude: "Claude", scanGemini: "Gemini"}[service], // "" when off
 				"signupEnabled": settings.signupOpen(e.App),
-				// Whether news goes to phones (ntfy), e.g. "at the shop".
-				"news": strings.HasPrefix(ntfyURL(e.App), "http"),
+				// News goes to phones (news.go), e.g. "at the shop".
+				"news": true,
 			}
 			// This version, the newest one, and whether the NAS is behind (updates.go).
 			for k, v := range updateInfo() {
@@ -98,6 +99,7 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 		registerPlan(auth)
 		registerShop(auth)
 		registerMore(auth)
+		registerNews(auth)
 		registerCalendar(auth)
 		registerHome(auth)
 		registerShoppingExtras(auth, func(app core.App) recognizer { s, _ := settings.scannerFor(app); return s })
@@ -365,7 +367,7 @@ func flagStaple(app core.App, hid string, user *core.Record, name string) (*core
 		return nil, err
 	}
 	if !wasOut {
-		notify(app, hid, item.GetString("name")+" ran out", nameOf(user)+" noticed. It's on the Ran out list.", "warning")
+		sendNews(app, hid, News{By: user.Id, Title: item.GetString("name") + " ran out", Body: nameOf(user) + " noticed. It's on the Ran out list.", Tags: "warning", Open: "pantry"})
 		awardOnce(app, hid, user.Id, kindFlagged, pointsFor[kindFlagged], item.GetString("name"), "pantry:"+item.Id)
 	}
 	return item, nil

@@ -218,6 +218,7 @@ fun HouseholdScreen(onBack: () -> Unit = {}) {
                     modifier = Modifier.fillMaxWidth().sticker(MaterialTheme.colorScheme.surfaceContainerLowest, offset = 3.dp).padding(16.dp),
                 )
             }
+            NewsCard()
             LookCard(vm)
             UpdatesCard()
             TvCard(vm)

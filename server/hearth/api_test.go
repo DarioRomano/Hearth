@@ -110,6 +110,7 @@ func (c *client) send(req *http.Request) (int, map[string]any) {
 	}
 	defer res.Body.Close()
 	raw, _ := io.ReadAll(res.Body)
+	raw = bytes.TrimSpace(raw)
 	out := map[string]any{}
 	if len(raw) > 0 && raw[0] == '{' {
 		_ = json.Unmarshal(raw, &out)
