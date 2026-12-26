@@ -97,7 +97,7 @@ class SleepLabShare : ContentProvider() {
         private const val SLEEPLAB = "app.sleeplab"
 
         /** SHA-256 of the certificate SleepLab is signed with. Public, like every app's certificate. */
-        private const val SLEEPLAB_CERT = "903a1d9ebfd789df02f5db9491dbf4a95158c2d392292e8e73a4f3401fd00bbd"
+        private const val SLEEPLAB_CERT = "809bbcd66de5402334c9895b6360b02e94a3dd111f178022f0923412635521b5"
 
         /** Android vouches for the caller's package name; the certificate says who made it. */
         internal fun isSleepLab(context: Context, caller: String?, cert: String = SLEEPLAB_CERT): Boolean {
