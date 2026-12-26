@@ -98,6 +98,27 @@ export async function toggleVote(household: string, user: string, meal: PlanMeal
   }
 }
 
-export function shopWeek(from: string, list: string) {
-  return hearth<{ meals: number }>('/plan/shop', { from, list });
+/** A dinner the week's shopping is for. serves: 0 when the recipe doesn't say; people: 0 leaves it out. */
+export type ShopMeal = {
+  id: string; date: string; title: string; recipe: string; serves: number; people: number; home: number; away: string[];
+};
+/** One thing the week needs. Only what's to buy starts ticked. */
+export type WeekItem = {
+  key: string; name: string; quantity: string; aisle: string; recipes: string[]; state: 'buy' | 'home' | 'listed';
+};
+export type WeekShop = { meals: ShopMeal[]; items: WeekItem[] };
+
+/** The week's shopping worked out, without adding anything. people: for how many, by meal, where it isn't who's home. */
+export function previewShop(from: string, list: string, people: Record<string, number>) {
+  return hearth<WeekShop>('/plan/shop/preview', { from, list, people });
+}
+
+/** Puts what was ticked on a list, merged with what's on it. */
+export function shopWeek(from: string, list: string, items: WeekItem[]) {
+  return hearth<{ meals: number; items: number }>('/plan/shop', { from, list, items });
+}
+
+/** Whether something goes on the list: as ticked or unticked by hand, or else only what's to buy. */
+export function isTicked(item: WeekItem, byHand: Record<string, boolean>): boolean {
+  return byHand[item.key] ?? item.state === 'buy';
 }

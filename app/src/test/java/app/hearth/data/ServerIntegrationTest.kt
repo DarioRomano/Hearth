@@ -208,7 +208,7 @@ class ServerIntegrationTest {
         val bobPlans = PlanRepository(bob.pb)
 
         val salmon = alice.recipes.save(alice.hid, alice.uid, Recipe(
-            title = "Salmon traybake", tags = listOf("dinner", "fish"),
+            title = "Salmon traybake", servings = "Serves 4", tags = listOf("dinner", "fish"),
             ingredients = listOf(Ingredient("4", "salmon fillets"), Ingredient("1 head", "broccoli"), Ingredient("250 g", "cherry tomatoes")),
         ))
         val monday = PlanRepository.mondayOf(java.time.LocalDate.now()).plusWeeks(1)
@@ -227,9 +227,19 @@ class ServerIntegrationTest {
         assertEquals(1, plan.summary.everyday)
 
         val listId = alice.shopping.createList(alice.hid, alice.uid, "Week", shared = true)
-        assertEquals(1, plans.shop(monday.toString(), listId))
-        val names = alice.shopping.items(alice.hid, listId).first().map { it.name }
-        assertTrue(names.toString(), "broccoli" in names)
+        // The week's shopping, for the two of them, without what's at home.
+        alice.pantry.addStaple(alice.hid, "Cherry tomatoes")
+        var week = plans.weekShop(monday.toString(), listId, emptyMap()).first().getOrThrow()
+        assertEquals(listOf(4 to 2), week.meals.map { it.serves to it.people })
+        assertEquals(
+            listOf("salmon fillets 2 buy", "broccoli 1 head buy", "cherry tomatoes 125 g home"),
+            week.items.map { "${it.name} ${it.quantity} ${it.state}" },
+        )
+        assertEquals("6", plans.weekShop(monday.toString(), null, mapOf(meal to 6)).first().getOrThrow().items.first().quantity)
+        plans.shop(monday.toString(), listId, week.items.filter { it.ticked(mapOf("broccoli" to false)) })
+        assertEquals(listOf("salmon fillets" to "2"), alice.shopping.items(alice.hid, listId).first().map { it.name to it.quantity })
+        week = plans.weekShop(monday.toString(), listId, emptyMap()).first().getOrThrow()
+        assertEquals(listOf("listed", "buy", "home"), week.items.map { it.state })
 
         // The household's own rating wins.
         plans.setHealth(salmon, "treat")

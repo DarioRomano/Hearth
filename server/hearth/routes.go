@@ -441,6 +441,15 @@ func addStaple(e *core.RequestEvent) error {
 // mergeIntoList adds ingredients to a list, merging them with what's on it
 // already (see PlanMerge).
 func mergeIntoList(tx core.App, list *core.Record, ings []Ingredient, recipeTitle, uid string) error {
+	all := make([]recipeIngredient, len(ings))
+	for i, ing := range ings {
+		all[i] = recipeIngredient{ing, recipeTitle}
+	}
+	return mergeAllIntoList(tx, list, all, uid)
+}
+
+// mergeAllIntoList is mergeIntoList for the ingredients of several recipes.
+func mergeAllIntoList(tx core.App, list *core.Record, ings []recipeIngredient, uid string) error {
 	records, err := tx.FindAllRecords("items", dbx.HashExp{"list": list.Id})
 	if err != nil {
 		return err
@@ -454,7 +463,7 @@ func mergeIntoList(tx core.App, list *core.Record, ings []Ingredient, recipeTitl
 			RecipeTitle: r.GetString("recipe_title"), Checked: r.GetBool("checked"),
 		})
 	}
-	updates, inserts := PlanMerge(existing, ings, recipeTitle)
+	updates, inserts := planMergeAll(existing, ings)
 	for _, u := range updates {
 		r := byID[u.ID]
 		r.Set("quantity", u.Quantity)

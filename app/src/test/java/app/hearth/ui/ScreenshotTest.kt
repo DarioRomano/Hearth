@@ -14,6 +14,7 @@ import app.hearth.HearthApp
 import app.hearth.ui.theme.HearthTheme
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -133,5 +134,27 @@ class ScreenshotTest {
         }
         runBlocking { app.container.auth.setLook(app.container.auth.user.value!!.id, theme = "fridge") }
     }
+    /** The week's shopping, checked and put on a list. Needs dinners from the book still to come this week. */
+    @Test
+    fun shopForTheWeek() {
+        assumeTrue("HEARTH_TEST_URL not set", url.isNotBlank())
+        val app = RuntimeEnvironment.getApplication() as HearthApp
+        compose.setContent { HearthTheme { HearthRoot(app) } }
+        waitFor("Sign in")
+        runBlocking { app.container.auth.signIn(url, "alex@example.com", "password123") }
+        waitFor("Weekly shop")
+        tab("Meal plan")
+        waitFor("days planned", substring = true)
+        compose.onNode(hasTestTag("plan")).performScrollToNode(hasText("Shop for the week"))
+        compose.onNode(hasText("Shop for the week")).performClick()
+        waitFor("Who's eating")
+        compose.mainClock.advanceTimeBy(600)
+        compose.waitForIdle()
+        captureScreenRoboImage("build/screenshots/12-week-shop.png")
+        compose.onNode(hasTestTag("week-shop")).performScrollToNode(hasText("You have this at home"))
+        compose.waitForIdle()
+        captureScreenRoboImage("build/screenshots/12-week-shop-home.png")
+        compose.onNode(hasText("Add ", substring = true) and hasText("things", substring = true)).performClick()
+        waitFor("The week's shopping is on", substring = true)
+    }
 }
-
