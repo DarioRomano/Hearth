@@ -16,6 +16,8 @@
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />
         </intent>
+        <!-- To check who signed it before sharing anything with it. -->
+        <package android:name="app.sleeplab" />
     </queries>
 
     <!-- allowBackup is off so the sign-in token is never copied to a backup.
@@ -68,6 +70,13 @@
 
         <!-- Android says here how an update in the background went. -->
         <receiver android:name=".data.UpdateResultReceiver" android:exported="false" />
+
+        <!-- SleepLab reads what was cooked and the recipe book here. Open to be asked by any app,
+             but it answers only the one signed with SleepLab's key (SleepLabShare.isSleepLab). -->
+        <provider
+            android:name=".share.SleepLabShare"
+            android:authorities="app.hearth.share"
+            android:exported="true" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

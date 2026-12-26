@@ -372,6 +372,12 @@ turn it off. The phone fetches the update from GitHub, not from the NAS. If the
 app reaches your NAS by a Tailscale or public address, it can't tell that it's at
 home, so the banner stays the way to update.
 
+**SleepLab.** If the sleep and health app SleepLab is on the same phone, it can
+read what the household cooked ("I cooked this") and your recipe book, to keep a
+food diary and suggest what to cook next. You turn it on in SleepLab. It can't
+change anything, and Hearth answers no other app: it checks the key SleepLab is
+signed with.
+
 ## Other NAS: Docker
 
 On any NAS or always-on computer with Docker (QNAP, Unraid, TrueNAS, Linux, or

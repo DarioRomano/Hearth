@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Opened from outside: the widget (a list, or Ran out), a launcher shortcut
-     * (the last list, or adding to it by voice), or text shared from another app.
+     * (the last list, or adding to it by voice), SleepLab (a recipe), or text shared from another app.
      */
     private fun opened(intent: android.content.Intent?) {
         intent ?: return
@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
             "voice" -> last?.let { "list/$it?voice=true" } ?: "lists"
             else -> asked
         }
-        if (route == "pantry" || route == "lists" || Regex("^list/[a-z0-9]{1,30}(\\?voice=true)?$").matches(route)) {
+        if (route == "pantry" || route == "lists" || Regex("^list/[a-z0-9]{1,30}(\\?voice=true)?$|^recipe/[a-z0-9]{1,30}$").matches(route)) {
             c.openRoute.value = route
         }
         intent.removeExtra(OPEN)
@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
-        /** Extra: the screen to open ("list/<id>", "pantry"). */
+        /** Extra: the screen to open ("list/<id>", "recipe/<id>", "pantry"). */
         const val OPEN = "app.hearth.OPEN"
     }
 }

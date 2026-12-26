@@ -30,15 +30,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class HearthApp : Application() {
     lateinit var container: AppContainer
         private set
+    private val ready = CountDownLatch(1)
+
+    /** For questions from other apps: Android may pass one on before [onCreate] is through. */
+    fun awaitContainer(): AppContainer? = if (ready.await(10, TimeUnit.SECONDS)) container else null
 
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
         container = AppContainer(this)
+        ready.countDown()
         InUse.watch(this)
         HomeUpdateWorker.schedule(this)
     }
