@@ -7,6 +7,7 @@ import { Link, useSearchParams } from 'react-router';
 import { Camera, Link2, PenLine, Search, Sparkles, ThumbsUp } from 'lucide-react';
 import { Dialog } from '../ui';
 import { SentToYou } from './Friends';
+import { DraftsWaiting } from './Drafts';
 import { ImportFromLink, UseItUp } from './RecipeTools';
 import { photoUrl, type Recipe } from '../lib/pb';
 import { useRecords, useUser } from '../lib/hooks';
@@ -52,6 +53,7 @@ export function RecipesPage() {
         <Link className="btn" to="/recipes/scan"><Camera size={18} aria-hidden />Scan a recipe</Link>
       </div>
       <SentToYou />
+      <DraftsWaiting />
       {!!recipes?.length && (
         <button className="btn bare small" style={{ marginBottom: 12 }} onClick={() => setTool('use')}>
           <Sparkles size={16} aria-hidden /> Use it up: what can I make with what's at home?

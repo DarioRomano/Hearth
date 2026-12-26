@@ -24,12 +24,20 @@ type fakeScanner struct {
 	gotTags, gotShops []string
 	receiptsRead      int
 	receipt           *Receipt // what the next photos show, if not the corner shop's
+	readPages         func(bookPages) ([]PageRecipe, error)
 }
 
 func (f *fakeScanner) Recognize(_ context.Context, img []byte, tags []string) (*RecognizedRecipe, error) {
 	f.gotTags = tags
 	return &RecognizedRecipe{IsRecipe: true, Title: "Shakshuka", Tags: []string{"Breakfast", "breakfast", "#Vegetarian"},
 		Ingredients: []Ingredient{{"6", "eggs"}}, Steps: []string{"Cook."}}, nil
+}
+
+func (f *fakeScanner) ReadPages(_ context.Context, pages bookPages, tags []string) ([]PageRecipe, error) {
+	if f.readPages == nil {
+		return nil, nil
+	}
+	return f.readPages(pages)
 }
 
 func (f *fakeScanner) ReadReceipt(_ context.Context, img []byte, names, shops []string) (*Receipt, error) {

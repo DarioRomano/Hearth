@@ -39,6 +39,8 @@ type recognizer interface {
 	Recognize(ctx context.Context, jpeg []byte, knownTags []string) (*RecognizedRecipe, error)
 	// ReadReceipt reads a receipt; names are what the household calls what it's buying, shops where it shops.
 	ReadReceipt(ctx context.Context, jpeg []byte, names, shops []string) (*Receipt, error)
+	// ReadPages reads consecutive pages of a cookbook, with any number of recipes on them (see inbox.go).
+	ReadPages(ctx context.Context, pages bookPages, knownTags []string) ([]PageRecipe, error)
 }
 
 // The services that can read recipe photos.
@@ -136,6 +138,18 @@ func (s *claudeScanner) Recognize(ctx context.Context, img []byte, knownTags []s
 
 // ask sends a photo with instructions and reads the JSON answer (shaped by schema) into out.
 func (s *claudeScanner) ask(ctx context.Context, system, prompt string, schema map[string]any, img []byte, out any, tooLong string) error {
+	return s.askAbout(ctx, system, schema, []anthropic.BetaContentBlockParamUnion{claudeImage(img), anthropic.NewBetaTextBlock(prompt)}, out, tooLong)
+}
+
+func claudeImage(jpeg []byte) anthropic.BetaContentBlockParamUnion {
+	return anthropic.NewBetaImageBlock(anthropic.BetaBase64ImageSourceParam{
+		Data:      base64.StdEncoding.EncodeToString(jpeg),
+		MediaType: anthropic.BetaBase64ImageSourceMediaTypeImageJPEG,
+	})
+}
+
+// askAbout is ask for any content: several photos, or a PDF.
+func (s *claudeScanner) askAbout(ctx context.Context, system string, schema map[string]any, content []anthropic.BetaContentBlockParamUnion, out any, tooLong string) error {
 	resp, err := s.client.Beta.Messages.New(ctx, anthropic.BetaMessageNewParams{
 		Model:     scanModel,
 		MaxTokens: 16000,
@@ -148,13 +162,7 @@ func (s *claudeScanner) ask(ctx context.Context, system, prompt string, schema m
 		Betas:     []anthropic.AnthropicBeta{"server-side-fallback-2026-07-01"},
 		Fallbacks: anthropic.BetaFallbacksParamOfDefault(),
 		Messages: []anthropic.BetaMessageParam{
-			anthropic.NewBetaUserMessage(
-				anthropic.NewBetaImageBlock(anthropic.BetaBase64ImageSourceParam{
-					Data:      base64.StdEncoding.EncodeToString(img),
-					MediaType: anthropic.BetaBase64ImageSourceMediaTypeImageJPEG,
-				}),
-				anthropic.NewBetaTextBlock(prompt),
-			),
+			anthropic.NewBetaUserMessage(content...),
 		},
 	})
 	if err != nil {
@@ -162,13 +170,19 @@ func (s *claudeScanner) ask(ctx context.Context, system, prompt string, schema m
 		if errors.As(err, &apiErr) {
 			switch apiErr.StatusCode {
 			case http.StatusUnauthorized:
-				return userError("The server's Anthropic API key was rejected. Check it on Hearth's admin page.")
+				return serviceError("The server's Anthropic API key was rejected. Check it on Hearth's admin page.")
 			case http.StatusTooManyRequests:
-				return userError("Claude is busy right now. Try again in a minute.")
+				return serviceError("Claude is busy right now. Try again in a minute.")
+			}
+			if strings.Contains(apiErr.Error(), "credit balance") {
+				return serviceError("The Anthropic account is out of credit. Top it up at console.anthropic.com.")
+			}
+			if apiErr.StatusCode >= 500 {
+				return fmt.Errorf("claude returned %d: %w", apiErr.StatusCode, errors.Join(errUnreachable, err))
 			}
 			return fmt.Errorf("claude returned %d: %w", apiErr.StatusCode, err)
 		}
-		return fmt.Errorf("couldn't reach Claude: %w", err)
+		return fmt.Errorf("couldn't reach Claude: %w", errors.Join(errUnreachable, err))
 	}
 	switch resp.StopReason {
 	case anthropic.BetaStopReasonRefusal:
@@ -191,6 +205,16 @@ func (s *claudeScanner) ask(ctx context.Context, system, prompt string, schema m
 type userError string
 
 func (u userError) Error() string { return string(u) }
+
+// serviceError is a userError that isn't about the photo: the next one would
+// fail the same way, until someone fixes the key or some time passes.
+type serviceError string
+
+func (s serviceError) Error() string { return string(s) }
+func (s serviceError) Unwrap() error { return userError(s) }
+
+// errUnreachable marks failures of the connection or of the service itself.
+var errUnreachable = errors.New("service unreachable")
 
 const (
 	maxEdge        = 1568

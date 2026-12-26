@@ -1006,3 +1006,24 @@ button.device-main:active { transform: translate(2px, 2px); box-shadow: 1px 1px 
 .sent-preview { max-height: 55vh; overflow: auto; }
 .sent-preview img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 10px; }
 .sent-preview ul, .sent-preview ol { margin: 0; padding-left: 1.4em; }
+
+/* The recipe inbox: drafts read from scans, checked next to the page. */
+.drafts-waiting { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; color: var(--ink); text-decoration: none; }
+.inbox-card { max-width: 75ch; margin-bottom: 28px; }
+h2 + .recipe-grid:has(.draft-card) { margin-top: 14px; }
+.draft-card { display: flex; flex-direction: column; gap: 8px; }
+.draft-card > a { color: inherit; text-decoration: none; }
+.draft-card .cover img { object-position: top; }
+.draft-card .row { margin-top: auto; }
+.inbox-problems { list-style: none; padding: 0; margin: 0; }
+.inbox-problems li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.editor-grid.with-scan { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); max-width: 1400px; margin-top: 18px; grid-template-rows: auto 1fr; }
+.editor-grid.with-scan > :first-child { grid-row: 1 / span 2; }
+.scan-page { display: block; width: 100%; border: 2px solid var(--edge); border-radius: var(--radius-s); background: #fff; }
+.scan-pdf { height: 80vh; }
+@media (max-width: 900px) {
+  .editor-grid.with-scan { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .editor-grid.with-scan > :first-child { grid-row: auto; }
+  /* On a phone the page comes first, then what was read from it. */
+  .editor-grid.with-scan > :nth-child(2) { order: -1; }
+}

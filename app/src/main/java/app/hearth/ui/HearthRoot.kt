@@ -69,6 +69,7 @@ import app.hearth.ui.notes.NoteEditorScreen
 import app.hearth.ui.notes.NotesScreen
 import app.hearth.ui.pantry.PantryScreen
 import app.hearth.ui.plan.PlanScreen
+import app.hearth.ui.recipes.DraftsScreen
 import app.hearth.ui.recipes.RecipeDetailScreen
 import app.hearth.ui.recipes.RecipeEditorScreen
 import app.hearth.ui.recipes.RecipesScreen
@@ -201,6 +202,21 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
                     onWrite = { nav.navigate("recipe-edit") },
                     onScan = { nav.navigate("scan") },
                     onImported = { nav.navigate("recipe-edit?scan=true") },
+                    onDrafts = { nav.navigate("drafts") },
+                )
+            }
+            composable("drafts") {
+                DraftsScreen(onBack = { nav.popBackStack() }, onCheck = { nav.navigate("draft/$it") })
+            }
+            composable("draft/{id}") { entry ->
+                RecipeEditorScreen(
+                    recipeId = null,
+                    fromScan = false,
+                    draftId = entry.arguments?.getString("id"),
+                    onClose = { nav.popBackStack() },
+                    onSaved = {},
+                    // On to the next one; back leads to the list, not through those already checked.
+                    onChecked = { next -> if (next == null) nav.popBackStack() else nav.navigate("draft/$next") { popUpTo("drafts") } },
                 )
             }
             composable("recipe/{id}") { entry ->

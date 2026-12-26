@@ -25,6 +25,10 @@ type Config struct {
 	AllowSignup     bool
 	// NtfyURL is an ntfy topic for news to phones (see more.go); the admin page can set it too.
 	NtfyURL string
+	// RecipeInbox is the folder with scanned cookbooks (see inbox.go); the admin page can set it too.
+	RecipeInbox string
+	// Share is Hearth's shared folder on a Synology NAS; empty elsewhere.
+	Share string
 }
 
 func ConfigFromEnv() Config {
@@ -38,6 +42,8 @@ func ConfigFromEnv() Config {
 		GeminiModel:     strings.TrimSpace(os.Getenv("HEARTH_GEMINI_MODEL")),
 		AllowSignup:     os.Getenv("HEARTH_ALLOW_SIGNUP") != "false",
 		NtfyURL:         strings.TrimSpace(os.Getenv("HEARTH_NTFY_URL")),
+		RecipeInbox:     strings.TrimSpace(os.Getenv("HEARTH_RECIPE_INBOX")),
+		Share:           strings.TrimSpace(os.Getenv("HEARTH_SHARE")),
 	}
 }
 
@@ -54,6 +60,8 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 	registerNewsHooks(app)
 	registerIconHooks(app)
 	registerCalendarHooks(app)
+	inbox := newInbox(app, cfg, settings)
+	inbox.schedule()
 	app.OnRecordCreateRequest("users").BindFunc(func(e *core.RecordRequestEvent) error {
 		if !settings.signupOpen(e.App) && !e.HasSuperuserAuth() {
 			return e.ForbiddenError("Sign-ups are turned off on this server. Ask the owner to create your account.", nil)
@@ -105,6 +113,7 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 		registerHome(auth)
 		registerFriends(auth)
 		registerSpending(auth)
+		inbox.register(auth)
 		registerShoppingExtras(auth, func(app core.App) recognizer { s, _ := settings.scannerFor(app); return s })
 		return se.Next()
 	})

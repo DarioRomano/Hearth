@@ -11,6 +11,8 @@ services:
     volumes:
       # Everything Hearth stores (database and recipe photos). Back this folder up.
       - ./hearth-data:/data
+      # Scans of cookbooks to turn into recipes overnight (read only); set HEARTH_RECIPE_INBOX=/inbox in .env.
+      # - ./recipe-inbox:/inbox:ro
     environment:
       # Optional: lets the server read recipe photos with Claude.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -20,6 +22,8 @@ services:
       HEARTH_ALLOW_SIGNUP: ${HEARTH_ALLOW_SIGNUP:-true}
       # Which Gemini model reads photos; empty: Google's current Flash model.
       HEARTH_GEMINI_MODEL: ${HEARTH_GEMINI_MODEL:-}
+      # A folder with scans of cookbooks, as the container sees it (see volumes).
+      HEARTH_RECIPE_INBOX: ${HEARTH_RECIPE_INBOX:-}
       # Optional: an ntfy topic for news and reminders on phones without the Android app.
       HEARTH_NTFY_URL: ${HEARTH_NTFY_URL:-}
       # Home Assistant's address and a long-lived access token.

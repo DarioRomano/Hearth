@@ -16,8 +16,9 @@ import { SetupPage } from './pages/Setup';
 import { ListsPage } from './pages/Lists';
 import { RecipesPage } from './pages/Recipes';
 import { RecipePage } from './pages/Recipe';
-import { RecipeEditorPage } from './pages/RecipeEditor';
+import { DraftEditorPage, RecipeEditorPage } from './pages/RecipeEditor';
 import { ScanPage } from './pages/Scan';
+import { DraftsPage } from './pages/Drafts';
 import { RanOutPage } from './pages/RanOut';
 import { NotesPage, NotePage } from './pages/Notes';
 import { HouseholdPage } from './pages/Household';
@@ -136,6 +137,8 @@ const router = createBrowserRouter([
       { path: 'recipes', element: <RecipesPage /> },
       { path: 'recipes/new', element: <RecipeEditorPage /> },
       { path: 'recipes/scan', element: <ScanPage /> },
+      { path: 'recipes/drafts', element: <DraftsPage /> },
+      { path: 'recipes/drafts/:id', element: <DraftEditorPage /> },
       { path: 'recipes/:id', element: <RecipePage /> },
       { path: 'recipes/:id/edit', element: <RecipeEditorPage /> },
       { path: 'plan', element: <PlanPage /> },
