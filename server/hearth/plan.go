@@ -453,7 +453,7 @@ func pick(app core.App, hid, uid string, meal *core.Record, picked bool) (PickRe
 		if u, err := app.FindRecordById("users", uid); err == nil {
 			who = "Picked by " + nameOf(u) + "."
 		}
-		notify(app, hid, "Dinner tonight: "+meal.GetString("title"), who, "fork_and_knife")
+		sendNews(app, hid, News{By: uid, Title: "Dinner tonight: " + meal.GetString("title"), Body: who, Tags: "fork_and_knife", Open: "plan", Keep: 8 * time.Hour})
 	}
 	if err != nil || !first {
 		return out, err

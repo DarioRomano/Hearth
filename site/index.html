@@ -263,18 +263,19 @@
               <li>photos of recipes and receipts go to Anthropic or Google, if you added a key;</li>
               <li>a barcode it hasn't seen is looked up on Open Food Facts;</li>
               <li>a recipe link you paste is opened to read the recipe;</li>
-              <li>messages to phones go through ntfy, if you set it up;</li>
+              <li>messages to phones go through ntfy as well, if you set that up;</li>
               <li>it checks GitHub for new versions.</li>
             </ul>
             <p>Adding by voice uses your browser's or phone's own speech recognition.</p>
           </details>
           <details>
             <summary>What is the admin page for?</summary>
-            <p>Go to <code>http://&lt;your-nas&gt;:8090/_/</code> and sign in with the admin email and password. There you can reset someone's password (Collections, users), and add an API key, connect Home Assistant, set up phone messages or stop new sign-ups (Collections, settings).</p>
+            <p>Go to <code>http://&lt;your-nas&gt;:8090/_/</code> and sign in with the admin email and password. There you can reset someone's password (Collections, users), and add an API key, connect Home Assistant or stop new sign-ups (Collections, settings).</p>
           </details>
           <details>
             <summary>How do messages reach our phones?</summary>
-            <p>Through <a href="https://ntfy.sh">ntfy</a>, a free app. Make up a topic name nobody would guess, such as <code>our-hearth-7f3k9q</code>, and set <code>ntfy_url</code> on the admin page to <code>https://ntfy.sh/our-hearth-7f3k9q</code>. Everyone then subscribes to that topic in the ntfy app.</p>
+            <p>Straight from the NAS to Hearth's Android app, with no other app or service in between. On each phone, turn on Notifications on the Household page, and choose whether they come right away or now and then, which is easier on the battery. Each household only gets its own.</p>
+            <p>For phones without the app, such as an iPhone, the first household on the NAS can also use <a href="https://ntfy.sh">ntfy</a>, a free app. Make up a topic name nobody would guess, such as <code>our-hearth-7f3k9q</code>, set <code>ntfy_url</code> on the admin page to <code>https://ntfy.sh/our-hearth-7f3k9q</code>, and subscribe to that topic in the ntfy app.</p>
           </details>
           <details>
             <summary>How do I connect Home Assistant?</summary>

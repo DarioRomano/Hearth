@@ -374,7 +374,7 @@ func sendRecipe(e *core.RequestEvent) error {
 		if who == "" {
 			who = copied.GetString("from_name")
 		}
-		notify(e.App, body.To, who+" sent you a recipe", recipe.GetString("title")+". It's waiting under Recipes in Hearth.", "book")
+		sendNews(e.App, body.To, News{Title: who + " sent you a recipe", Body: recipe.GetString("title") + ". It's waiting under Recipes in Hearth.", Tags: "book", Open: "recipes"})
 	}
 	return e.NoContent(http.StatusNoContent)
 }

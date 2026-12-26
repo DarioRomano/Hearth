@@ -7,6 +7,8 @@ import app.hearth.data.FriendsRepository
 import app.hearth.data.GameRepository
 import app.hearth.data.HouseholdRepository
 import app.hearth.data.MemoryRepository
+import app.hearth.data.News
+import app.hearth.data.NewsDelivery
 import app.hearth.data.NotesRepository
 import app.hearth.data.PantryRepository
 import app.hearth.data.PlanRepository
@@ -34,6 +36,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 class HearthApp : Application() {
@@ -112,9 +115,16 @@ class AppContainer(app: Application) {
         later = { ReceiptWorker.schedule(app) },
     )
 
+    /** The household's news as notifications, straight from the NAS. */
+    val news = News(app, pb)
+
     init {
         // Photos taken without a connection go as soon as Hearth answers again.
         runDetached { pb.online.collect { if (it && pb.user.value != null) receipts.sendWaiting() } }
+        // Notifications follow the switch and who is signed in.
+        CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
+            combine(news.mode, pb.user) { _, _ -> }.collect { NewsDelivery.apply(app, news) }
+        }
         // Signing out forgets the shopping kept on the phone and what the widget shows.
         CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
             var signedIn = pb.user.value != null
@@ -123,6 +133,7 @@ class AppContainer(app: Application) {
                     offline.clear()
                     receipts.clear()
                     ShoppingWidget.forget(app)
+                    news.forget()
                 }
                 signedIn = u != null
             }

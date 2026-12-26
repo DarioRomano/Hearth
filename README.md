@@ -237,27 +237,38 @@ password from the installer. There you can:
   nobody else can sign up;
 - **make backups:** Settings → Backups, now or on a schedule. Download them to
   keep them with your other backups;
-- **send news to phones:** Collections → settings → `ntfy_url` (see below).
+- **send news through ntfy too:** Collections → settings → `ntfy_url` (see below).
 
 ### News on your phone
 
 Hearth can tell the household's phones when someone is at the shop, when
-something ran out, what's for dinner tonight once it's picked, and when another
-household sends a recipe. It sends
-these through [ntfy](https://ntfy.sh), a free notification service (or your
-own ntfy server):
+something ran out, what's for dinner tonight once it's picked, when another
+household sends a recipe, and at 18:00 which of tomorrow's calendar events are
+marked *remind*.
 
-1. Make up a topic name nobody would guess, like `our-hearth-7f3k9q`.
-2. On the admin page, set `ntfy_url` to `https://ntfy.sh/our-hearth-7f3k9q`.
-3. Everyone installs the ntfy app and subscribes to that topic.
+In the Android app, turn on **Household → Notifications**, on each phone. The
+app gets them straight from the NAS: no other app, account or service, and each
+household on the server only gets its own. You aren't told about what you did
+yourself. Choose how:
 
-There's one topic for the whole server: with more than one household on it, each
-message starts with the household's name, and every subscriber gets them all.
+- **Right away:** the app keeps a connection to the NAS open. It uses a little
+  battery, and Android shows a small notification of its own while it's
+  connected (you can turn that one off). Tap **Stay connected** once, or Android
+  cuts the connection while the phone sleeps.
+- **Now and then:** the app looks about every 15 minutes, less often while the
+  phone sleeps.
 
-Anyone who knows the topic can read it, so keep the name to yourselves, or run
-ntfy on the NAS (it's a Docker container) and use its address instead.
+**Choose which ones** opens Android's settings, where each kind can be silenced.
+Away from home, notifications arrive when the app can reach the NAS (see
+[Using Hearth away from home](#using-hearth-away-from-home)), and otherwise once
+it can again.
 
-At 18:00 Hearth also sends tomorrow's calendar events that are marked *remind*.
+**Through ntfy, for phones without the app** (an iPhone, say): make up a topic
+name nobody would guess, set `ntfy_url` on the admin page to
+`https://ntfy.sh/our-hearth-7f3k9q`, and subscribe to that topic in the
+[ntfy](https://ntfy.sh) app. Anyone who knows the topic can read it, so only the
+first household created on the server is sent there. If you used ntfy before and
+everyone now has the app's own notifications, empty `ntfy_url`, or they come twice.
 
 ### Home Assistant
 
@@ -418,7 +429,7 @@ and `docker compose up -d --build`. The settings in `.env`:
 | `HEARTH_GEMINI_MODEL` | `gemini-flash-latest` | The Gemini model to read photos with. |
 | `HEARTH_ALLOW_SIGNUP` | `true` | `false` stops new accounts from being created. |
 | `TZ` | `UTC` | Your time zone, like `Europe/Rome`: when a day starts, and when the 18:00 reminders go out. |
-| `HEARTH_NTFY_URL` | *(empty)* | An ntfy topic for news to phones (see [News on your phone](#news-on-your-phone)). |
+| `HEARTH_NTFY_URL` | *(empty)* | An ntfy topic for news to phones without the app (see [News on your phone](#news-on-your-phone)). |
 | `HEARTH_HA_URL` | *(empty)* | Home Assistant's address, as the server reaches it (see [Home Assistant](#home-assistant)). |
 | `HEARTH_HA_TOKEN` | *(empty)* | A long-lived access token from Home Assistant. |
 
@@ -513,6 +524,8 @@ activity     household, user, kind, points, label   (written by the server; the 
 users        + theme, hide_pets
 events       household, title, icon, start, end, all_day, repeat, until, who[], away, remind, note, created_by
 devices      household, entity, name, icon, position   (added through /api/hearth/home/devices)
+news         household, by, kind, title, body, open, seq, expires   (read through /api/hearth/news)
+news_phones  user, seen   (whose phones get news)
 barcodes     household, code, name   (a pack's barcode and the staple it is)
 receipts     household, shop, day, time, total, currency, lines[], added_by, photo_hash   (added through /api/hearth/receipt and /receipt/keep)
 settings     + ha_url, ha_token, ha_households
@@ -523,7 +536,7 @@ sent_recipes household, from_household, from_name, sender, recipe, and a copy of
 
 ## Not done yet
 
-- News to phones goes through ntfy, not Android's own notifications; every
+- Notifications need the Android app (or ntfy); the web app has none. Every
   change to a list isn't announced, only the moments above.
 - Only shopping works offline on Android; recipes, notes, the plan, the
   calendar and Home need the server.
