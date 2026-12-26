@@ -18,7 +18,10 @@ import app.hearth.data.CalendarRepository
 import app.hearth.data.HomeUpdateWorker
 import app.hearth.data.InUse
 import app.hearth.data.HomeRepository
+import app.hearth.data.ReceiptWorker
+import app.hearth.data.Receipts
 import app.hearth.data.ShoppingExtras
+import app.hearth.data.SpendingRepository
 import app.hearth.data.OfflineShopping
 import app.hearth.widget.ShoppingWidget
 import app.hearth.data.WebViewCookies
@@ -65,6 +68,7 @@ class AppContainer(app: Application) {
     val calendar = CalendarRepository(pb)
     val home = HomeRepository(pb)
     val extras = ShoppingExtras(pb, app)
+    val spending = SpendingRepository(pb)
 
     /** Text shared into Hearth from another app, waiting for a list to go on. */
     val sharedText = MutableStateFlow<String?>(null)
@@ -99,13 +103,23 @@ class AppContainer(app: Application) {
         }
     }
 
+    /** Receipt photos, kept on the phone until Hearth has read them. */
+    val receipts = Receipts(
+        java.io.File(app.filesDir, "receipts"), appScope,
+        read = { jpeg, listId -> extras.readReceipt(jpeg, listId) },
+        later = { ReceiptWorker.schedule(app) },
+    )
+
     init {
+        // Photos taken without a connection go as soon as Hearth answers again.
+        runDetached { pb.online.collect { if (it && pb.user.value != null) receipts.sendWaiting() } }
         // Signing out forgets the shopping kept on the phone and what the widget shows.
         CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
             var signedIn = pb.user.value != null
             pb.user.collect { u ->
                 if (signedIn && u == null) {
                     offline.clear()
+                    receipts.clear()
                     ShoppingWidget.forget(app)
                 }
                 signedIn = u != null

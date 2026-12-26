@@ -766,6 +766,20 @@ body.cooking .pets { display: none; }
 .cal-agenda-day { margin-top: 12px; }
 @media (max-width: 860px) { .cal-layout { grid-template-columns: 1fr; } .cal-day { min-height: 48px; } }
 
+/* Spending */
+.spending { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items: start; max-width: 1100px; }
+.spent { font-family: var(--display); font-size: 2.8rem; font-weight: 800; line-height: 1.15; margin-top: 8px; }
+.spent .small { font-family: var(--body); font-weight: 400; }
+.amount { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.up { display: inline-flex; align-items: center; gap: 3px; min-width: 52px; justify-content: flex-end; font-weight: 700; font-size: 0.875rem; }
+.month-bar { cursor: pointer; }
+.month-bar .hit { cursor: pointer; }
+.month-bar .bar { opacity: 0.4; }
+.month-bar:is(.here, :hover, :focus-visible) .bar { opacity: 1; }
+.month-bar .bar-amount { opacity: 0; font-weight: 700; }
+.month-bar:is(.here, :hover, :focus-visible) .bar-amount { opacity: 1; }
+@media (max-width: 860px) { .spending { grid-template-columns: 1fr; } }
+
 /* Home: devices */
 .devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .device { position: relative; }

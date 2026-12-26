@@ -20,7 +20,11 @@ import (
 	"github.com/pocketbase/pocketbase/tests"
 )
 
-type fakeScanner struct{ gotTags []string }
+type fakeScanner struct {
+	gotTags, gotShops []string
+	receiptsRead      int
+	receipt           *Receipt // what the next photos show, if not the corner shop's
+}
 
 func (f *fakeScanner) Recognize(_ context.Context, img []byte, tags []string) (*RecognizedRecipe, error) {
 	f.gotTags = tags
@@ -28,8 +32,14 @@ func (f *fakeScanner) Recognize(_ context.Context, img []byte, tags []string) (*
 		Ingredients: []Ingredient{{"6", "eggs"}}, Steps: []string{"Cook."}}, nil
 }
 
-func (f *fakeScanner) ReadReceipt(_ context.Context, img []byte, names []string) (*Receipt, error) {
-	f.gotTags = names
+func (f *fakeScanner) ReadReceipt(_ context.Context, img []byte, names, shops []string) (*Receipt, error) {
+	f.gotTags, f.gotShops = names, shops
+	f.receiptsRead++
+	if f.receipt != nil {
+		r := *f.receipt
+		r.Lines = append([]ReceiptLine{}, r.Lines...)
+		return &r, nil
+	}
 	return &Receipt{IsReceipt: true, Shop: "Corner shop", Total: 7.4, Lines: []ReceiptLine{
 		{Text: "OATLY BARISTA 1L", Name: "oat milk", Price: 2.15},
 		{Text: "BIO BANANEN", Name: "bananas", Price: 1.99},

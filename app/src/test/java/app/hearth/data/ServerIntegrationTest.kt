@@ -80,6 +80,22 @@ class ServerIntegrationTest {
         bob.shopping.clearChecked(bob.hid, listId)
         assertEquals(1, alice.shopping.items(alice.hid, listId).first().size)
 
+        // Spending: Bob sees what Alice's receipt came to live, and can put it right.
+        val month = java.time.YearMonth.now().toString()
+        val bobsMonth = SpendingRepository(bob.pb).month(month)
+        assertEquals("", bobsMonth.first().first)
+        val extras = ShoppingExtras(alice.pb, android.content.ContextWrapper(null))
+        val read = Receipt(shop = "Corner shop", total = 12.5, date = "$month-01", currency = "EUR", lines = listOf(ReceiptLine("MILK", "milk", 1.5)))
+        val kept = extras.keepReceipt(read)
+        assertTrue(kept.id.isNotEmpty() && !kept.already)
+        assertTrue(extras.keepReceipt(read).already)
+        assertEquals(12.5, withTimeout(10_000) { bobsMonth.first { it.receipts.isNotEmpty() } }.total, 0.001)
+        SpendingRepository(bob.pb).correct(kept.id, "Kiosk", "$month-02", 2.5)
+        val put = withTimeout(10_000) { bobsMonth.first { it.total == 2.5 } }.receipts.single()
+        assertEquals(listOf("Kiosk", "$month-02", "milk"), listOf(put.shop, put.date, put.lines!!.single().name))
+        SpendingRepository(bob.pb).delete(kept.id)
+        assertTrue(bobsMonth.first().receipts.isEmpty())
+
         // Ran out.
         bob.pantry.flagRanOut(bob.hid, bob.uid, "Eggs")
         alice.pantry.addStaple(alice.hid, "Rice")

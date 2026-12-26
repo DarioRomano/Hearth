@@ -37,8 +37,8 @@ type RecognizedRecipe struct {
 // recognizer is an interface so tests can stand in for Claude or Gemini.
 type recognizer interface {
 	Recognize(ctx context.Context, jpeg []byte, knownTags []string) (*RecognizedRecipe, error)
-	// ReadReceipt reads a receipt; names are what the household calls what it's buying.
-	ReadReceipt(ctx context.Context, jpeg []byte, names []string) (*Receipt, error)
+	// ReadReceipt reads a receipt; names are what the household calls what it's buying, shops where it shops.
+	ReadReceipt(ctx context.Context, jpeg []byte, names, shops []string) (*Receipt, error)
 }
 
 // The services that can read recipe photos.
@@ -192,17 +192,21 @@ type userError string
 
 func (u userError) Error() string { return string(u) }
 
-const maxEdge = 1568
+const (
+	maxEdge        = 1568
+	maxReceiptEdge = 2576 // the most Claude looks at
+	maxPhotoBytes  = 40 << 20
+)
 
 // maxPixels is the largest picture decoded (a 50-megapixel camera's).
 const maxPixels = 50_000_000
 
 // prepareImage decodes an uploaded photo, turns it upright and scales it
-// down to what Claude and Gemini read best, re-encoded as JPEG.
-func prepareImage(r io.Reader) ([]byte, error) {
+// down to at most edge pixels on its long side, re-encoded as JPEG.
+func prepareImage(r io.Reader, edge int) ([]byte, error) {
 	// Look at the size first: a small file can claim a huge picture, and
 	// decoding that would take more memory than a NAS has.
-	data, err := io.ReadAll(io.LimitReader(r, 40<<20))
+	data, err := io.ReadAll(io.LimitReader(r, maxPhotoBytes))
 	if err != nil {
 		return nil, err
 	}
@@ -214,11 +218,11 @@ func prepareImage(r io.Reader) ([]byte, error) {
 		return nil, userError("That file isn't a photo Hearth can read (use JPEG, PNG or WebP).")
 	}
 	b := img.Bounds()
-	if b.Dx() > maxEdge || b.Dy() > maxEdge {
+	if b.Dx() > edge || b.Dy() > edge {
 		if b.Dx() >= b.Dy() {
-			img = imaging.Resize(img, maxEdge, 0, imaging.Lanczos)
+			img = imaging.Resize(img, edge, 0, imaging.Lanczos)
 		} else {
-			img = imaging.Resize(img, 0, maxEdge, imaging.Lanczos)
+			img = imaging.Resize(img, 0, edge, imaging.Lanczos)
 		}
 	}
 	var buf bytes.Buffer
@@ -245,7 +249,7 @@ func scanRecipe(e *core.RequestEvent, scanner recognizer) error {
 		return err
 	}
 	defer f.Close()
-	img, err := prepareImage(f)
+	img, err := prepareImage(f, maxEdge)
 	if err != nil {
 		return respondScanError(e, err)
 	}
@@ -279,6 +283,6 @@ func respondScanError(e *core.RequestEvent, err error) error {
 	if errors.As(err, &u) {
 		return e.Error(http.StatusUnprocessableEntity, string(u), nil)
 	}
-	e.App.Logger().Error("recipe scan failed", "error", err)
-	return e.Error(http.StatusBadGateway, "Couldn't read the recipe right now. Try again.", nil)
+	e.App.Logger().Error("reading a photo failed", "error", err)
+	return e.Error(http.StatusBadGateway, "Couldn't read the photo right now. Try again.", nil)
 }

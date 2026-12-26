@@ -82,6 +82,11 @@ class ScreenshotTest {
         shot("06-ran-out")
         back()
 
+        compose.onNode(hasText("Spending")).performClick()
+        waitFor("Got more expensive")
+        shot("06-spending")
+        back()
+
         tab("Meal plan")
         waitFor("days planned", substring = true)
         shot("06-plan")

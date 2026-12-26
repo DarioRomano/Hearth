@@ -184,7 +184,7 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
         }
         NavHost(nav, startDestination = Tab.Lists.route, modifier = Modifier.fillMaxSize()) {
             composable(Tab.Lists.route) {
-                ListsScreen(onOpenList = { nav.navigate("list/$it") }, onOpenPantry = { nav.navigate("pantry") })
+                ListsScreen(onOpenList = { nav.navigate("list/$it") }, onOpenPantry = { nav.navigate("pantry") }, onOpenSpending = { nav.navigate("spending") })
             }
             composable(
                 "list/{id}?voice={voice}",
@@ -237,6 +237,12 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
             composable(Tab.Plan.route) { PlanScreen(onOpenRecipe = { nav.navigate("recipe/$it") }) }
             // Ran out is one tap from Lists (the sticky note, or the button at the top).
             composable("pantry") { PantryScreen(onBack = { nav.popBackStack() }) }
+            composable(
+                "spending?camera={camera}",
+                arguments = listOf(navArgument("camera") { type = NavType.BoolType; defaultValue = false }),
+            ) { entry ->
+                app.hearth.ui.spending.SpendingScreen(onBack = { nav.popBackStack() }, startCamera = entry.arguments?.getBoolean("camera") == true)
+            }
             composable(Tab.Calendar.route) { app.hearth.ui.calendar.CalendarScreen(onOpenPlan = { nav.switchTab(Tab.Plan.route) }) }
             composable(Tab.Home.route) {
                 app.hearth.ui.home.HomeScreen(
@@ -255,6 +261,8 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
             composable("cats") { CatsScreen(onOpenHousehold = { nav.navigate("household") }) }
             composable("household") { HouseholdScreen(onBack = { nav.popBackStack() }) }
         }
+        // Wherever the photo was taken: how reading it went.
+        app.hearth.ui.spending.ReceiptDialogs()
         if (showPets && onTabRoot) {
             Pets(
                 onPet = { cat -> container.runDetached { container.game.pet(cat) } },

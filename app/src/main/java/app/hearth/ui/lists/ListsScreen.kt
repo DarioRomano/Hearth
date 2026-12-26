@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.ProductionQuantityLimits
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -78,6 +79,9 @@ class ListsViewModel(private val c: AppContainer, private val s: Session) : Hear
     val ranOut: StateFlow<List<PantryItem>> = c.pantry.pantry(s.householdId).map { all -> all.filter { it.outOfStock } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val spending = c.spending.month(java.time.YearMonth.now().toString())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     fun create(name: String, shared: Boolean, onCreated: (String) -> Unit) = launchSafely {
         onCreated(c.shopping.createList(s.householdId, s.uid, name, shared))
     }
@@ -85,11 +89,13 @@ class ListsViewModel(private val c: AppContainer, private val s: Session) : Hear
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ListsScreen(onOpenList: (String) -> Unit, onOpenPantry: () -> Unit) {
+fun ListsScreen(onOpenList: (String) -> Unit, onOpenPantry: () -> Unit, onOpenSpending: () -> Unit) {
     val session = LocalSession.current
     val vm = hearthViewModel { ListsViewModel(it, session) }
     val lists by vm.lists.collectAsStateWithLifecycle()
     val ranOut by vm.ranOut.collectAsStateWithLifecycle()
+    val spending by vm.spending.collectAsStateWithLifecycle()
+    val receipt = app.hearth.ui.spending.rememberReceiptPhoto()
     val snackbar = remember { SnackbarHostState() }
     MessageEffect(vm, snackbar)
     var creating by rememberSaveable { mutableStateOf(false) }
@@ -159,6 +165,30 @@ fun ListsScreen(onOpenList: (String) -> Unit, onOpenPantry: () -> Unit) {
                                 (if (list.shared) "Shared" else "Private") + ", updated ${relativeTime(list.updatedAt)}",
                                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                        }
+                    }
+                }
+                // After the shop: one tap to the camera, and what the month came to.
+                item(key = "spending") {
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .sticker(MaterialTheme.colorScheme.surfaceContainerLowest, offset = 3.dp)
+                            .clickable(onClickLabel = "Open spending", onClick = onOpenSpending)
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Spending", style = MaterialTheme.typography.titleMedium)
+                            val s = spending
+                            Text(
+                                if (s == null || s.first.isEmpty()) "Photograph the receipt after shopping"
+                                else "${app.hearth.ui.spending.money(s.total, s.currency)} in ${app.hearth.ui.spending.monthName(s.month)}",
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        androidx.compose.material3.FilledIconButton(onClick = receipt.camera) {
+                            Icon(Icons.Outlined.PhotoCamera, "Photograph a receipt")
                         }
                     }
                 }

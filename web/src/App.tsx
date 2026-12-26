@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BASE } from './lib/base';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, useLocation } from 'react-router';
-import { BookOpen, CalendarDays, Cat as CatIcon, Ellipsis, House, ListChecks, NotebookPen, PackageOpen, Users, Utensils } from 'lucide-react';
+import { BookOpen, CalendarDays, Cat as CatIcon, Ellipsis, House, ListChecks, NotebookPen, PackageOpen, ReceiptText, Users, Utensils } from 'lucide-react';
 import { HearthIcon, Strawberry } from './doodles';
 import { Pets } from './pets';
 import { petCat, useGame } from './lib/game';
@@ -21,6 +21,7 @@ import { ScanPage } from './pages/Scan';
 import { RanOutPage } from './pages/RanOut';
 import { NotesPage, NotePage } from './pages/Notes';
 import { HouseholdPage } from './pages/Household';
+import { SpendingPage } from './pages/Spending';
 import { PlanPage } from './pages/Plan';
 import { CalendarPage } from './pages/Calendar';
 import { HomePage, useHasHome } from './pages/Home';
@@ -61,6 +62,7 @@ function Shell() {
     { to: '/plan', label: 'Meal plan', icon: Utensils, color: 'leaf', tab: true },
     { to: '/calendar', label: 'Calendar', icon: CalendarDays, color: 'lilac', tab: true },
     { to: '/ran-out', label: 'Ran out', icon: PackageOpen, color: 'orange', count: ranOut, counts: 'ran out' },
+    { to: '/spending', label: 'Spending', icon: ReceiptText, color: 'leaf' },
     { to: '/notes', label: 'Notes', icon: NotebookPen, color: 'radish' },
     ...(hasHome ? [{ to: '/home', label: 'Home', icon: House, color: 'butter' }] : []),
     { to: '/cats', label: 'Haku & Milo', icon: CatIcon, color: 'peach' },
@@ -140,6 +142,7 @@ const router = createBrowserRouter([
       { path: 'calendar', element: <CalendarPage /> },
       { path: 'home', element: <HomePage /> },
       { path: 'ran-out', element: <RanOutPage /> },
+      { path: 'spending', element: <SpendingPage /> },
       { path: 'notes', element: <NotesPage /> },
       { path: 'notes/:id', element: <NotePage /> },
       { path: 'household', element: <HouseholdPage /> },
