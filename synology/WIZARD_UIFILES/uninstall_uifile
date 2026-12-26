@@ -4,7 +4,7 @@
         "items": [
             {
                 "type": "textfield",
-                "desc": "Uninstalling removes Hearth together with all its lists, recipes, notes and photos. To keep them, first make a backup on Hearth's admin page (http://<your NAS>:8090/_/, Settings, Backups) and download it. Upgrading to a new version keeps your data.",
+                "desc": "Uninstalling removes Hearth together with all its lists, recipes, notes and photos. The nightly backups stay: they are in the shared folder 'hearth', under Backups, unless you chose another folder. To save today's changes too, first open Hearth, Household, and choose Back up now. Upgrading to a new version keeps your data.",
                 "subitems": []
             }
         ]

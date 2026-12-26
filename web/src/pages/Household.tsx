@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { SERVER_URL } from '../lib/base';
-import { Copy, RefreshCw } from 'lucide-react';
-import { hearth, pb, type Household, type User } from '../lib/pb';
+import { Copy, RefreshCw, TriangleAlert } from 'lucide-react';
+import { hearth, pb, relativeTime, type Household, type User } from '../lib/pb';
 import { useRecord, useRecords, useUser } from '../lib/hooks';
 import { useServerConfig } from '../App';
 import { copyText, useAction } from '../ui';
 import { THEMES, applyTheme, chooseDark, darkChoice, type Dark } from '../theme';
 import { useGame } from '../lib/game';
 import { magnet } from '../doodles';
+import { useBackups } from '../lib/backups';
+import { fileSize } from '../lib/size';
 
 export function HouseholdPage() {
   const user = useUser()!;
@@ -102,6 +104,8 @@ export function HouseholdPage() {
 
         <TVSection />
 
+        <BackupSection />
+
         <section className="sheet stack">
           <h2>Recipe scanning</h2>
           {config?.scanEnabled
@@ -120,6 +124,36 @@ export function HouseholdPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** The nightly backups, for the household the NAS belongs to. */
+function BackupSection() {
+  const act = useAction();
+  const { backups: b, reload } = useBackups();
+  if (!b?.mine) return null;
+  return (
+    <section className="sheet stack" id="backups">
+      <h2>Backups</h2>
+      {!b.on ? (
+        <p>Off. To have everything copied to a folder on the NAS every night, set <code>backup_folder</code> on the admin page (<code>/_/</code>, Collections, settings).</p>
+      ) : (
+        <>
+          {b.error && <p className="backup-warning" role="status"><TriangleAlert size={18} aria-hidden /><span><b>The last backup failed.</b> {b.error}</span></p>}
+          <p>{b.last
+            ? <>{b.error ? 'Last good backup' : 'Last backup'}: <strong>{relativeTime(b.last)}</strong> ({fileSize(b.size)}).</>
+            : 'No backup yet. The first one is made within a few minutes.'}</p>
+          <p className="small muted" style={{ overflowWrap: 'anywhere' }}>
+            Every night at 03:00, everything in Hearth is copied to <code>{b.folder}</code> on the NAS. The last 7 nights are kept, and one a week for about a month.
+          </p>
+          <div className="row">
+            <button className="btn quiet" disabled={b.running} onClick={() => act(async () => { await hearth('/backups/now'); reload(); })}>
+              {b.running ? 'Backing up…' : 'Back up now'}
+            </button>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 

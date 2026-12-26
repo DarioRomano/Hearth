@@ -76,10 +76,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 class HomeViewModel(private val c: AppContainer) : HearthViewModel() {
     // Asked again every few seconds while the screen is open (and not otherwise).
     val home: StateFlow<HomeState?> = c.home.home().stateIn(viewModelScope, SharingStarted.WhileSubscribed(2_000), null)
+    /** Why the last nightly backup failed; null when all is well, or another household looks after the NAS. */
+    val backupError = MutableStateFlow<String?>(null)
+    /** Quietly: without a connection the rest of the screen says so. */
+    fun checkBackups() { viewModelScope.launch { runCatching { backupError.value = c.backups.status().error } } }
     val busy = MutableStateFlow<String?>(null)
     val available = MutableStateFlow<List<Device>?>(null)
 
@@ -112,6 +117,8 @@ fun HomeScreen(onNotes: () -> Unit, onCats: () -> Unit, onHousehold: () -> Unit)
     val vm = hearthViewModel { HomeViewModel(it) }
     val home by vm.home.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
+    val backupError by vm.backupError.collectAsStateWithLifecycle()
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { vm.checkBackups(); onPauseOrDispose { } }
     val snackbar = remember { SnackbarHostState() }
     MessageEffect(vm, snackbar)
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -129,6 +136,14 @@ fun HomeScreen(onNotes: () -> Unit, onCats: () -> Unit, onHousehold: () -> Unit)
                     HubButton(Icons.Outlined.Pets, "Haku & Milo", onCats, Modifier.weight(1f))
                     HubButton(Icons.Outlined.Group, "Household", onHousehold, Modifier.weight(1f))
                 }
+            }
+            if (backupError != null) item {
+                Text(
+                    "The last backup failed. Tap to see why.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.fillMaxWidth().sticker(MaterialTheme.colorScheme.surfaceContainerLowest, offset = 3.dp)
+                        .clickable(onClickLabel = "Open Household", onClick = onHousehold).padding(14.dp),
+                )
             }
             if (h?.enabled == true) {
                 item {

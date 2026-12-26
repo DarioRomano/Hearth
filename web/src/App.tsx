@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { BASE } from './lib/base';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, useLocation } from 'react-router';
-import { BookOpen, CalendarDays, Cat as CatIcon, Ellipsis, House, ListChecks, NotebookPen, PackageOpen, Users, Utensils } from 'lucide-react';
+import { BookOpen, CalendarDays, Cat as CatIcon, Ellipsis, House, ListChecks, NotebookPen, PackageOpen, TriangleAlert, Users, Utensils } from 'lucide-react';
 import { HearthIcon, Strawberry } from './doodles';
 import { Pets } from './pets';
 import { petCat, useGame } from './lib/game';
+import { useBackups } from './lib/backups';
 import { applyTheme } from './theme';
 import { CatsPage } from './pages/Cats';
 import { pb, type Household, type PantryItem, type ServerConfig } from './lib/pb';
@@ -48,6 +49,7 @@ function Shell() {
   const { game } = useGame();
   const toys = new Set((game?.toys ?? []).filter((t) => t.unlocked).map((t) => t.id));
   const hasHome = useHasHome();
+  const { backups } = useBackups();
   const [more, setMore] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => applyTheme(user.theme), [user.theme]);
@@ -103,6 +105,11 @@ function Shell() {
         </div>
       </Dialog>
       <main className="main">
+        {backups?.error && !pathname.startsWith('/household') && (
+          <p className="sheet small backup-warning" role="status">
+            <TriangleAlert size={18} aria-hidden /><span><b>The last backup failed.</b> <NavLink to="/household">See why</NavLink></span>
+          </p>
+        )}
         <Outlet />
       </main>
       <Pets hidden={!!user.hide_pets} toys={toys} wardrobe={game?.wardrobe} onPet={(cat) => { petCat(cat).catch(() => {}); }} />

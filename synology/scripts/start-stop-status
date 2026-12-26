@@ -16,6 +16,8 @@ case "$1" in
         if [ -f "$ENVFILE" ]; then
             set -a; . "$ENVFILE"; set +a
         fi
+        # The nightly backups go in its Backups folder (server/hearth/backups.go).
+        HEARTH_SHARE="$(shared_folder)"; export HEARTH_SHARE
         cd "$PKGVAR" || exit 1
         nohup "$BIN" serve --http="0.0.0.0:$PORT" --dir="$DATA" >> "$LOGFILE" 2>&1 &
         echo $! > "$PIDFILE"

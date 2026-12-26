@@ -965,3 +965,8 @@ button.device-main:active { transform: translate(2px, 2px); box-shadow: 1px 1px 
   [data-theme='fridge'] .page-head { gap: 4px; }
   [data-theme='fridge'] .page-head .btn { padding-inline: 10px; }
 }
+
+/* The nightly backup failed: on every page for the household that looks after the NAS. */
+.backup-warning { display: flex; gap: 10px; align-items: flex-start; }
+.backup-warning svg { flex: none; margin-top: 2px; color: var(--tomato); }
+.main > .backup-warning { margin-bottom: 18px; }
