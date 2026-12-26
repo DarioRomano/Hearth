@@ -608,6 +608,21 @@ img.cat { display: block; }
 .dot.treat { background: var(--radish); }
 .level { display: inline-flex; align-items: center; gap: 5px; font-size: 0.8rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
 
+/* What the household thought of a recipe, and its notes for next time. */
+.favourite-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.favourites-tag { display: inline-flex; align-items: center; gap: 5px; }
+.memory-line { flex-wrap: wrap; margin-bottom: 12px; }
+.memory-line .vote { min-height: 36px; padding: 4px 13px; }
+.cooking-notes { max-width: 68ch; margin-bottom: 26px; }
+.cooking-notes h2 { font-size: 1.1rem; margin-bottom: 8px; }
+.cooking-notes ul { list-style: none; padding: 0; margin: 0 0 6px; display: grid; gap: 8px; }
+.cooking-notes li { display: flex; align-items: flex-start; gap: 6px; background: var(--butter-soft); border-radius: var(--radius-s); padding: 10px 8px 10px 14px; }
+.cooking-notes li .btn.bare { padding: 6px; }
+.note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cook-notes { background: var(--butter-soft); border-radius: var(--radius-m); padding: 14px 18px; font-size: 1.15rem; margin-bottom: 18px; }
+.cook-notes h3 { font-size: 1rem; margin: 0 0 4px; }
+.cook-notes ul { margin: 0; padding-left: 1.1em; overflow-wrap: anywhere; }
+
 .balance { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 22px; }
 .balance-days { display: flex; gap: 5px; }
 .balance-day {

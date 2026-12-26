@@ -425,7 +425,7 @@ private fun Ideas(p: Plan, open: List<PlanDay>, add: (String, Alternative) -> Un
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text("Ideas for open days", style = MaterialTheme.typography.titleLarge)
-        Text("Everyday meals first, and the ones you haven't had for longest.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("A few favourites you haven't had lately, then everyday meals, longest ago first.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             open.forEach { d -> FilterChip(selected = d.date == target, onClick = { target = d.date }, label = { Text(dayName(d.date)) }) }
         }
@@ -436,6 +436,7 @@ private fun Ideas(p: Plan, open: List<PlanDay>, add: (String, Alternative) -> Un
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(i.title, fontWeight = FontWeight.Bold)
+                    if (i.favourite) app.hearth.ui.recipes.FavouriteLabel()
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         LevelLabel(i.level)
                         Text(i.why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)

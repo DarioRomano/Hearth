@@ -235,4 +235,35 @@ class ServerIntegrationTest {
         plans.setHealth(salmon, "treat")
         assertEquals("treat", plans.health().first()[salmon]?.level)
     }
+
+    /** Cooking a dish is remembered, with a thumb and a note, and the other person sees it. */
+    @Test
+    fun recipeMemoryRoundTrip() = runBlocking {
+        assumeTrue("HEARTH_TEST_URL not set", url.isNotBlank())
+        val tag = System.nanoTime().toString(36)
+        val alice = Person(url)
+        val bob = Person(url)
+        alice.auth.register(url, "Alice", "alice-m$tag@example.com", "password123")
+        bob.auth.register(url, "Bob", "bob-m$tag@example.com", "password123")
+        alice.households.create("Cooks")
+        bob.households.join(alice.households.household(alice.hid).first()!!.inviteCode)
+        val hers = MemoryRepository(alice.pb)
+        val his = MemoryRepository(bob.pb)
+        val soup = alice.recipes.save(alice.hid, alice.uid, Recipe(title = "Soup", ingredients = listOf(Ingredient("2", "onions"))))
+
+        assertTrue(his.all().first().isEmpty())
+        assertEquals(15, hers.cooked(soup))
+        assertNull(hers.cooked(soup, verdict = "up", note = "less salt"))
+        withTimeout(10_000) { his.all().first { it[soup]?.favourite == true } }
+        assertEquals(1, his.all().first()[soup]!!.times)
+        val entry = his.cookings(soup).first().single()
+        assertEquals("less salt" to alice.uid, entry.note to entry.user)
+        his.rate(soup, "down")
+        assertEquals("down", hers.all().first()[soup]!!.verdictOf(bob.uid))
+        assertFalse(hers.all().first()[soup]!!.favourite)
+        hers.setNote(entry.id, "no salt")
+        assertEquals("no salt", his.cookings(soup).first().single().note)
+        his.forget(entry.id)
+        assertTrue(hers.cookings(soup).first().isEmpty())
+    }
 }

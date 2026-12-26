@@ -50,3 +50,14 @@ export function storeTimed(day: string, time: string): string {
   return new Date(y, m - 1, d, hh, mm).toISOString().replace('T', ' ');
 }
 
+/** How long ago a day was: "yesterday", "3 weeks ago". The server says it the same way. */
+export function agoInWords(day: string, now = new Date()): string {
+  const days = Math.round((fromKey(dayKey(now)).getTime() - fromKey(day).getTime()) / 86400000);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 14) return `${days} days ago`;
+  if (days < 60) return `${Math.floor(days / 7)} weeks ago`;
+  if (days < 365) return `${Math.floor(days / 30)} months ago`;
+  if (days < 730) return 'over a year ago';
+  return `${Math.floor(days / 365)} years ago`;
+}

@@ -39,7 +39,14 @@ function ring() {
  * Cooking: one step at a time in large type, the screen kept on, and the
  * times in a step ("simmer for 20 minutes") one tap from a timer.
  */
-export function CookMode({ recipe, factor, onClose }: { recipe: Recipe; factor: number; onClose: () => void }) {
+export function CookMode({ recipe, factor, notes, onClose, onDone }: {
+  recipe: Recipe; factor: number;
+  /** What people noted the last times, shown before the first step. */
+  notes: string[];
+  onClose: () => void;
+  /** The last step is done, rather than cooking stopped halfway. */
+  onDone: () => void;
+}) {
   const steps = recipe.steps?.filter((s) => s.trim()) ?? [];
   const ingredients: Ingredient[] = (recipe.ingredients ?? []).map((i) => ({ ...i, quantity: scaleQuantity(i.quantity, factor) }));
   // -1: what you need; then the steps.
@@ -108,6 +115,12 @@ export function CookMode({ recipe, factor, onClose }: { recipe: Recipe; factor: 
         <button className="btn bare" onClick={onClose} aria-label="Stop cooking"><X size={26} /></button>
       </div>
       <div className="cook-step">
+        {at === (ingredients.length ? -1 : 0) && notes.length > 0 && (
+          <div className="cook-notes">
+            <h3>From last time</h3>
+            <ul>{notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+          </div>
+        )}
         {step === null ? (
           <ul className="stack" style={{ fontSize: '1.3rem', listStyle: 'none', padding: 0 }}>
             {ingredients.map((i, n) => <li key={n}><b>{i.quantity}</b> {i.name}</li>)}
@@ -140,7 +153,7 @@ export function CookMode({ recipe, factor, onClose }: { recipe: Recipe; factor: 
         <button className="btn quiet" onClick={() => go(-1)} disabled={at <= (ingredients.length ? -1 : 0)}><ChevronLeft size={20} />Back</button>
         {at < steps.length - 1
           ? <button className="btn" onClick={() => go(1)}>Next<ChevronRight size={20} /></button>
-          : <button className="btn" onClick={onClose}>Done</button>}
+          : <button className="btn" onClick={onDone}>Done</button>}
       </div>
     </div>
   );

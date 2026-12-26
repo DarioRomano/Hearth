@@ -93,8 +93,12 @@ class RecipesViewModel(private val c: AppContainer, s: Session) : HearthViewMode
 
     val tags: StateFlow<List<String>> = all.map { RecipeSearch.allTags(it.orEmpty()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-    val results: StateFlow<List<Recipe>?> = combine(all, query, selectedTags) { recipes, q, t ->
-        recipes?.let { RecipeSearch.filter(it, q, t) }
+    /** Thumbs and when each was last cooked, by recipe id. */
+    val memory: StateFlow<Map<String, app.hearth.data.Memory>> = c.memory.all()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+    val onlyFavourites = MutableStateFlow(false)
+    val results: StateFlow<List<Recipe>?> = combine(all, query, selectedTags, onlyFavourites, memory) { recipes, q, t, fav, m ->
+        recipes?.let { RecipeSearch.filter(it, q, t) }?.filter { !fav || m[it.id]?.favourite == true }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val hasRecipes: StateFlow<Boolean?> = all.map { it?.isNotEmpty() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -142,6 +146,9 @@ fun RecipesScreen(onOpen: (String) -> Unit, onWrite: () -> Unit, onScan: () -> U
     val selected by vm.selectedTags.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
     val hasRecipes by vm.hasRecipes.collectAsStateWithLifecycle()
+    val memory by vm.memory.collectAsStateWithLifecycle()
+    val onlyFavourites by vm.onlyFavourites.collectAsStateWithLifecycle()
+    val anyFavourites = onlyFavourites || memory.values.any { it.favourite }
 
     val waiting by vm.waiting.collectAsStateWithLifecycle()
     val snackbar = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
@@ -203,12 +210,15 @@ fun RecipesScreen(onOpen: (String) -> Unit, onWrite: () -> Unit, onScan: () -> U
                 )
             }
             if (waiting.isNotEmpty()) item { SentToYou(waiting, vm::keep, vm::turnDown) }
-            if (tags.isNotEmpty()) {
+            if (tags.isNotEmpty() || anyFavourites) {
                 item {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        if (anyFavourites) item {
+                            MagnetChip("Favourites", selected = onlyFavourites, onClick = { vm.onlyFavourites.value = !onlyFavourites })
+                        }
                         items(tags) { tag ->
                             MagnetChip(tag, selected = tag in selected, onClick = { vm.toggleTag(tag) })
                         }
@@ -254,6 +264,15 @@ fun RecipesScreen(onOpen: (String) -> Unit, onWrite: () -> Unit, onScan: () -> U
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        memory[recipe.id]?.let { m ->
+                            if (m.favourite) FavouriteLabel()
+                            if (m.last.isNotEmpty()) {
+                                Text(
+                                    "Last made ${app.hearth.data.MemoryRepository.agoInWords(m.last)}",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                         if (recipe.tags.isNotEmpty()) {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 recipe.tags.take(3).forEach { tag -> MagnetChip(tag, onClick = { vm.toggleTag(tag) }) }

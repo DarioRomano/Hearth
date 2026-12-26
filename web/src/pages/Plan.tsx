@@ -10,6 +10,7 @@ import {
 import { magnet } from '../doodles';
 import { Dialog, useAction, useToast } from '../ui';
 import { cheer } from '../pets';
+import { FavouriteBadge } from './RecipeMemory';
 
 const WEEKDAY = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
 const DAYMONTH = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
@@ -275,7 +276,7 @@ function Ideas({ plan, done }: { plan: Plan; done: () => void }) {
           </select>
         </label>
       </div>
-      <p className="small muted">Everyday meals first, and the ones you haven't had for longest.</p>
+      <p className="small muted">A few favourites you haven't had lately, then everyday meals, longest ago first.</p>
       <ul className="idea-list">
         {plan.ideas.map((i) => (
           <li key={i.recipe}>
@@ -284,7 +285,7 @@ function Ideas({ plan, done }: { plan: Plan; done: () => void }) {
               done();
             }, `${i.title} suggested for ${WEEKDAY.format(parseDay(target))}`)}>
               <span className={`dot ${i.level}`} />
-              <span><strong>{i.title}</strong><span className="small muted"> {i.why}</span></span>
+              <span><strong>{i.title}</strong> {i.favourite && <FavouriteBadge />}<span className="small muted"> {i.why}</span></span>
               <Plus size={16} aria-hidden />
             </button>
           </li>

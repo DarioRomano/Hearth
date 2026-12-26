@@ -73,6 +73,11 @@ stays at home.
   **Serves − / +** scales every quantity.
 - **Cooking mode.** One step at a time in large type, the screen kept on, and
   the times in a step ("simmer for 20 minutes") one tap from a timer that rings.
+- **How was it?** After "I cooked this", or the last step of cooking mode, give
+  the dish a thumb up or down and leave a note for next time ("less salt").
+  Everyone has their own thumb. The recipe shows when it was last made and the
+  notes, and cooking mode shows them again before you start. **Favourites**
+  (more thumbs up than down) have a filter in the recipe book.
 - **Recipe from a link.** Paste the address of a recipe page and Hearth reads
   the recipe most sites carry for search engines, with its picture, into the
   editor. No AI, no cost. The server never fetches addresses on your home
@@ -111,8 +116,9 @@ recipe's rating yourself on its page. A strip at the top of the plan shows how
 the week adds up, and when it leans heavy (two or more treats, red meat three
 times, mostly heavier meals, no fish or beans at all), a note says so, with
 tips to make the dish lighter and lighter recipes from your own book to swap
-in with one tap. Ideas for the open days suggest everyday meals you haven't had
-for a while. Picking dinners counts for the game, and two quests are about
+in with one tap. Ideas for the open days start with a few favourites you
+haven't had in the last two weeks, then everyday meals you haven't had for a
+while; dishes with more thumbs down than up aren't suggested. Picking dinners counts for the game, and two quests are about
 planning together.
 
 **Paw points** reward healthy planning, and the cats spend them. Everyone in
@@ -497,6 +503,8 @@ pantry       household, name, key, out_of_stock, flagged_by, flagged_at   (key: 
 settings     anthropic_api_key, gemini_api_key, scan_with, signup_closed   (one record; admin only)
 meals        household, day, recipe, title, note, added_by, picked   (picking goes through /api/hearth/plan/pick)
 meal_votes   household, meal, user   (one per person and meal)
+recipe_ratings  household, recipe, user, verdict   (one thumb per person; through /api/hearth/recipes/{id}/rate)
+cookings     household, recipe, user, day, note   (made through /api/hearth/recipes/{id}/cooked)
 recipes      + health   (the household's own rating; empty: worked out)
 activity     + paws   (paw points earned)
 purchases    household, item, user, price   (bought through /api/hearth/shop/buy)

@@ -21,7 +21,7 @@ import java.time.temporal.TemporalAdjusters
  * makes the changes: suggesting, voting, picking).
  */
 class PlanRepository(private val pb: PocketBase) {
-    fun plan(from: LocalDate): Flow<Plan?> = pb.observe("meals", "meal_votes", "recipes") {
+    fun plan(from: LocalDate): Flow<Plan?> = pb.observe("meals", "meal_votes", "recipes", "cookings", "recipe_ratings") {
         pb.send("GET", "api/hearth/plan", query = mapOf("from" to from.toString()))
             ?.let { pb.json.decodeFromJsonElement(Plan.serializer(), it) }
     }
@@ -104,7 +104,11 @@ data class PlanDay(
 }
 
 @Serializable
-data class Alternative(val recipe: String, val title: String, val level: String, val why: String = "")
+data class Alternative(
+    val recipe: String, val title: String, val level: String, val why: String = "",
+    /** The household gave it a thumbs up. */
+    val favourite: Boolean = false,
+)
 
 @Serializable
 data class Hint(

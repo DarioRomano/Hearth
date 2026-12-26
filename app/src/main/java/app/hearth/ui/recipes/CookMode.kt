@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -39,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -48,6 +50,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.hearth.data.Cooking
 import app.hearth.data.model.Recipe
+import app.hearth.ui.common.Magnet
 import kotlinx.coroutines.delay
 
 private class Timer(val id: Int, val label: String, val endsAt: Long) {
@@ -60,7 +63,14 @@ private class Timer(val id: Int, val label: String, val endsAt: Long) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CookMode(recipe: Recipe, factor: Double, onClose: () -> Unit) {
+fun CookMode(
+    recipe: Recipe, factor: Double,
+    /** What people noted the last times, shown before the first step. */
+    notes: List<String>,
+    onClose: () -> Unit,
+    /** The last step is done, rather than cooking stopped halfway. */
+    onDone: () -> Unit,
+) {
     val steps = recipe.steps.filter { it.isNotBlank() }
     val ingredients = recipe.ingredients.map { it.copy(quantity = Cooking.scaleQuantity(it.quantity, factor)) }
     val first = if (ingredients.isNotEmpty()) -1 else 0
@@ -105,6 +115,15 @@ fun CookMode(recipe: Recipe, factor: Double, onClose: () -> Unit) {
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             ) {
+                if (at == first && notes.isNotEmpty()) {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Magnet.Butter.soft).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text("From last time", style = MaterialTheme.typography.titleMedium, color = app.hearth.ui.theme.Ink)
+                        notes.forEach { Text("• $it", fontSize = 18.sp, color = app.hearth.ui.theme.Ink) }
+                    }
+                }
                 if (at < 0) {
                     ingredients.forEach {
                         Text(listOf(it.quantity, it.name).filter { s -> s.isNotBlank() }.joinToString(" "), fontSize = 22.sp)
@@ -146,7 +165,7 @@ fun CookMode(recipe: Recipe, factor: Double, onClose: () -> Unit) {
                 OutlinedButton(onClick = { at = (at - 1).coerceAtLeast(first) }, enabled = at > first) { Text("Back") }
                 Spacer(Modifier.weight(1f))
                 if (at < steps.size - 1) Button(onClick = { at += 1 }) { Text("Next") }
-                else Button(onClick = onClose) { Text("Done") }
+                else Button(onClick = onDone) { Text("Done") }
             }
         }
     }
