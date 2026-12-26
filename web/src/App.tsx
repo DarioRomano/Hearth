@@ -1,25 +1,29 @@
 import { useEffect, useState } from 'react';
 import { BASE } from './lib/base';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, useLocation } from 'react-router';
-import { BookOpen, CalendarDays, Cat as CatIcon, Ellipsis, House, ListChecks, NotebookPen, PackageOpen, Users, Utensils } from 'lucide-react';
+import { BookOpen, CalendarDays, Cat as CatIcon, Ellipsis, House, ListChecks, NotebookPen, PackageOpen, ReceiptText, TriangleAlert, Users, Utensils } from 'lucide-react';
 import { HearthIcon, Strawberry } from './doodles';
 import { Pets } from './pets';
 import { petCat, useGame } from './lib/game';
+import { useBackups } from './lib/backups';
 import { applyTheme } from './theme';
 import { CatsPage } from './pages/Cats';
 import { pb, type Household, type PantryItem, type ServerConfig } from './lib/pb';
 import { useRecord, useRecords, useUser } from './lib/hooks';
+import { useSentRecipes } from './lib/friends';
 import { Dialog, ToastProvider } from './ui';
 import { AuthPage } from './pages/Auth';
 import { SetupPage } from './pages/Setup';
 import { ListsPage } from './pages/Lists';
 import { RecipesPage } from './pages/Recipes';
 import { RecipePage } from './pages/Recipe';
-import { RecipeEditorPage } from './pages/RecipeEditor';
+import { DraftEditorPage, RecipeEditorPage } from './pages/RecipeEditor';
 import { ScanPage } from './pages/Scan';
+import { DraftsPage } from './pages/Drafts';
 import { RanOutPage } from './pages/RanOut';
 import { NotesPage, NotePage } from './pages/Notes';
 import { HouseholdPage } from './pages/Household';
+import { SpendingPage } from './pages/Spending';
 import { PlanPage } from './pages/Plan';
 import { CalendarPage } from './pages/Calendar';
 import { HomePage, useHasHome } from './pages/Home';
@@ -45,20 +49,23 @@ function Shell() {
   const household = useRecord<Household>('households', user.household);
   const { records: pantry } = useRecords<PantryItem>('pantry', `household = "${user.household}" && out_of_stock = true`, 'name');
   const ranOut = pantry?.length ?? 0;
+  const sent = useSentRecipes()?.length ?? 0;
   const { game } = useGame();
   const toys = new Set((game?.toys ?? []).filter((t) => t.unlocked).map((t) => t.id));
   const hasHome = useHasHome();
+  const { backups } = useBackups();
   const [more, setMore] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => applyTheme(user.theme), [user.theme]);
 
   // On a phone the first four are tabs at the bottom, as in the Android app; the rest are under More.
-  const links: { to: string; label: string; icon: typeof House; color: string; count?: number; tab?: boolean }[] = [
+  const links: { to: string; label: string; icon: typeof House; color: string; count?: number; counts?: string; tab?: boolean }[] = [
     { to: '/lists', label: 'Lists', icon: ListChecks, color: 'butter', tab: true },
-    { to: '/recipes', label: 'Recipes', icon: BookOpen, color: 'tomato', tab: true },
+    { to: '/recipes', label: 'Recipes', icon: BookOpen, color: 'tomato', count: sent, counts: 'sent to you', tab: true },
     { to: '/plan', label: 'Meal plan', icon: Utensils, color: 'leaf', tab: true },
     { to: '/calendar', label: 'Calendar', icon: CalendarDays, color: 'lilac', tab: true },
-    { to: '/ran-out', label: 'Ran out', icon: PackageOpen, color: 'orange', count: ranOut },
+    { to: '/ran-out', label: 'Ran out', icon: PackageOpen, color: 'orange', count: ranOut, counts: 'ran out' },
+    { to: '/spending', label: 'Spending', icon: ReceiptText, color: 'leaf' },
     { to: '/notes', label: 'Notes', icon: NotebookPen, color: 'radish' },
     ...(hasHome ? [{ to: '/home', label: 'Home', icon: House, color: 'butter' }] : []),
     { to: '/cats', label: 'Haku & Milo', icon: CatIcon, color: 'peach' },
@@ -75,11 +82,11 @@ function Shell() {
             <div className="house">{household?.name ?? ''}</div>
           </div>
         </div>
-        {links.map(({ to, label, icon: Icon, color, count, tab }) => (
+        {links.map(({ to, label, icon: Icon, color, count, counts, tab }) => (
           <NavLink key={to} to={to} className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '') + (tab ? '' : ' not-tab')}>
             <span className={`chip ${color}`}><Icon size={18} aria-hidden /></span>
             {label}
-            {!!count && <span className="nav-count" aria-label={`${count} ran out`}>{count}</span>}
+            {!!count && <span className="nav-count" aria-label={`${count} ${counts}`}>{count}</span>}
           </NavLink>
         ))}
         <button className={'nav-link more-tab' + (underMore ? ' active' : '')} aria-haspopup="dialog" onClick={() => setMore(true)}>
@@ -92,10 +99,10 @@ function Shell() {
         <div className="stack">
           <h2>{household?.name ?? 'More'}</h2>
           <div className="more-links">
-            {links.filter((l) => !l.tab).map(({ to, label, icon: Icon, count }) => (
+            {links.filter((l) => !l.tab).map(({ to, label, icon: Icon, count, counts }) => (
               <NavLink key={to} to={to} className="btn quiet" onClick={() => setMore(false)}>
                 <Icon size={18} aria-hidden /><span className="grow">{label}</span>
-                {!!count && <span className="nav-count" aria-label={`${count} ran out`}>{count}</span>}
+                {!!count && <span className="nav-count" aria-label={`${count} ${counts}`}>{count}</span>}
               </NavLink>
             ))}
           </div>
@@ -103,6 +110,11 @@ function Shell() {
         </div>
       </Dialog>
       <main className="main">
+        {backups?.error && !pathname.startsWith('/household') && (
+          <p className="sheet small backup-warning" role="status">
+            <TriangleAlert size={18} aria-hidden /><span><b>The last backup failed.</b> <NavLink to="/household">See why</NavLink></span>
+          </p>
+        )}
         <Outlet />
       </main>
       <Pets hidden={!!user.hide_pets} toys={toys} wardrobe={game?.wardrobe} onPet={(cat) => { petCat(cat).catch(() => {}); }} />
@@ -132,12 +144,15 @@ const router = createBrowserRouter([
       { path: 'recipes', element: <RecipesPage /> },
       { path: 'recipes/new', element: <RecipeEditorPage /> },
       { path: 'recipes/scan', element: <ScanPage /> },
+      { path: 'recipes/drafts', element: <DraftsPage /> },
+      { path: 'recipes/drafts/:id', element: <DraftEditorPage /> },
       { path: 'recipes/:id', element: <RecipePage /> },
       { path: 'recipes/:id/edit', element: <RecipeEditorPage /> },
       { path: 'plan', element: <PlanPage /> },
       { path: 'calendar', element: <CalendarPage /> },
       { path: 'home', element: <HomePage /> },
       { path: 'ran-out', element: <RanOutPage /> },
+      { path: 'spending', element: <SpendingPage /> },
       { path: 'notes', element: <NotesPage /> },
       { path: 'notes/:id', element: <NotePage /> },
       { path: 'household', element: <HouseholdPage /> },

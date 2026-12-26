@@ -26,6 +26,8 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -67,6 +69,7 @@ import app.hearth.ui.notes.NoteEditorScreen
 import app.hearth.ui.notes.NotesScreen
 import app.hearth.ui.pantry.PantryScreen
 import app.hearth.ui.plan.PlanScreen
+import app.hearth.ui.recipes.DraftsScreen
 import app.hearth.ui.recipes.RecipeDetailScreen
 import app.hearth.ui.recipes.RecipeEditorScreen
 import app.hearth.ui.recipes.RecipesScreen
@@ -131,6 +134,7 @@ private val UNDER_HOME = setOf("notes", "cats")
 private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
     val container = (androidx.compose.ui.platform.LocalContext.current.applicationContext as HearthApp).container
     val game by remember { container.game.game() }.collectAsStateWithLifecycle(null)
+    val waiting by remember(session.householdId) { container.friends.waiting(session.householdId) }.collectAsStateWithLifecycle(emptyList())
     val toys = game?.toys?.filter { it.unlocked }?.map { it.id }?.toSet().orEmpty()
     // A fresh navigation graph per household, so leaving one never shows another's screens.
     val nav = androidx.compose.runtime.key(session.householdId) { rememberNavController() }
@@ -151,7 +155,14 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
                                 if (tab == Tab.Home && destination?.route in UNDER_HOME) nav.popBackStack(Tab.Home.route, inclusive = false)
                                 else nav.switchTab(tab.route)
                             },
-                            icon = { Icon(tab.icon, null) },
+                            icon = {
+                                // Recipes another household sent, waiting to be looked at.
+                                if (tab == Tab.Recipes && waiting.isNotEmpty()) {
+                                    BadgedBox(badge = { Badge { Text("${waiting.size}") } }) { Icon(tab.icon, null) }
+                                } else {
+                                    Icon(tab.icon, null)
+                                }
+                            },
                             label = { Text(tab.label) },
                         )
                     }
@@ -174,7 +185,7 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
         }
         NavHost(nav, startDestination = Tab.Lists.route, modifier = Modifier.fillMaxSize()) {
             composable(Tab.Lists.route) {
-                ListsScreen(onOpenList = { nav.navigate("list/$it") }, onOpenPantry = { nav.navigate("pantry") })
+                ListsScreen(onOpenList = { nav.navigate("list/$it") }, onOpenPantry = { nav.navigate("pantry") }, onOpenSpending = { nav.navigate("spending") })
             }
             composable(
                 "list/{id}?voice={voice}",
@@ -191,6 +202,21 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
                     onWrite = { nav.navigate("recipe-edit") },
                     onScan = { nav.navigate("scan") },
                     onImported = { nav.navigate("recipe-edit?scan=true") },
+                    onDrafts = { nav.navigate("drafts") },
+                )
+            }
+            composable("drafts") {
+                DraftsScreen(onBack = { nav.popBackStack() }, onCheck = { nav.navigate("draft/$it") })
+            }
+            composable("draft/{id}") { entry ->
+                RecipeEditorScreen(
+                    recipeId = null,
+                    fromScan = false,
+                    draftId = entry.arguments?.getString("id"),
+                    onClose = { nav.popBackStack() },
+                    onSaved = {},
+                    // On to the next one; back leads to the list, not through those already checked.
+                    onChecked = { next -> if (next == null) nav.popBackStack() else nav.navigate("draft/$next") { popUpTo("drafts") } },
                 )
             }
             composable("recipe/{id}") { entry ->
@@ -227,6 +253,12 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
             composable(Tab.Plan.route) { PlanScreen(onOpenRecipe = { nav.navigate("recipe/$it") }) }
             // Ran out is one tap from Lists (the sticky note, or the button at the top).
             composable("pantry") { PantryScreen(onBack = { nav.popBackStack() }) }
+            composable(
+                "spending?camera={camera}",
+                arguments = listOf(navArgument("camera") { type = NavType.BoolType; defaultValue = false }),
+            ) { entry ->
+                app.hearth.ui.spending.SpendingScreen(onBack = { nav.popBackStack() }, startCamera = entry.arguments?.getBoolean("camera") == true)
+            }
             composable(Tab.Calendar.route) { app.hearth.ui.calendar.CalendarScreen(onOpenPlan = { nav.switchTab(Tab.Plan.route) }) }
             composable(Tab.Home.route) {
                 app.hearth.ui.home.HomeScreen(
@@ -245,6 +277,8 @@ private fun MainScaffold(session: Session, online: Boolean, showPets: Boolean) {
             composable("cats") { CatsScreen(onOpenHousehold = { nav.navigate("household") }) }
             composable("household") { HouseholdScreen(onBack = { nav.popBackStack() }) }
         }
+        // Wherever the photo was taken: how reading it went.
+        app.hearth.ui.spending.ReceiptDialogs()
         if (showPets && onTabRoot) {
             Pets(
                 onPet = { cat -> container.runDetached { container.game.pet(cat) } },

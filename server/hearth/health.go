@@ -360,6 +360,8 @@ type Alternative struct {
 	Title  string `json:"title"`
 	Level  string `json:"level"`
 	Why    string `json:"why"`
+	// Favourite: the household gave it a thumbs up (ideas only).
+	Favourite bool `json:"favourite,omitempty"`
 }
 
 func alternative(r *core.Record, h Health, alike bool) Alternative {

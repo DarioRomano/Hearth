@@ -608,6 +608,21 @@ img.cat { display: block; }
 .dot.treat { background: var(--radish); }
 .level { display: inline-flex; align-items: center; gap: 5px; font-size: 0.8rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
 
+/* What the household thought of a recipe, and its notes for next time. */
+.favourite-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.favourites-tag { display: inline-flex; align-items: center; gap: 5px; }
+.memory-line { flex-wrap: wrap; margin-bottom: 12px; }
+.memory-line .vote { min-height: 36px; padding: 4px 13px; }
+.cooking-notes { max-width: 68ch; margin-bottom: 26px; }
+.cooking-notes h2 { font-size: 1.1rem; margin-bottom: 8px; }
+.cooking-notes ul { list-style: none; padding: 0; margin: 0 0 6px; display: grid; gap: 8px; }
+.cooking-notes li { display: flex; align-items: flex-start; gap: 6px; background: var(--butter-soft); border-radius: var(--radius-s); padding: 10px 8px 10px 14px; }
+.cooking-notes li .btn.bare { padding: 6px; }
+.note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cook-notes { background: var(--butter-soft); border-radius: var(--radius-m); padding: 14px 18px; font-size: 1.15rem; margin-bottom: 18px; }
+.cook-notes h3 { font-size: 1rem; margin: 0 0 4px; }
+.cook-notes ul { margin: 0; padding-left: 1.1em; overflow-wrap: anywhere; }
+
 .balance { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 22px; }
 .balance-days { display: flex; gap: 5px; }
 .balance-day {
@@ -674,6 +689,20 @@ img.cat { display: block; }
 .idea > span:nth-child(2) { flex: 1; }
 .shop-week { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 30px; }
 .shop-week .small { max-width: 52ch; }
+dialog:has(.week-shop) { width: min(560px, 94vw); padding: 0; overflow: hidden; }
+.week-shop { display: flex; flex-direction: column; max-height: min(760px, 88dvh); }
+.week-shop > header { padding: 24px 26px 14px; }
+.week-shop > footer { padding: 14px 26px 18px; border-top: 2px solid var(--line); display: flex; gap: 10px; justify-content: flex-end; }
+.week-shop .scroll { overflow-y: auto; padding: 0 26px 20px; flex: 1; min-height: 0; }
+.week-shop h3 { margin: 18px 0 4px; }
+.week-shop .dinner { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.week-shop .dinner > .grow, .week-shop .need .grow { flex: 1; min-width: 0; }
+.week-shop .dinner.out .dinner-title { color: var(--muted); }
+.week-shop .need { display: flex; align-items: center; gap: 8px; }
+.week-shop .need .ing { flex: 1; min-width: 0; }
+.week-shop .need:not(.ticked) .ing > .grow { color: var(--muted); }
+.week-shop .need .btn { padding: 4px 8px; white-space: nowrap; }
+.week-shop .working { opacity: 0.6; }
 
 [data-theme='ledger'] .hint, [data-theme='ledger'] .day-card { transform: none; box-shadow: none; border-width: 1px; }
 [data-theme='strawberry'] .hint, [data-theme='strawberry'] .day-card, [data-theme='strawberry'] .meal.picked { border-style: dashed; box-shadow: none; }
@@ -765,6 +794,20 @@ body.cooking .pets { display: none; }
 .cal-entry-icon { font-size: 1.4rem; width: 1.6rem; text-align: center; }
 .cal-agenda-day { margin-top: 12px; }
 @media (max-width: 860px) { .cal-layout { grid-template-columns: 1fr; } .cal-day { min-height: 48px; } }
+
+/* Spending */
+.spending { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items: start; max-width: 1100px; }
+.spent { font-family: var(--display); font-size: 2.8rem; font-weight: 800; line-height: 1.15; margin-top: 8px; }
+.spent .small { font-family: var(--body); font-weight: 400; }
+.amount { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.up { display: inline-flex; align-items: center; gap: 3px; min-width: 52px; justify-content: flex-end; font-weight: 700; font-size: 0.875rem; }
+.month-bar { cursor: pointer; }
+.month-bar .hit { cursor: pointer; }
+.month-bar .bar { opacity: 0.4; }
+.month-bar:is(.here, :hover, :focus-visible) .bar { opacity: 1; }
+.month-bar .bar-amount { opacity: 0; font-weight: 700; }
+.month-bar:is(.here, :hover, :focus-visible) .bar-amount { opacity: 1; }
+@media (max-width: 860px) { .spending { grid-template-columns: 1fr; } }
 
 /* Home: devices */
 .devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
@@ -965,3 +1008,41 @@ button.device-main:active { transform: translate(2px, 2px); box-shadow: 1px 1px 
   [data-theme='fridge'] .page-head { gap: 4px; }
   [data-theme='fridge'] .page-head .btn { padding-inline: 10px; }
 }
+
+/* Recipes another household sent, waiting on the recipes page. */
+.sent-recipes { margin-bottom: 24px; max-width: 720px; }
+.sent-recipe {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 0; border: 0; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.sent-recipe > img { width: 48px; height: 48px; object-fit: cover; border-radius: 10px; flex: none; }
+.sent-recipe > .small { text-decoration: underline; white-space: nowrap; }
+.sent-preview { max-height: 55vh; overflow: auto; }
+.sent-preview img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 10px; }
+.sent-preview ul, .sent-preview ol { margin: 0; padding-left: 1.4em; }
+
+/* The recipe inbox: drafts read from scans, checked next to the page. */
+.drafts-waiting { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; color: var(--ink); text-decoration: none; }
+.inbox-card { max-width: 75ch; margin-bottom: 28px; }
+h2 + .recipe-grid:has(.draft-card) { margin-top: 14px; }
+.draft-card { display: flex; flex-direction: column; gap: 8px; }
+.draft-card > a { color: inherit; text-decoration: none; }
+.draft-card .cover img { object-position: top; }
+.draft-card .row { margin-top: auto; }
+.inbox-problems { list-style: none; padding: 0; margin: 0; }
+.inbox-problems li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.editor-grid.with-scan { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); max-width: 1400px; margin-top: 18px; grid-template-rows: auto 1fr; }
+.editor-grid.with-scan > :first-child { grid-row: 1 / span 2; }
+.scan-page { display: block; width: 100%; border: 2px solid var(--edge); border-radius: var(--radius-s); background: #fff; }
+.scan-pdf { height: 80vh; }
+@media (max-width: 900px) {
+  .editor-grid.with-scan { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .editor-grid.with-scan > :first-child { grid-row: auto; }
+  /* On a phone the page comes first, then what was read from it. */
+  .editor-grid.with-scan > :nth-child(2) { order: -1; }
+}
+
+/* The nightly backup failed: on every page for the household that looks after the NAS. */
+.backup-warning { display: flex; gap: 10px; align-items: flex-start; }
+.backup-warning svg { flex: none; margin-top: 2px; color: var(--tomato); }
+.main > .backup-warning { margin-bottom: 18px; }

@@ -62,7 +62,8 @@ type Plan struct {
 	Summary PlanSummary `json:"summary"`
 	Hints   []Hint      `json:"hints"`
 	// Ideas are recipes from the book for days still open: everyday ones,
-	// not planned this week, those not had for longest first.
+	// not planned this week. A few favourites come first, then those not had
+	// for longest.
 	Ideas []Alternative `json:"ideas"`
 	// Goals is how the week is doing on the paw-point bonuses.
 	Goals WeekGoals `json:"goals"`
@@ -84,6 +85,7 @@ func registerPlan(auth *router.RouterGroup[*core.RequestEvent]) {
 	auth.GET("/plan", readPlan)
 	auth.POST("/plan/pick", pickMeal)
 	auth.POST("/plan/swap", swapMeal)
+	auth.POST("/plan/shop/preview", previewShop)
 	auth.POST("/plan/shop", shopPlan)
 	auth.GET("/health", readHealth)
 }
@@ -172,6 +174,11 @@ func buildPlan(app core.App, hid string, from time.Time) (*Plan, error) {
 		rates[r.Id] = rate(r)
 	}
 
+	memory, err := recipeMemory(app, hid)
+	if err != nil {
+		return nil, err
+	}
+
 	plan := &Plan{From: from.Format(dayFormat), Hints: []Hint{}, Ideas: []Alternative{}}
 	planned := map[string]bool{}
 	byID := map[string]PlanMeal{}
@@ -236,8 +243,9 @@ func buildPlan(app core.App, hid string, from time.Time) (*Plan, error) {
 			s.Legumes++
 		}
 	}
-	plan.Hints = weekHints(*s, chosen, recipes, rates, planned, book)
-	plan.Ideas = ideas(app, hid, book, rates, planned)
+	liked := withoutDisliked(book, memory)
+	plan.Hints = weekHints(*s, chosen, recipes, rates, planned, liked)
+	plan.Ideas = ideas(app, hid, liked, rates, planned, memory, from)
 	plan.Goals = weekGoals(app, hid, plan, from)
 	return plan, nil
 }
@@ -334,10 +342,14 @@ func countWord(n int) string {
 	return fmt.Sprint(n)
 }
 
-// ideas are recipes for the days still open: everyday and lighter ones
-// first, then those planned or cooked longest ago.
-func ideas(app core.App, hid string, book []*core.Record, rates map[string]Health, planned map[string]bool) []Alternative {
-	last := map[string]string{} // recipe → the last day it was planned
+// ideas are recipes for the days still open: a few favourites that weren't
+// had lately, then everyday and lighter ones, then those planned or cooked
+// longest ago.
+func ideas(app core.App, hid string, book []*core.Record, rates map[string]Health, planned map[string]bool, memory map[string]Memory, from time.Time) []Alternative {
+	last := map[string]string{} // recipe → the last day it was planned or cooked
+	for id, m := range memory {
+		last[id] = m.Last
+	}
 	if past, err := app.FindAllRecords("meals", dbx.HashExp{"household": hid}); err == nil {
 		for _, m := range past {
 			if d := m.GetString("day"); d > last[m.GetString("recipe")] {
@@ -358,6 +370,7 @@ func ideas(app core.App, hid string, book []*core.Record, rates map[string]Healt
 		}
 		return last[rs[i].Id] < last[rs[j].Id]
 	})
+	rs = favouritesFirst(rs, memory, last, from)
 	out := []Alternative{}
 	for _, r := range rs {
 		if len(out) == 6 {
@@ -368,10 +381,14 @@ func ideas(app core.App, hid string, book []*core.Record, rates map[string]Healt
 		if h.Level == healthSometimes {
 			why = "fine now and then"
 		}
-		if last[r.Id] == "" {
+		m := memory[r.Id]
+		switch {
+		case m.Last != "":
+			why += ", last made " + agoInWords(m.Last, time.Now())
+		case last[r.Id] == "":
 			why += ", not planned before"
 		}
-		out = append(out, Alternative{Recipe: r.Id, Title: r.GetString("title"), Level: h.Level, Why: why})
+		out = append(out, Alternative{Recipe: r.Id, Title: r.GetString("title"), Level: h.Level, Why: why, Favourite: m.Favourite})
 	}
 	return out
 }
@@ -437,7 +454,7 @@ func pick(app core.App, hid, uid string, meal *core.Record, picked bool) (PickRe
 		if u, err := app.FindRecordById("users", uid); err == nil {
 			who = "Picked by " + nameOf(u) + "."
 		}
-		notify(app, hid, "Dinner tonight: "+meal.GetString("title"), who, "fork_and_knife")
+		sendNews(app, hid, News{By: uid, Title: "Dinner tonight: " + meal.GetString("title"), Body: who, Tags: "fork_and_knife", Open: "plan", Keep: 8 * time.Hour})
 	}
 	if err != nil || !first {
 		return out, err
@@ -465,77 +482,4 @@ func pick(app core.App, hid, uid string, meal *core.Record, picked bool) (PickRe
 		out.Bonuses = planBonuses(app, hid, uid, weekStart(day))
 	}
 	return out, nil
-}
-
-// shopPlan adds the ingredients of the week's chosen meals to a list,
-// merged with what's on it already.
-func shopPlan(e *core.RequestEvent) error {
-	hid, err := householdOf(e)
-	if err != nil {
-		return err
-	}
-	var body struct {
-		From string `json:"from"`
-		List string `json:"list"`
-		// Days limits it to some days (2026-12-08...); all of the week when empty.
-		Days []string `json:"days"`
-	}
-	if err := e.BindBody(&body); err != nil {
-		return e.BadRequestError("Invalid body.", err)
-	}
-	from, err := weekFrom(body.From)
-	if err != nil {
-		return e.BadRequestError(err.Error(), nil)
-	}
-	list, err := e.App.FindRecordById("lists", body.List)
-	if err != nil || list.GetString("household") != hid ||
-		(!list.GetBool("shared") && list.GetString("owner") != e.Auth.Id) {
-		return e.NotFoundError("List not found.", nil)
-	}
-	plan, err := buildPlan(e.App, hid, from)
-	if err != nil {
-		return e.InternalServerError("Couldn't read the plan.", err)
-	}
-	only := map[string]bool{}
-	for _, d := range body.Days {
-		only[d] = true
-	}
-	added := 0
-	err = e.App.RunInTransaction(func(tx core.App) error {
-		for _, d := range plan.Days {
-			if d.Chosen == "" || (len(only) > 0 && !only[d.Date]) {
-				continue
-			}
-			var m PlanMeal
-			for _, x := range d.Meals {
-				if x.ID == d.Chosen {
-					m = x
-				}
-			}
-			if m.Recipe == "" {
-				continue
-			}
-			r, err := tx.FindRecordById("recipes", m.Recipe)
-			if err != nil {
-				continue
-			}
-			var ings []Ingredient
-			_ = r.UnmarshalJSONField("ingredients", &ings)
-			if len(ings) == 0 {
-				continue
-			}
-			if err := mergeIntoList(tx, list, ings, r.GetString("title"), e.Auth.Id); err != nil {
-				return err
-			}
-			added++
-		}
-		return nil
-	})
-	if err != nil {
-		return e.InternalServerError("Couldn't add to the list.", err)
-	}
-	if added > 0 {
-		awardOnce(e.App, hid, e.Auth.Id, kindAdded, 5, fmt.Sprintf("the week's shopping (%d meals)", added), "week:"+from.Format(dayFormat))
-	}
-	return e.JSON(http.StatusOK, map[string]int{"meals": added})
 }

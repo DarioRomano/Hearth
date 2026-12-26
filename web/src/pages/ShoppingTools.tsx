@@ -1,18 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { errorMessage, hearth, pb, type Item, type PantryItem } from '../lib/pb';
+import { errorMessage, hearth, pb } from '../lib/pb';
+import { money, monthName, type Receipt, type ReceiptLine } from '../lib/spending';
 import { useAction, useToast } from '../ui';
 import { cheer } from '../pets';
 
-// After shopping and when something runs out: a receipt photo ticks off
-// what was bought; a barcode flags a staple.
+// After shopping and when something runs out: a receipt photo is kept for the
+// spending and ticks off what was bought; a barcode flags a staple.
 
-type ReceiptLine = { text: string; name: string; price: number; match?: { kind: 'item' | 'staple'; id: string; name: string } };
-type Receipt = { shop: string; total: number; lines: ReceiptLine[] };
-
-/** Reads a receipt photo and lets you tick off what it found, after a look. */
-export function ReceiptReview({ listId, file, items, ranOut, onClose }: {
-  listId: string; file: File; items: Item[]; ranOut: PantryItem[]; onClose: () => void;
-}) {
+/**
+ * Reads a receipt photo. It's in the household's spending as soon as it is
+ * read; what it also found on a list or the Ran out list can be ticked off.
+ */
+export function ReceiptReview({ listId, file, onClose }: { listId?: string; file: File; onClose: () => void }) {
   const act = useAction();
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -20,52 +19,57 @@ export function ReceiptReview({ listId, file, items, ranOut, onClose }: {
   useEffect(() => {
     const form = new FormData();
     form.set('photo', file);
-    form.set('list', listId);
+    if (listId) form.set('list', listId);
     hearth<Receipt>('/receipt', form)
-      .then((r) => { setReceipt(r); setChosen(new Set(r.lines.flatMap((l, i) => (l.match ? [i] : [])))); })
+      .then((r) => { setReceipt(r); setChosen(new Set(r.lines?.flatMap((l, i) => (l.match ? [i] : [])))); })
       .catch((e) => setError(errorMessage(e)));
   }, [file, listId]);
 
-  async function apply() {
-    const lines = receipt!.lines.filter((l, i) => chosen.has(i) && l.match);
-    const ok = await act(async () => {
-      for (const l of lines) {
-        if (l.match!.kind === 'item' && items.some((it) => it.id === l.match!.id)) {
-          await pb.collection('items').update(l.match!.id, { checked: true });
-          await hearth('/pantry/bought', { name: l.match!.name });
-        } else if (l.match!.kind === 'staple' && ranOut.some((p) => p.id === l.match!.id)) {
-          await hearth('/pantry/bought', { name: l.match!.name });
-        }
-      }
-    }, `Ticked off ${lines.length} ${lines.length === 1 ? 'thing' : 'things'}`);
-    if (ok) { cheer(2 * lines.length); onClose(); }
-  }
-
   if (error) return <div className="stack"><h2>Receipt</h2><p role="alert">{error}</p><div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={onClose}>Close</button></div></div>;
-  if (!receipt) return <div className="stack"><h2>Reading the receipt…</h2><p className="muted">This takes a few seconds.</p></div>;
-  const money = (n: number) => n ? n.toFixed(2) : '';
+  if (!receipt) return <div className="stack"><h2>Reading the receipt…</h2><p className="muted">This takes a few seconds, and it's saved by itself.</p></div>;
+
+  const lines = receipt.lines ?? [];
+  const found = lines.some((l) => l.match);
+  async function apply() {
+    const ticked = lines.filter((l, i) => chosen.has(i) && l.match);
+    const ok = await act(async () => {
+      for (const { match } of ticked) {
+        if (match!.kind === 'item') await pb.collection('items').update(match!.id, { checked: true });
+        await hearth('/pantry/bought', { name: match!.name });
+      }
+    }, `Ticked off ${ticked.length} ${ticked.length === 1 ? 'thing' : 'things'}`);
+    if (ok) { cheer(2 * ticked.length); onClose(); }
+  }
+  const row = (l: ReceiptLine, i: number) => {
+    const body = (
+      <>
+        <span className="grow">
+          {l.name} <span className="small muted">{l.text}</span>
+          {l.match && <div className="small">{l.match.kind === 'item' ? `ticks off "${l.match.name}"` : `${l.match.name} back in stock`}</div>}
+        </span>
+        <span className="small muted">{l.price ? money(l.price, receipt.currency) : ''}</span>
+      </>
+    );
+    if (!l.match) return <div key={i} className="item">{body}</div>;
+    return (
+      <label key={i} className="item" style={{ cursor: 'pointer' }}>
+        <input type="checkbox" className="check" checked={chosen.has(i)}
+          onChange={() => { const n = new Set(chosen); if (n.has(i)) n.delete(i); else n.add(i); setChosen(n); }} />
+        {body}
+      </label>
+    );
+  };
+  const order = lines.map((_, i) => i).sort((a, b) => Number(!!lines[b].match) - Number(!!lines[a].match));
   return (
     <div className="stack">
-      <h2>{receipt.shop || 'Receipt'}{receipt.total ? ` · ${money(receipt.total)}` : ''}</h2>
-      <p className="small muted">{receipt.lines.some((l) => l.match)
-        ? 'Ticked: what Hearth found on the list or the Ran out list. Check, then tick them off.'
-        : 'Nothing on it matches the list or what ran out.'}</p>
-      <div style={{ maxHeight: '50vh', overflow: 'auto' }}>
-        {receipt.lines.map((l, i) => (
-          <label key={i} className="item" style={{ cursor: l.match ? 'pointer' : 'default' }}>
-            <input type="checkbox" className="check" disabled={!l.match} checked={chosen.has(i)}
-              onChange={() => { const n = new Set(chosen); if (n.has(i)) n.delete(i); else n.add(i); setChosen(n); }} />
-            <span className="grow">
-              {l.name} <span className="small muted">{l.text}</span>
-              {l.match && <div className="small">{l.match.kind === 'item' ? `ticks off "${l.match.name}"` : `${l.match.name} back in stock`}</div>}
-            </span>
-            <span className="small muted">{money(l.price)}</span>
-          </label>
-        ))}
-      </div>
+      <h2>{receipt.shop || 'Receipt'} · {money(receipt.total, receipt.currency)}</h2>
+      <p>{receipt.already ? 'This receipt was in Spending already, so it counts once.' : `Saved to Spending, ${monthName(receipt.date.slice(0, 7))}.`}
+        {receipt.estimated && ' There was no total to read, so Hearth added up the lines.'}</p>
+      {found && <p className="small muted">These were on a list or had run out. Check, then tick them off.</p>}
+      <div style={{ maxHeight: '45vh', overflow: 'auto' }}>{order.map((i) => row(lines[i], i))}</div>
       <div className="row" style={{ justifyContent: 'flex-end' }}>
-        <button className="btn quiet" onClick={onClose}>Cancel</button>
-        <button className="btn" disabled={chosen.size === 0} onClick={apply}>Tick off {chosen.size}</button>
+        <button className={found ? 'btn quiet' : 'btn'} onClick={onClose}>Done</button>
+        {found && <button className="btn" disabled={chosen.size === 0} onClick={apply}>Tick off {chosen.size}</button>}
       </div>
     </div>
   );

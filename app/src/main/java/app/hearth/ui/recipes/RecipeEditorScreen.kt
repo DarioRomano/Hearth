@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.hearth.AppContainer
+import app.hearth.data.Draft
+import app.hearth.data.InboxRepository
 import app.hearth.data.model.Ingredient
 import app.hearth.data.model.Recipe
 import app.hearth.domain.Names
@@ -68,6 +70,7 @@ class RecipeEditorViewModel(
     private val s: Session,
     private val recipeId: String?,
     fromScan: Boolean,
+    private val draftId: String? = null,
 ) : HearthViewModel() {
     var loaded by mutableStateOf(false); private set
     var title by mutableStateOf("")
@@ -81,13 +84,29 @@ class RecipeEditorViewModel(
     val tags = mutableStateListOf<String>()
     var notice by mutableStateOf<String?>(null); private set
     private var base = Recipe()
+    /** The draft being checked, when it came from the recipe inbox. */
+    var draft by mutableStateOf<Draft?>(null); private set
+    var keepScan by mutableStateOf(true)
+    /** Someone else checked the draft or threw it away. */
+    var gone by mutableStateOf(false); private set
+    var saving by mutableStateOf(false); private set
 
     val knownTags: StateFlow<List<String>> = c.recipes.recipes(s.householdId).map { RecipeSearch.allTags(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
         viewModelScope.launch {
+            if (draftId != null) {
+                draft = try {
+                    c.inbox.draft(draftId)
+                } catch (e: app.hearth.data.remote.ApiException) {
+                    say(e.message ?: "Couldn't open the draft.")
+                    return@launch
+                }
+                gone = draft == null
+            }
             val start = when {
+                draftId != null -> draft?.recipe
                 fromScan -> c.scanDraft.value?.also { c.scanDraft.value = null }?.let { notice = it.notice; photo = it.photo; it.recipe }
                 recipeId != null -> c.recipes.recipe(s.householdId, recipeId).first()
                 else -> null
@@ -110,9 +129,38 @@ class RecipeEditorViewModel(
         raw.split(',').map(Names::tag).filter { it.isNotEmpty() && it !in tags }.forEach { tags += it }
     }
 
+    /** Takes the draft off the pile. Gives the next one to check, or null when it was the last. */
+    private suspend fun nextAfter(d: Draft): String? {
+        val all = c.inbox.drafts(s.householdId).first()
+        c.inbox.discard(d.id)
+        return InboxRepository.next(all, d.id)?.id
+    }
+
+    fun discard(onChecked: (String?) -> Unit) = launchSafely { draft?.let { onChecked(nextAfter(it)) } }
+
+    /** Saves a checked draft as a recipe, with its first page as the photo if wanted. */
+    fun saveDraft(onChecked: (String?) -> Unit) = launchSafely {
+        val d = draft ?: return@launchSafely
+        if (title.isBlank()) { say("Give the recipe a title"); return@launchSafely }
+        if (saving) return@launchSafely
+        saving = true
+        try {
+            val page = if (keepScan) d.pictures.firstOrNull()?.let { c.pb.download(it) } else null
+            store(page)
+            // Saved is what counts: a draft that lingers can be thrown away.
+            onChecked(try { nextAfter(d) } catch (e: app.hearth.data.remote.ApiException) { null })
+        } finally {
+            saving = false
+        }
+    }
+
     fun save(onSaved: (String) -> Unit) = launchSafely {
         if (title.isBlank()) { say("Give the recipe a title"); return@launchSafely }
-        val id = c.recipes.save(
+        onSaved(store(photo))
+    }
+
+    private suspend fun store(photo: ByteArray?): String =
+        c.recipes.save(
             s.householdId,
             s.uid,
             base.copy(
@@ -127,26 +175,37 @@ class RecipeEditorViewModel(
             ),
             photo,
         )
-        onSaved(id)
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun RecipeEditorScreen(recipeId: String?, fromScan: Boolean, onClose: () -> Unit, onSaved: (String) -> Unit) {
+fun RecipeEditorScreen(
+    recipeId: String?, fromScan: Boolean, onClose: () -> Unit, onSaved: (String) -> Unit,
+    draftId: String? = null, onChecked: (String?) -> Unit = {},
+) {
     val session = LocalSession.current
-    val vm = hearthViewModel(key = "edit-${recipeId ?: "new"}-$fromScan") { RecipeEditorViewModel(it, session, recipeId, fromScan) }
+    val vm = hearthViewModel(key = "edit-${recipeId ?: draftId ?: "new"}-$fromScan") { RecipeEditorViewModel(it, session, recipeId, fromScan, draftId) }
     val knownTags by vm.knownTags.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     MessageEffect(vm, snackbar)
     var tagInput by remember { mutableStateOf("") }
+    var discarding by remember { mutableStateOf(false) }
+    if (discarding) {
+        DiscardDialog(vm.title, onDiscard = { discarding = false; vm.discard(onChecked) }, onDismiss = { discarding = false })
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (recipeId == null) "New recipe" else "Edit recipe") },
+                title = { Text(if (draftId != null) "Check recipe" else if (recipeId == null) "New recipe" else "Edit recipe") },
                 navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, "Discard changes") } },
-                actions = { TextButton(onClick = { vm.save(onSaved) }, enabled = vm.loaded) { Text("Save") } },
+                actions = {
+                    if (draftId != null) TextButton(onClick = { discarding = true }, enabled = vm.draft != null) { Text("Discard") }
+                    TextButton(
+                        onClick = { if (draftId != null) vm.saveDraft(onChecked) else vm.save(onSaved) },
+                        enabled = vm.loaded && !vm.saving && !vm.gone,
+                    ) { Text("Save") }
+                },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -156,6 +215,8 @@ fun RecipeEditorScreen(recipeId: String?, fromScan: Boolean, onClose: () -> Unit
             Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (vm.gone) Text("Someone already checked this one.")
+            vm.draft?.let { DraftPages(it, vm.keepScan) { on -> vm.keepScan = on } }
             vm.notice?.let { notice ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                     Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

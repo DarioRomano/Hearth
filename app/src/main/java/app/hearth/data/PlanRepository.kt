@@ -1,16 +1,18 @@
 package app.hearth.data
 
+import app.hearth.data.remote.ApiException
 import app.hearth.data.remote.PocketBase
 import app.hearth.data.remote.PocketBase.Companion.quote
 import app.hearth.data.remote.str
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
@@ -21,7 +23,7 @@ import java.time.temporal.TemporalAdjusters
  * makes the changes: suggesting, voting, picking).
  */
 class PlanRepository(private val pb: PocketBase) {
-    fun plan(from: LocalDate): Flow<Plan?> = pb.observe("meals", "meal_votes", "recipes") {
+    fun plan(from: LocalDate): Flow<Plan?> = pb.observe("meals", "meal_votes", "recipes", "cookings", "recipe_ratings") {
         pb.send("GET", "api/hearth/plan", query = mapOf("from" to from.toString()))
             ?.let { pb.json.decodeFromJsonElement(Plan.serializer(), it) }
     }
@@ -58,10 +60,33 @@ class PlanRepository(private val pb: PocketBase) {
 
     suspend fun remove(mealId: String) = pb.delete("meals", mealId)
 
-    /** Puts what the week's chosen recipes need on a list; returns how many recipes. */
-    suspend fun shop(from: String, listId: String): Int =
-        pb.hearth("plan/shop", buildJsonObject { put("from", from); put("list", listId) })
-            ?.let { (it as? kotlinx.serialization.json.JsonObject)?.get("meals")?.jsonPrimitive?.content?.toIntOrNull() } ?: 0
+    /**
+     * What the week's dinners still need, to check before it goes on a list: worked out by
+     * the server (server/hearth/weekshop.go), and again whenever something it depends on
+     * changes. [listId] is null for a list that isn't made yet; [people] says how many to shop
+     * for, by meal, where it isn't who's home (0 leaves the dinner out).
+     */
+    fun weekShop(from: String, listId: String?, people: Map<String, Int>): Flow<Result<WeekShop>> =
+        pb.observe("meals", "meal_votes", "recipes", "pantry", "events", "items") {
+            try {
+                val answer = pb.hearth("plan/shop/preview", buildJsonObject {
+                    put("from", from); put("list", listId.orEmpty())
+                    putJsonObject("people") { people.forEach { (meal, n) -> put(meal, n) } }
+                })
+                Result.success(pb.json.decodeFromJsonElement(WeekShop.serializer(), answer!!))
+            } catch (e: ApiException) {
+                // The list may be gone; otherwise the server is older than the app.
+                Result.failure(if (e.status == 404 && !e.message.orEmpty().startsWith("List")) ApiException(404, "Update Hearth on your NAS first: this needs a newer version.") else e)
+            }
+        }
+
+    /** Puts what was ticked on a list, merged with what's on it. */
+    suspend fun shop(from: String, listId: String, items: List<WeekItem>) {
+        pb.hearth("plan/shop", buildJsonObject {
+            put("from", from); put("list", listId)
+            put("items", pb.json.encodeToJsonElement(ListSerializer(WeekItem.serializer()), items))
+        })
+    }
 
     /** The household's own rating for a recipe; "" lets Hearth work it out. */
     suspend fun setHealth(recipeId: String, level: String) {
@@ -104,7 +129,11 @@ data class PlanDay(
 }
 
 @Serializable
-data class Alternative(val recipe: String, val title: String, val level: String, val why: String = "")
+data class Alternative(
+    val recipe: String, val title: String, val level: String, val why: String = "",
+    /** The household gave it a thumbs up. */
+    val favourite: Boolean = false,
+)
 
 @Serializable
 data class Hint(
@@ -147,6 +176,39 @@ data class Plan(
     val ideas: List<Alternative> = emptyList(),
     val goals: WeekGoals = WeekGoals(),
 )
+
+/** A dinner the week's shopping is for. */
+@Serializable
+data class ShopMeal(
+    val id: String,
+    val date: String,
+    val title: String,
+    /** How many the recipe is written for; 0 when it doesn't say. */
+    val serves: Int = 0,
+    /** How many to shop for; 0 leaves the dinner out. */
+    val people: Int = 0,
+    /** How many of the household are home, and who isn't (from the calendar). */
+    val home: Int = 0,
+    val away: List<String> = emptyList(),
+)
+
+/** One thing the week needs, added up over its dinners. */
+@Serializable
+data class WeekItem(
+    val key: String,
+    val name: String,
+    val quantity: String = "",
+    val aisle: String = "",
+    val recipes: List<String> = emptyList(),
+    /** "buy", "home" (a staple in stock) or "listed" (put on the list before). */
+    val state: String = "buy",
+) {
+    /** Whether it goes on the list: as ticked or unticked by hand, or else only what's to buy. */
+    fun ticked(byHand: Map<String, Boolean>): Boolean = byHand[key] ?: (state == "buy")
+}
+
+@Serializable
+data class WeekShop(val meals: List<ShopMeal> = emptyList(), val items: List<WeekItem> = emptyList())
 
 /** What each rating is called: a nudge, not a verdict. */
 val LEVEL_NAMES = mapOf("everyday" to "Everyday", "sometimes" to "Now and then", "treat" to "Treat")

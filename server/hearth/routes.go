@@ -25,6 +25,10 @@ type Config struct {
 	AllowSignup     bool
 	// NtfyURL is an ntfy topic for news to phones (see more.go); the admin page can set it too.
 	NtfyURL string
+	// RecipeInbox is the folder with scanned cookbooks (see inbox.go); the admin page can set it too.
+	RecipeInbox string
+	// Share is Hearth's shared folder on a Synology NAS; empty elsewhere.
+	Share string
 }
 
 func ConfigFromEnv() Config {
@@ -38,6 +42,8 @@ func ConfigFromEnv() Config {
 		GeminiModel:     strings.TrimSpace(os.Getenv("HEARTH_GEMINI_MODEL")),
 		AllowSignup:     os.Getenv("HEARTH_ALLOW_SIGNUP") != "false",
 		NtfyURL:         strings.TrimSpace(os.Getenv("HEARTH_NTFY_URL")),
+		RecipeInbox:     strings.TrimSpace(os.Getenv("HEARTH_RECIPE_INBOX")),
+		Share:           strings.TrimSpace(os.Getenv("HEARTH_SHARE")),
 	}
 }
 
@@ -51,8 +57,12 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 	registerBasePath(app)
 	registerGameHooks(app)
 	registerMoreHooks(app, cfg)
+	registerNewsHooks(app)
 	registerIconHooks(app)
 	registerCalendarHooks(app)
+	inbox := newInbox(app, cfg, settings)
+	inbox.schedule()
+	backups := registerBackupHooks(app)
 	app.OnRecordCreateRequest("users").BindFunc(func(e *core.RecordRequestEvent) error {
 		if !settings.signupOpen(e.App) && !e.HasSuperuserAuth() {
 			return e.ForbiddenError("Sign-ups are turned off on this server. Ask the owner to create your account.", nil)
@@ -69,8 +79,8 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 				"scanEnabled":   scanner != nil,
 				"scanWith":      map[string]string{scanClaude: "Claude", scanGemini: "Gemini"}[service], // "" when off
 				"signupEnabled": settings.signupOpen(e.App),
-				// Whether news goes to phones (ntfy), e.g. "at the shop".
-				"news": strings.HasPrefix(ntfyURL(e.App), "http"),
+				// News goes to phones (news.go), e.g. "at the shop".
+				"news": true,
 			}
 			// This version, the newest one, and whether the NAS is behind (updates.go).
 			for k, v := range updateInfo() {
@@ -96,10 +106,16 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 		})
 		registerGame(g, auth)
 		registerPlan(auth)
+		registerMemory(auth)
 		registerShop(auth)
 		registerMore(auth)
+		registerNews(auth)
 		registerCalendar(auth)
 		registerHome(auth)
+		registerFriends(auth)
+		registerSpending(auth)
+		inbox.register(auth)
+		registerBackups(auth, backups)
 		registerShoppingExtras(auth, func(app core.App) recognizer { s, _ := settings.scannerFor(app); return s })
 		return se.Next()
 	})
@@ -365,7 +381,7 @@ func flagStaple(app core.App, hid string, user *core.Record, name string) (*core
 		return nil, err
 	}
 	if !wasOut {
-		notify(app, hid, item.GetString("name")+" ran out", nameOf(user)+" noticed. It's on the Ran out list.", "warning")
+		sendNews(app, hid, News{By: user.Id, Title: item.GetString("name") + " ran out", Body: nameOf(user) + " noticed. It's on the Ran out list.", Tags: "warning", Open: "pantry"})
 		awardOnce(app, hid, user.Id, kindFlagged, pointsFor[kindFlagged], item.GetString("name"), "pantry:"+item.Id)
 	}
 	return item, nil
@@ -425,6 +441,15 @@ func addStaple(e *core.RequestEvent) error {
 // mergeIntoList adds ingredients to a list, merging them with what's on it
 // already (see PlanMerge).
 func mergeIntoList(tx core.App, list *core.Record, ings []Ingredient, recipeTitle, uid string) error {
+	all := make([]recipeIngredient, len(ings))
+	for i, ing := range ings {
+		all[i] = recipeIngredient{ing, recipeTitle}
+	}
+	return mergeAllIntoList(tx, list, all, uid)
+}
+
+// mergeAllIntoList is mergeIntoList for the ingredients of several recipes.
+func mergeAllIntoList(tx core.App, list *core.Record, ings []recipeIngredient, uid string) error {
 	records, err := tx.FindAllRecords("items", dbx.HashExp{"list": list.Id})
 	if err != nil {
 		return err
@@ -438,7 +463,7 @@ func mergeIntoList(tx core.App, list *core.Record, ings []Ingredient, recipeTitl
 			RecipeTitle: r.GetString("recipe_title"), Checked: r.GetBool("checked"),
 		})
 	}
-	updates, inserts := PlanMerge(existing, ings, recipeTitle)
+	updates, inserts := planMergeAll(existing, ings)
 	for _, u := range updates {
 		r := byID[u.ID]
 		r.Set("quantity", u.Quantity)

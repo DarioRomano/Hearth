@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Plus, X } from 'lucide-react';
+import { nextDraft, whereFrom, type WaitingRecipe } from '../lib/drafts';
+import { useDrafts } from './Drafts';
 import { pb, photoUrl, type Ingredient, type Recipe } from '../lib/pb';
 import { useRecord, useRecords, useUser } from '../lib/hooks';
 import { normalizeTag } from '../lib/names';
@@ -26,16 +28,39 @@ export function RecipeEditorPage() {
   return <Editor key={id ?? 'new'} existing={existing ?? undefined} />;
 }
 
-function Editor({ existing }: { existing?: Recipe }) {
+/** A recipe from the inbox, next to its scan. Saving it, or discarding it, goes on to the next one. */
+export function DraftEditorPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const draft = useRecord<WaitingRecipe>('recipe_drafts', id);
+  const { records: drafts } = useDrafts();
+  // While it's being saved the draft goes away: keep showing it until the next page opens.
+  const [shown, setShown] = useState<WaitingRecipe | null>(null);
+  useEffect(() => { if (draft && draft.id === id) setShown(draft); }, [draft, id]);
+  const waiting = shown?.id === id ? shown : null;
+  if (!waiting) {
+    return draft === undefined ? <p className="muted">Someone already checked this one. <Link to="/recipes/drafts">Back to the others</Link></p> : null;
+  }
+  const next = drafts ? nextDraft(drafts, waiting.id) : undefined;
+  return (
+    <Editor key={waiting.id} waiting={waiting} left={drafts?.length ?? 1}
+      onChecked={() => navigate(next ? `/recipes/drafts/${next.id}` : '/recipes/drafts', { replace: true })} />
+  );
+}
+
+function Editor({ existing, waiting, left = 0, onChecked }: { existing?: Recipe; waiting?: WaitingRecipe; left?: number; onChecked?: () => void }) {
   const user = useUser()!;
   const navigate = useNavigate();
   const act = useAction();
   const { records: recipes } = useRecords<Recipe>('recipes', `household = "${user.household}"`);
-  const [scanned] = useState(() => { const d = existing ? null : pendingDraft; pendingDraft = null; return d; });
-  const [d, setD] = useState<RecipeDraft>(() => existing ? {
-    title: existing.title, description: existing.description, servings: existing.servings, source: existing.source,
-    ingredients: existing.ingredients?.length ? existing.ingredients : empty.ingredients,
-    steps: existing.steps?.length ? existing.steps : empty.steps, tags: existing.tags ?? [],
+  const [scanned] = useState(() => { if (existing || waiting) return null; const d = pendingDraft; pendingDraft = null; return d; });
+  const from = existing ?? waiting;
+  const scans = waiting?.pictures ?? [];
+  const [keepScan, setKeepScan] = useState(true);
+  const [d, setD] = useState<RecipeDraft>(() => from ? {
+    title: from.title, description: from.description, servings: from.servings, source: from.source,
+    ingredients: from.ingredients?.length ? from.ingredients : empty.ingredients,
+    steps: from.steps?.length ? from.steps : empty.steps, tags: from.tags ?? [],
   } : scanned ?? empty);
   const [tagInput, setTagInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -63,9 +88,15 @@ function Editor({ existing }: { existing?: Recipe }) {
     form.set('ingredients', JSON.stringify(d.ingredients.filter((i) => i.name.trim()).map((i) => ({ quantity: i.quantity.trim(), name: i.name.trim() }))));
     form.set('steps', JSON.stringify(d.steps.map((s) => s.trim()).filter(Boolean)));
     form.set('tags', JSON.stringify(d.tags));
-    if (d.photo) form.set('photo', d.photo);
     let savedId = existing?.id;
     const ok = await act(async () => {
+      if (d.photo) {
+        form.set('photo', d.photo);
+      } else if (waiting && keepScan && scans.length) {
+        const res = await fetch(pb.files.getURL(waiting, scans[0]));
+        if (!res.ok) throw new Error("Couldn't copy the scan. Try again.");
+        form.set('photo', new File([await res.blob()], 'photo.jpg', { type: 'image/jpeg' }));
+      }
       if (existing) {
         await pb.collection('recipes').update(existing.id, form);
       } else {
@@ -73,20 +104,30 @@ function Editor({ existing }: { existing?: Recipe }) {
         form.set('created_by', user.id);
         savedId = (await pb.collection('recipes').create(form)).id;
       }
+      // Saved is what counts: a draft that lingers can be discarded.
+      if (waiting) await pb.collection('recipe_drafts').delete(waiting.id).catch(() => {});
     }, 'Recipe saved');
     setBusy(false);
-    if (ok) navigate(`/recipes/${savedId}`, { replace: true });
+    if (!ok) return;
+    if (onChecked) onChecked(); else navigate(`/recipes/${savedId}`, { replace: true });
+  }
+
+  async function discard() {
+    if (!waiting || !confirm(`Discard "${waiting.title}"? The scan stays in the folder, but Hearth won't read it again.`)) return;
+    if (await act(() => pb.collection('recipe_drafts').delete(waiting.id), 'Discarded')) onChecked?.();
   }
 
   return (
     <form onSubmit={save}>
       <div className="page-head">
-        <h1>{existing ? 'Edit recipe' : scanned ? 'Check the scanned recipe' : 'New recipe'}</h1>
-        <button type="button" className="btn quiet" onClick={() => navigate(-1)}>Cancel</button>
-        <button className="btn" disabled={busy || !d.title.trim()}>Save recipe</button>
+        <h1>{existing ? 'Edit recipe' : scanned || waiting ? 'Check the scanned recipe' : 'New recipe'}</h1>
+        {waiting && <button type="button" className="btn bare" onClick={discard}>Discard</button>}
+        <button type="button" className="btn quiet" onClick={() => (waiting ? navigate('/recipes/drafts') : navigate(-1))}>{waiting ? 'Later' : 'Cancel'}</button>
+        <button className="btn" disabled={busy || !d.title.trim()}>{waiting && left > 1 ? 'Save, next recipe' : 'Save recipe'}</button>
       </div>
       {scanned && <p className="notice">Read from your photo. Check the quantities and steps before saving; handwriting is sometimes misread.</p>}
-      <div className="editor-grid">
+      {waiting && <p className="notice">Read from {whereFrom(waiting)}. Compare the quantities and steps with the scan before saving{left > 1 ? `. ${left} recipes left to check` : ''}.</p>}
+      <div className={'editor-grid' + (waiting ? ' with-scan' : '')}>
         <div className="stack">
           <label className="label">Title
             <input className="field" value={d.title} onChange={(e) => set('title', e.target.value)} required autoFocus={!existing} />
@@ -131,8 +172,27 @@ function Editor({ existing }: { existing?: Recipe }) {
           <button type="button" className="btn quiet" onClick={() => set('steps', [...d.steps, ''])}><Plus size={18} aria-hidden />Add step</button>
         </div>
 
+        {waiting && (
+            <div className="stack">
+              <h2 className="section-title">{scans.length > 1 ? 'The pages' : 'The page'}</h2>
+              {scans.map((s, n) => (
+                <a key={s} href={pb.files.getURL(waiting, s)} target="_blank" rel="noreferrer">
+                  <img className="scan-page" src={pb.files.getURL(waiting, s)} alt={`Scan, page ${n + 1} of ${scans.length}`} />
+                </a>
+              ))}
+              {!scans.length && waiting.pdf && <iframe className="scan-page scan-pdf" src={pb.files.getURL(waiting, waiting.pdf)} title="The scanned pages" />}
+              {waiting.pdf && <a className="small" href={pb.files.getURL(waiting, waiting.pdf)} target="_blank" rel="noreferrer">Open as a PDF</a>}
+            </div>
+        )}
+
         <div className="stack">
           <h2 className="section-title">Photo</h2>
+          {scans.length > 0 && !d.photo && (
+            <label className="toggle">
+              <input type="checkbox" className="check" checked={keepScan} onChange={(e) => setKeepScan(e.target.checked)} />
+              <span>Keep the {scans.length > 1 ? 'first page' : 'page'} as the recipe's photo</span>
+            </label>
+          )}
           {preview && <img className="hero-photo" src={preview} alt="" />}
           <label className="btn quiet">
             {preview ? 'Replace photo' : 'Add a photo'}

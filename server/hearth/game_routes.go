@@ -109,7 +109,6 @@ func registerGame(g, auth *router.RouterGroup[*core.RequestEvent]) {
 		return e.JSON(http.StatusOK, game)
 	})
 	auth.POST("/pets/{pet}", petPet)
-	auth.POST("/recipes/{id}/cooked", cookedRecipe)
 	auth.POST("/dashboard-token", dashboardToken)
 
 	// For a TV dashboard such as PiDash: the household's token instead of a sign-in.
@@ -216,30 +215,6 @@ func petPet(e *core.RequestEvent) error {
 	}
 	award(e.App, hid, e.Auth.Id, kind, points, label)
 	return e.JSON(http.StatusOK, map[string]any{"points": points})
-}
-
-// cookedRecipe: someone cooked a recipe from the book. Once a day per recipe.
-func cookedRecipe(e *core.RequestEvent) error {
-	hid, err := householdOf(e)
-	if err != nil {
-		return err
-	}
-	recipe, err := e.App.FindRecordById("recipes", e.Request.PathValue("id"))
-	if err != nil || recipe.GetString("household") != hid {
-		return e.NotFoundError("Recipe not found.", nil)
-	}
-	title := recipe.GetString("title")
-	_, err = e.App.FindFirstRecordByFilter("activity", "household = {:h} && kind = {:k} && label = {:l} && created >= {:t}",
-		dbx.Params{"h": hid, "k": kindCooked, "l": title, "t": startOfToday()})
-	if err == nil {
-		return e.JSON(http.StatusOK, map[string]any{"points": 0, "already": true})
-	}
-	paws := 0
-	if rate(recipe).Level == healthEveryday {
-		paws = pawsForCookingEveryday
-	}
-	awardPaws(e.App, hid, e.Auth.Id, kindCooked, pointsFor[kindCooked], paws, title)
-	return e.JSON(http.StatusOK, map[string]any{"points": pointsFor[kindCooked], "paws": paws})
 }
 
 // dashboardToken makes (or with {"off": true} removes) the household's token

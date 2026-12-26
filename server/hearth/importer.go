@@ -127,7 +127,7 @@ func importRecipe(e *core.RequestEvent) error {
 	}
 	if image != "" {
 		if b, _, err := fetch(ctx, image, 12<<20); err == nil {
-			if jpg, err := prepareImage(bytes.NewReader(b)); err == nil {
+			if jpg, err := prepareImage(bytes.NewReader(b), maxEdge); err == nil {
 				r.Photo = "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(jpg)
 			}
 		}

@@ -13,8 +13,8 @@ import (
 )
 
 func TestMatchReceipt(t *testing.T) {
-	items := []ReceiptMatch{{"item", "i1", "milk"}, {"item", "i2", "Bananas"}, {"item", "i3", "cherry tomatoes"}}
-	staples := []ReceiptMatch{{"staple", "s1", "coffee"}, {"staple", "s2", "milk"}}
+	items := []ReceiptMatch{{Kind: "item", ID: "i1", Name: "milk"}, {Kind: "item", ID: "i2", Name: "Bananas"}, {Kind: "item", ID: "i3", Name: "cherry tomatoes"}}
+	staples := []ReceiptMatch{{Kind: "staple", ID: "s1", Name: "coffee"}, {Kind: "staple", ID: "s2", Name: "milk"}}
 	got := MatchReceipt([]ReceiptLine{
 		{Text: "OATLY BARISTA", Name: "oat milk"}, {Text: "WHOLE MILK", Name: "milk"}, {Text: "BIO BANANEN", Name: "banana"},
 		{Text: "TOMATOES", Name: "tomatoes"}, {Text: "LAVAZZA", Name: "Coffee"}, {Text: "BAG", Name: "carrier bag"},

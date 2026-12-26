@@ -31,10 +31,19 @@ stays at home.
   each becomes its own item. On Android, long-press the app icon for
   *Add by voice* or *Shopping list*, or share text from any app (a recipe's
   ingredients, a message) into Hearth to add it line by line.
-- **Receipts.** Photograph a receipt after shopping and Hearth ticks off what
-  you bought and marks the staples as in stock again. You check the matches
-  before anything changes. With an AI key the server reads the receipt; without
-  one, the Android app reads it on the phone (less accurate).
+- **Receipts.** Take a picture of the receipt after shopping; that's all it
+  needs. Hearth reads the shop, the day, the total and the prices, and keeps
+  them under **Spending**. Then it offers to tick off what you bought and to
+  mark the staples as in stock again; you check the matches before anything
+  changes. On Android, long-press the app icon for *Photograph a receipt*. A
+  photo taken without signal waits on the phone until Hearth can read it. The
+  same receipt photographed twice counts once, and the photo itself isn't kept.
+- **Spending.** What the household spent on groceries each month, compared with
+  the month before, and what **got more expensive**: the same product in the
+  same shop, against the first price in the year before. Correct or remove a
+  receipt there if something was misread. With an AI key the server reads the
+  receipts. Without one, the Android app reads them on the phone: less
+  accurate, and good for the monthly total but not for comparing prices.
 - **Shopping without signal (Android).** Lists are kept on the phone: they
   open in a shop with no connection, and ticking, adding and removing are sent
   to Hearth when the connection is back. A **home-screen widget** shows
@@ -64,10 +73,20 @@ stays at home.
   **Serves − / +** scales every quantity.
 - **Cooking mode.** One step at a time in large type, the screen kept on, and
   the times in a step ("simmer for 20 minutes") one tap from a timer that rings.
+- **How was it?** After "I cooked this", or the last step of cooking mode, give
+  the dish a thumb up or down and leave a note for next time ("less salt").
+  Everyone has their own thumb. The recipe shows when it was last made and the
+  notes, and cooking mode shows them again before you start. **Favourites**
+  (more thumbs up than down) have a filter in the recipe book.
 - **Recipe from a link.** Paste the address of a recipe page and Hearth reads
   the recipe most sites carry for search engines, with its picture, into the
   editor. No AI, no cost. The server never fetches addresses on your home
   network.
+- **Swap recipes with another household.** Family or friends with their own
+  household on the same Hearth: one of you makes a code (Household page), the
+  other enters it, and from then on either can send the other a recipe, photo
+  included. It waits under *Sent to you* until someone keeps it or says no
+  thanks. Nothing else is shared: they can't see your book, lists or plan.
 - **Use it up.** "What can I make with spinach and eggs?" lists the recipes in
   your book that use them, and what else each needs.
 - **Scan a recipe.** Photograph a cookbook page, card or handwritten note (on
@@ -80,14 +99,30 @@ stays at home.
   - Without one, the Android app reads the photo **on the phone** (ML Kit
     text recognition and a heuristic parser). Free and offline, but less
     accurate. The web app needs the key to scan.
+- **Whole cookbooks.** Drop PDFs or photos of old cookbooks and family
+  recipes into a folder on the NAS. Hearth reads them overnight and has the
+  recipes ready to check in the morning, each next to its scanned page (see
+  [The recipe inbox](#the-recipe-inbox)).
 
 ## Meal plan
 
 Plan the week's dinners together. Anyone suggests a meal for a day (a recipe
 from the book, or anything: "Leftovers", "Takeaway"), everyone votes for the
 ones they fancy, and someone picks one per day; until then, the most-voted
-idea leads. **Shop for the week** puts what the picked recipes need on a list,
-merged with what's on it.
+idea leads.
+
+**Shop for the week** works out what the dinners still to come need, and shows
+it for checking before anything goes on a list:
+
+- Amounts are for **who's home**: people marked *away* in the calendar aren't
+  counted, and you can set any dinner to more or fewer, or leave it out. (A
+  recipe that doesn't say how many people it serves stays as written.)
+- **Staples you have at home** start unticked. Untick something else and
+  *Always have it* remembers it as a staple.
+- The same ingredient in several dinners is added up ("200 g + 300 g" is
+  500 g), and things sold whole are rounded up.
+- What you added to that list before for the same dinner starts unticked, so
+  shopping again midweek doesn't buy it twice.
 
 Every recipe gets a friendly health rating, worked out from its ingredients,
 tags and method: **Everyday** (lots of vegetables, beans, whole grains, fish),
@@ -97,8 +132,9 @@ recipe's rating yourself on its page. A strip at the top of the plan shows how
 the week adds up, and when it leans heavy (two or more treats, red meat three
 times, mostly heavier meals, no fish or beans at all), a note says so, with
 tips to make the dish lighter and lighter recipes from your own book to swap
-in with one tap. Ideas for the open days suggest everyday meals you haven't had
-for a while. Picking dinners counts for the game, and two quests are about
+in with one tap. Ideas for the open days start with a few favourites you
+haven't had in the last two weeks, then everyday meals you haven't had for a
+while; dishes with more thumbs down than up aren't suggested. Picking dinners counts for the game, and two quests are about
 planning together.
 
 **Paw points** reward healthy planning, and the cats spend them. Everyone in
@@ -215,25 +251,40 @@ password from the installer. There you can:
   `gemini_api_key` turns on recipe scanning (with both, `scan_with` picks;
   Claude if it's empty); tick `signup_closed` once everyone has an account, so
   nobody else can sign up;
-- **make backups:** Settings → Backups, now or on a schedule. Download them to
-  keep them with your other backups;
-- **send news to phones:** Collections → settings → `ntfy_url` (see below).
+- **choose where backups go:** Collections → settings → `backup_folder`
+  (see [Backups](#backups)), and restore one under Settings → Backups;
+- **send news through ntfy too:** Collections → settings → `ntfy_url` (see below).
 
 ### News on your phone
 
 Hearth can tell the household's phones when someone is at the shop, when
-something ran out, and what's for dinner tonight once it's picked. It sends
-these through [ntfy](https://ntfy.sh), a free notification service (or your
-own ntfy server):
+something ran out, what's for dinner tonight once it's picked, when another
+household sends a recipe, and at 18:00 which of tomorrow's calendar events are
+marked *remind*.
 
-1. Make up a topic name nobody would guess, like `our-hearth-7f3k9q`.
-2. On the admin page, set `ntfy_url` to `https://ntfy.sh/our-hearth-7f3k9q`.
-3. Everyone installs the ntfy app and subscribes to that topic.
+In the Android app, turn on **Household → Notifications**, on each phone. The
+app gets them straight from the NAS: no other app, account or service, and each
+household on the server only gets its own. You aren't told about what you did
+yourself. Choose how:
 
-Anyone who knows the topic can read it, so keep the name to yourselves, or run
-ntfy on the NAS (it's a Docker container) and use its address instead.
+- **Right away:** the app keeps a connection to the NAS open. It uses a little
+  battery, and Android shows a small notification of its own while it's
+  connected (you can turn that one off). Tap **Stay connected** once, or Android
+  cuts the connection while the phone sleeps.
+- **Now and then:** the app looks about every 15 minutes, less often while the
+  phone sleeps.
 
-At 18:00 Hearth also sends tomorrow's calendar events that are marked *remind*.
+**Choose which ones** opens Android's settings, where each kind can be silenced.
+Away from home, notifications arrive when the app can reach the NAS (see
+[Using Hearth away from home](#using-hearth-away-from-home)), and otherwise once
+it can again.
+
+**Through ntfy, for phones without the app** (an iPhone, say): make up a topic
+name nobody would guess, set `ntfy_url` on the admin page to
+`https://ntfy.sh/our-hearth-7f3k9q`, and subscribe to that topic in the
+[ntfy](https://ntfy.sh) app. Anyone who knows the topic can read it, so only the
+first household created on the server is sent there. If you used ntfy before and
+everyone now has the app's own notifications, empty `ntfy_url`, or they come twice.
 
 ### Home Assistant
 
@@ -256,6 +307,37 @@ most 3 degrees a tap, within the limits HA gives. If there's more than one
 household on the server, only the first one created gets Home; list others
 by id in `ha_households` (comma-separated).
 
+### Backups
+
+Every night at 03:00 Hearth copies everything (database, photos, accounts and
+settings) into one zip file outside its own data. If the NAS is off then, it
+does so when it's on again. The last 7 nights are kept, and one a week for about
+a month. Each backup is read back in full before it counts.
+
+On a Synology they go in the shared folder **hearth**, under **Backups**. DSM
+makes that folder for the package and keeps it if you uninstall Hearth. For
+another folder:
+
+1. **Control Panel → Shared Folder**, edit the folder, **Permissions**, choose
+   **System internal user** and give **hearth** Read/Write.
+2. On the admin page, Collections → settings, set `backup_folder` to its full
+   path, like `/volume1/backups/hearth`. `off` turns backups off.
+
+The first household made on the server sees how the backups are doing on its
+Household page, and can make one there at any time. If one fails, a warning
+shows in the web and Android apps, and goes to phones that get
+[Hearth's news](#news-on-your-phone). Hearth then tries again every hour.
+
+A backup holds everyone's data, and the API keys set on the admin page. Give
+only people you trust access to the folder. It's on the same NAS as Hearth, so
+include it in Hyper Backup or a USB copy as well if you want to survive the NAS
+itself breaking.
+
+**To restore one:** on the admin page (after a new install, sign in with the
+admin account you just made), Settings → Backups, upload the zip and choose
+**Restore**. Everything goes back to that night, the admin account included.
+Settings from the installer (`hearth.env`) aren't in the backup.
+
 ### Updating
 
 Let Package Center tell you about new versions: Hearth is its own package
@@ -277,8 +359,9 @@ Install** in Package Center.
 
 ### Uninstalling
 
-Uninstalling deletes all of Hearth's data (lists, recipes, notes, photos).
-Download a backup from the admin page first if you might want it back.
+Uninstalling deletes all of Hearth's data (lists, recipes, notes, photos), but
+not the [backups](#backups) in the shared folder. To save today's changes too,
+choose **Back up now** on the Household page first.
 
 ### Where things are
 
@@ -342,6 +425,37 @@ and billed to the key (a scan typically costs a cent or a few).
 The Household page on the web and in the app shows whether scanning is on, and
 with which. Without a key, the Android app reads photos on the phone instead.
 
+## The recipe inbox
+
+For more than a page or two: a folder on the NAS that Hearth reads overnight.
+It never changes or deletes what's in it. It needs one of the API keys above.
+
+1. Put scans in the folder: PDFs, or photos of the pages (JPEG, PNG, WebP,
+   TIFF; not HEIC). For a book in photos, give it a folder of its own: the
+   pages are read in the order of their names ("page 2" before "page 10"), so
+   recipes that run over a page stay whole, and the folder's name becomes the
+   recipes' source. A PDF's name does the same.
+2. At 2:00 Hearth reads what's new. Or go to Recipes → Scan a recipe → *Put it
+   in the recipe inbox* on the web and choose **Read now**.
+3. The recipes page says how many wait to be checked. Each opens next to its
+   scan; saving it puts it in the book.
+
+Which folder: on Synology, *Recipe inbox* in the shared folder *hearth*, if the
+package made one. For another folder, set its path as `recipe_inbox` on the
+admin page (Collections → settings), for example `/volume1/scans/recipes`, and
+let Hearth read it: **Control Panel → Shared Folder → Edit → Permissions →
+System internal user**, *hearth*, read only is enough. With Docker, mount a
+folder at `/inbox` (see `docker-compose.yml`).
+
+- **What it costs:** every page is sent to Claude or Gemini and billed to your
+  key, usually a few cents or less. Hearth reads at most 40 pages a night
+  (`recipe_inbox_pages` on the admin page changes that) and carries on the next
+  night. A page is read once, or twice where one recipe ends and another
+  begins; renaming, moving or copying a file doesn't make Hearth read it again.
+- **What can go wrong** is on the same page: files that can't be opened, pages
+  that were skipped, a key that's rejected.
+- With several households on a server, the inbox belongs to the first one.
+
 ## The Android app
 
 Download `hearth.apk` from the website on the phone and open it; Android asks
@@ -384,7 +498,7 @@ docker exec -u hearth hearth hearth superuser upsert you@example.com 'a-long-pas
 ```
 
 Then open `http://<your-nas>:8090`. Data is in `hearth-data/` next to
-`docker-compose.yml`; back it up with your NAS backups. To update: `git pull`
+`docker-compose.yml`, and the nightly [backups](#backups) in `hearth-backups/`. To update: `git pull`
 and `docker compose up -d --build`. The settings in `.env`:
 
 | Variable | Default | What it does |
@@ -393,8 +507,10 @@ and `docker compose up -d --build`. The settings in `.env`:
 | `GEMINI_API_KEY` | *(empty)* | Or with Gemini (`GOOGLE_API_KEY` works too). |
 | `HEARTH_GEMINI_MODEL` | `gemini-flash-latest` | The Gemini model to read photos with. |
 | `HEARTH_ALLOW_SIGNUP` | `true` | `false` stops new accounts from being created. |
-| `TZ` | `UTC` | Your time zone, like `Europe/Rome`: when a day starts, and when the 18:00 reminders go out. |
-| `HEARTH_NTFY_URL` | *(empty)* | An ntfy topic for news to phones (see [News on your phone](#news-on-your-phone)). |
+| `HEARTH_RECIPE_INBOX` | *(empty)* | A folder with scans of cookbooks to read overnight (see [The recipe inbox](#the-recipe-inbox)). |
+| `HEARTH_BACKUP_DIR` | *(empty)* | Where nightly backups go, inside the container (`docker-compose.yml` sets `/backups`). Empty: no backups. |
+| `TZ` | `UTC` | Your time zone, like `Europe/Rome`: when a day starts, and when the 18:00 reminders and 03:00 backups are. |
+| `HEARTH_NTFY_URL` | *(empty)* | An ntfy topic for news to phones without the app (see [News on your phone](#news-on-your-phone)). |
 | `HEARTH_HA_URL` | *(empty)* | Home Assistant's address, as the server reaches it (see [Home Assistant](#home-assistant)). |
 | `HEARTH_HA_TOKEN` | *(empty)* | A long-lived access token from Home Assistant. |
 
@@ -461,6 +577,11 @@ household, adding to lists (which merges quantities) and the ran-out pantry
 go through the routes in `server/hearth/routes.go`, so the rules for those
 live in one place for both the web and Android.
 
+Two households that swap recipes stay just as separate. A sent recipe is a
+copy that belongs to the household it was sent to
+(`server/hearth/friends.go`); connecting them gives neither access to the
+other's records.
+
 ### Data model
 
 ```
@@ -474,21 +595,31 @@ pantry       household, name, key, out_of_stock, flagged_by, flagged_at   (key: 
 settings     anthropic_api_key, gemini_api_key, scan_with, signup_closed   (one record; admin only)
 meals        household, day, recipe, title, note, added_by, picked   (picking goes through /api/hearth/plan/pick)
 meal_votes   household, meal, user   (one per person and meal)
+recipe_ratings  household, recipe, user, verdict   (one thumb per person; through /api/hearth/recipes/{id}/rate)
+cookings     household, recipe, user, day, note   (made through /api/hearth/recipes/{id}/cooked)
 recipes      + health   (the household's own rating; empty: worked out)
 activity     + paws   (paw points earned)
 purchases    household, item, user, price   (bought through /api/hearth/shop/buy)
+inbox_files  household, path, hash, pages, next_page, status, problem   (scans in the recipe inbox, and how far they're read)
+recipe_drafts   household, title, ..., file, page, pictures[], pdf   (recipes read from them, waiting to be checked)
 households   + wardrobe   (what each cat wears and plays with; changed through /api/hearth/shop/wear)
 activity     household, user, kind, points, label   (written by the server; the game is worked out from it)
 users        + theme, hide_pets
 events       household, title, icon, start, end, all_day, repeat, until, who[], away, remind, note, created_by
 devices      household, entity, name, icon, position   (added through /api/hearth/home/devices)
+news         household, by, kind, title, body, open, seq, expires   (read through /api/hearth/news)
+news_phones  user, seen   (whose phones get news)
 barcodes     household, code, name   (a pack's barcode and the staple it is)
+receipts     household, shop, day, time, total, currency, lines[], added_by, photo_hash   (added through /api/hearth/receipt and /receipt/keep)
 settings     + ha_url, ha_token, ha_households
+households   + friend_code, friend_code_until   (hidden; connects one other household, once)
+friendships  a, b   (two households that swap recipes; hidden, read through /api/hearth/friends)
+sent_recipes household, from_household, from_name, sender, recipe, and a copy of the recipe's own fields
 ```
 
 ## Not done yet
 
-- News to phones goes through ntfy, not Android's own notifications; every
+- Notifications need the Android app (or ntfy); the web app has none. Every
   change to a list isn't announced, only the moments above.
 - Only shopping works offline on Android; recipes, notes, the plan, the
   calendar and Home need the server.

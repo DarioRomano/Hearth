@@ -33,6 +33,7 @@ class ServerIntegrationTest {
         val notes = NotesRepository(pb)
         val recipes = RecipeRepository(pb)
         val pantry = PantryRepository(pb)
+        val friends = FriendsRepository(pb)
         val server = url
         val uid get() = auth.user.value!!.id
         val hid get() = auth.user.value!!.household!!
@@ -78,6 +79,22 @@ class ServerIntegrationTest {
         bob.shopping.setChecked(bob.hid, listId, items.first().id, true)
         bob.shopping.clearChecked(bob.hid, listId)
         assertEquals(1, alice.shopping.items(alice.hid, listId).first().size)
+
+        // Spending: Bob sees what Alice's receipt came to live, and can put it right.
+        val month = java.time.YearMonth.now().toString()
+        val bobsMonth = SpendingRepository(bob.pb).month(month)
+        assertEquals("", bobsMonth.first().first)
+        val extras = ShoppingExtras(alice.pb, android.content.ContextWrapper(null))
+        val read = Receipt(shop = "Corner shop", total = 12.5, date = "$month-01", currency = "EUR", lines = listOf(ReceiptLine("MILK", "milk", 1.5)))
+        val kept = extras.keepReceipt(read)
+        assertTrue(kept.id.isNotEmpty() && !kept.already)
+        assertTrue(extras.keepReceipt(read).already)
+        assertEquals(12.5, withTimeout(10_000) { bobsMonth.first { it.receipts.isNotEmpty() } }.total, 0.001)
+        SpendingRepository(bob.pb).correct(kept.id, "Kiosk", "$month-02", 2.5)
+        val put = withTimeout(10_000) { bobsMonth.first { it.total == 2.5 } }.receipts.single()
+        assertEquals(listOf("Kiosk", "$month-02", "milk"), listOf(put.shop, put.date, put.lines!!.single().name))
+        SpendingRepository(bob.pb).delete(kept.id)
+        assertTrue(bobsMonth.first().receipts.isEmpty())
 
         // Ran out.
         bob.pantry.flagRanOut(bob.hid, bob.uid, "Eggs")
@@ -129,6 +146,43 @@ class ServerIntegrationTest {
         assertNull(alice.auth.user.value)
     }
 
+    /** Two households connect with a code, and one sends the other a recipe, which arrives live. */
+    @Test
+    fun swapRecipesRoundTrip() = runBlocking {
+        assumeTrue("HEARTH_TEST_URL not set", url.isNotBlank())
+        val tag = System.nanoTime().toString(36)
+        val alice = Person(url)
+        val luca = Person(url)
+        alice.auth.register(url, "Alice", "alice-s$tag@example.com", "password123")
+        luca.auth.register(url, "Luca", "luca-s$tag@example.com", "password123")
+        alice.households.create("Home")
+        luca.households.create("Away")
+        assertTrue(alice.friends.friends().first().isEmpty())
+
+        assertEquals("Home", luca.friends.connect(alice.friends.makeCode().lowercase()).name)
+        val away = alice.friends.friends().first().single()
+        assertEquals("Away" to listOf("Luca"), away.name to away.people)
+
+        val jpeg = javaClass.getResourceAsStream("/tiny.jpg")!!.readBytes()
+        val recipeId = alice.recipes.save(
+            alice.hid, alice.uid, Recipe(title = "Lasagne", ingredients = listOf(Ingredient("500 g", "mince")), steps = listOf("Bake.")), jpeg,
+        )
+        val waiting = luca.friends.waiting(luca.hid)
+        assertTrue(waiting.first().isEmpty())
+        alice.friends.send(recipeId, away.id)
+        val sent = withTimeout(10_000) { waiting.first { it.size == 1 } }.single()
+        assertEquals("Lasagne" to "Alice (Home)", sent.recipe.title to sent.from)
+
+        val kept = luca.recipes.recipe(luca.hid, luca.friends.keep(sent.id)).first()!!
+        assertEquals(listOf(Ingredient("500 g", "mince")), kept.ingredients)
+        assertEquals("Alice", kept.source)
+        assertEquals(jpeg.size, luca.pb.download(kept.photoUrl!!).size)
+        assertTrue(luca.friends.waiting(luca.hid).first().isEmpty())
+
+        luca.friends.disconnect(luca.friends.friends().first().single().id)
+        assertTrue(alice.friends.friends().first().isEmpty())
+    }
+
     @Test
     fun unreachableServerIsReportedPlainly() = runBlocking {
         val pb = PocketBase(InMemorySessionStore())
@@ -154,7 +208,7 @@ class ServerIntegrationTest {
         val bobPlans = PlanRepository(bob.pb)
 
         val salmon = alice.recipes.save(alice.hid, alice.uid, Recipe(
-            title = "Salmon traybake", tags = listOf("dinner", "fish"),
+            title = "Salmon traybake", servings = "Serves 4", tags = listOf("dinner", "fish"),
             ingredients = listOf(Ingredient("4", "salmon fillets"), Ingredient("1 head", "broccoli"), Ingredient("250 g", "cherry tomatoes")),
         ))
         val monday = PlanRepository.mondayOf(java.time.LocalDate.now()).plusWeeks(1)
@@ -173,12 +227,53 @@ class ServerIntegrationTest {
         assertEquals(1, plan.summary.everyday)
 
         val listId = alice.shopping.createList(alice.hid, alice.uid, "Week", shared = true)
-        assertEquals(1, plans.shop(monday.toString(), listId))
-        val names = alice.shopping.items(alice.hid, listId).first().map { it.name }
-        assertTrue(names.toString(), "broccoli" in names)
+        // The week's shopping, for the two of them, without what's at home.
+        alice.pantry.addStaple(alice.hid, "Cherry tomatoes")
+        var week = plans.weekShop(monday.toString(), listId, emptyMap()).first().getOrThrow()
+        assertEquals(listOf(4 to 2), week.meals.map { it.serves to it.people })
+        assertEquals(
+            listOf("salmon fillets 2 buy", "broccoli 1 head buy", "cherry tomatoes 125 g home"),
+            week.items.map { "${it.name} ${it.quantity} ${it.state}" },
+        )
+        assertEquals("6", plans.weekShop(monday.toString(), null, mapOf(meal to 6)).first().getOrThrow().items.first().quantity)
+        plans.shop(monday.toString(), listId, week.items.filter { it.ticked(mapOf("broccoli" to false)) })
+        assertEquals(listOf("salmon fillets" to "2"), alice.shopping.items(alice.hid, listId).first().map { it.name to it.quantity })
+        week = plans.weekShop(monday.toString(), listId, emptyMap()).first().getOrThrow()
+        assertEquals(listOf("listed", "buy", "home"), week.items.map { it.state })
 
         // The household's own rating wins.
         plans.setHealth(salmon, "treat")
         assertEquals("treat", plans.health().first()[salmon]?.level)
+    }
+
+    /** Cooking a dish is remembered, with a thumb and a note, and the other person sees it. */
+    @Test
+    fun recipeMemoryRoundTrip() = runBlocking {
+        assumeTrue("HEARTH_TEST_URL not set", url.isNotBlank())
+        val tag = System.nanoTime().toString(36)
+        val alice = Person(url)
+        val bob = Person(url)
+        alice.auth.register(url, "Alice", "alice-m$tag@example.com", "password123")
+        bob.auth.register(url, "Bob", "bob-m$tag@example.com", "password123")
+        alice.households.create("Cooks")
+        bob.households.join(alice.households.household(alice.hid).first()!!.inviteCode)
+        val hers = MemoryRepository(alice.pb)
+        val his = MemoryRepository(bob.pb)
+        val soup = alice.recipes.save(alice.hid, alice.uid, Recipe(title = "Soup", ingredients = listOf(Ingredient("2", "onions"))))
+
+        assertTrue(his.all().first().isEmpty())
+        assertEquals(15, hers.cooked(soup))
+        assertNull(hers.cooked(soup, verdict = "up", note = "less salt"))
+        withTimeout(10_000) { his.all().first { it[soup]?.favourite == true } }
+        assertEquals(1, his.all().first()[soup]!!.times)
+        val entry = his.cookings(soup).first().single()
+        assertEquals("less salt" to alice.uid, entry.note to entry.user)
+        his.rate(soup, "down")
+        assertEquals("down", hers.all().first()[soup]!!.verdictOf(bob.uid))
+        assertFalse(hers.all().first()[soup]!!.favourite)
+        hers.setNote(entry.id, "no salt")
+        assertEquals("no salt", his.cookings(soup).first().single().note)
+        his.forget(entry.id)
+        assertTrue(hers.cookings(soup).first().isEmpty())
     }
 }

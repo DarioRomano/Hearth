@@ -248,7 +248,7 @@ func TestHugePictureRefused(t *testing.T) {
 	buf.Write(ihdr)
 	binary.Write(&buf, binary.BigEndian, crc32.ChecksumIEEE(ihdr))
 	buf.Write(make([]byte, 64))
-	if _, err := prepareImage(&buf); err == nil || !strings.Contains(err.Error(), "too large") {
+	if _, err := prepareImage(&buf, maxEdge); err == nil || !strings.Contains(err.Error(), "too large") {
 		t.Fatalf("got %v", err)
 	}
 }

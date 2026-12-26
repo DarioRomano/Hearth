@@ -1,18 +1,21 @@
-import { LEVEL, useHealth, type Level } from '../lib/plan';
+import { isoDay, LEVEL, useHealth, type Level } from '../lib/plan';
 import { LevelBadge } from './Plan';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { ChefHat, Copy, Pencil, ShoppingBasket, Trash2 } from 'lucide-react';
+import { ChefHat, Copy, Pencil, Send, ShoppingBasket, Trash2 } from 'lucide-react';
 import { scaleQuantity, servingsOf } from '../lib/cooking';
 import { CookMode } from './CookMode';
-import { hearth, pb, photoUrl, type PantryItem, type Recipe, type ShoppingList } from '../lib/pb';
+import { hearth, pb, photoUrl, type PantryItem, type Recipe, type ShoppingList, type User } from '../lib/pb';
 import { useRecord, useRecords, useUser } from '../lib/hooks';
 import { formatIngredient } from '../lib/ingredients';
 import { nameKey } from '../lib/names';
 import { recipeTags } from '../lib/search';
-import { copyText, Dialog, useAction, useToast } from '../ui';
+import { copyText, Dialog, useAction } from '../ui';
 import { cheer } from '../pets';
 import { magnet } from '../doodles';
+import { SendRecipe } from './Friends';
+import { cookedRecipe, useMemory, verdictOf, type Cooking } from '../lib/memory';
+import { cookedMessage, CookingNotes, HowWasIt, MemoryLine } from './RecipeMemory';
 
 export function recipeAsText(r: Recipe): string {
   return [
@@ -38,12 +41,17 @@ function RecipeView({ id }: { id: string | undefined }) {
   const user = useUser()!;
   const navigate = useNavigate();
   const act = useAction();
-  const toast = useToast();
   const recipe = useRecord<Recipe>('recipes', id);
   const { records: pantry } = useRecords<PantryItem>('pantry', `household = "${user.household}"`, 'name');
   const [ticked, setTicked] = useState<Set<number> | null>(null);
   const [adding, setAdding] = useState(false);
   const [cooking, setCooking] = useState(false);
+  const [sending, setSending] = useState(false);
+  // After cooking: how was it? With what it earned, or null when that isn't saved yet.
+  const [asking, setAsking] = useState<{ earned: string | null } | null>(null);
+  const memory = useMemory();
+  const { records: members } = useRecords<User>('users', `household = "${user.household}"`, 'name');
+  const { records: cookings } = useRecords<Cooking>('cookings', id ? `recipe = "${id}"` : null, '-day,-created');
   // Cooking for more (or fewer) than the recipe says: every quantity follows.
   const [serves, setServes] = useState<number | null>(null);
 
@@ -71,6 +79,8 @@ function RecipeView({ id }: { id: string | undefined }) {
         <h1>{recipe.title || 'Untitled recipe'}</h1>
         <button className="btn bare" aria-label="Copy recipe as text" title="Copy as text"
           onClick={() => act(() => copyText(recipeAsText(recipe)), 'Recipe copied')}><Copy size={18} /></button>
+        <button className="btn bare" aria-label="Send to another household" title="Send to another household"
+          onClick={() => setSending(true)}><Send size={18} /></button>
         {!!recipe.steps?.some((s) => s.trim()) && (
           <button className="btn" onClick={() => setCooking(true)}><ChefHat size={18} aria-hidden />Start cooking</button>
         )}
@@ -90,7 +100,9 @@ function RecipeView({ id }: { id: string | undefined }) {
           </p>
         </div>
       )}
+      {memory && <MemoryLine recipe={recipe} memory={memory[recipe.id]} members={members ?? []} />}
       <HealthLine recipe={recipe} />
+      <CookingNotes cookings={cookings ?? []} members={members ?? []} />
       <div className="spread">
         <section className="ingredients" aria-label="Ingredients">
           <h2>Ingredients</h2>
@@ -116,9 +128,9 @@ function RecipeView({ id }: { id: string | undefined }) {
             </label>
           ))}
           <button className="btn quiet cook-btn" onClick={() => act(async () => {
-            const r = await hearth<{ points: number; already?: boolean }>(`/recipes/${recipe.id}/cooked`);
+            const r = await cookedRecipe(recipe.id);
             cheer(r.points);
-            toast(r.already ? 'Already counted today. Enjoy it!' : `Cooked! +${r.points} points, and Haku is eyeing the leftovers.`);
+            setAsking({ earned: cookedMessage(r) });
           })}>I cooked this</button>
           {ingredients.length > 0 && (
             <button className="btn" style={{ marginTop: 16, width: '100%' }} disabled={!chosen.length} onClick={() => setAdding(true)}>
@@ -136,9 +148,18 @@ function RecipeView({ id }: { id: string | undefined }) {
           {recipe.source && <p className="small muted">From {recipe.source}</p>}
         </section>
       </div>
-      {cooking && <CookMode recipe={recipe} factor={factor} onClose={() => setCooking(false)} />}
+      {cooking && (
+        <CookMode recipe={recipe} factor={factor} notes={(cookings ?? []).map((c) => c.note).filter(Boolean).slice(0, 3)}
+          onClose={() => setCooking(false)} onDone={() => { setCooking(false); setAsking({ earned: null }); }} />
+      )}
+      <HowWasIt recipe={recipe} open={asking !== null} earned={asking?.earned ?? null} onClose={() => setAsking(null)}
+        verdict={verdictOf(memory?.[recipe.id], user.id)}
+        note={cookings?.find((c) => c.user === user.id && c.day === isoDay(new Date()))?.note ?? ''} />
       <Dialog open={adding} onClose={() => setAdding(false)}>
         <AddToList recipe={recipe} ingredients={chosen} onDone={() => setAdding(false)} />
+      </Dialog>
+      <Dialog open={sending} onClose={() => setSending(false)}>
+        <SendRecipe recipe={recipe} onDone={() => setSending(false)} />
       </Dialog>
     </article>
   );
@@ -198,7 +219,7 @@ function HealthLine({ recipe }: { recipe: Recipe }) {
     <div className="row health-line small" style={{ flexWrap: 'wrap', marginBottom: 22 }}>
       <LevelBadge level={health.level} />
       <span className="muted">{health.manual ? 'set by your household' : why.length ? why.join(', ') : 'nothing stood out'}</span>
-      <label className="row muted">Rate it yourself
+      <label className="row muted">How healthy is it?
         <select className="field" style={{ width: 'auto', padding: '4px 8px' }} value={recipe.health ?? ''}
           onChange={(e) => act(() => pb.collection('recipes').update(recipe.id, { health: e.target.value }))}>
           <option value="">Let Hearth decide</option>

@@ -25,3 +25,13 @@ function singular(w: string): string {
 export function normalizeTag(raw: string): string {
   return raw.trim().toLowerCase().replace(/\s+/g, ' ').replace(/^#/, '');
 }
+
+/** Who sent a recipe: "Luca (Away)", or the household's name when the sender has none. */
+export function sentBy(r: { sender: string; from_name: string }): string {
+  return r.sender ? `${r.sender} (${r.from_name})` : r.from_name;
+}
+
+/** "Luca, Sofia and Tom" */
+export function nameList(names: string[]): string {
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}

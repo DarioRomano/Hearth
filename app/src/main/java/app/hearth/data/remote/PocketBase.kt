@@ -5,7 +5,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -160,6 +162,40 @@ class PocketBase(
             // find the way to the NAS again, once, and repeat the request there.
             if (store.quickConnectId.isNotBlank() && reresolve()) return send(method, path, body, query)
             throw ApiException(response.code, "Something other than Hearth answered at ${store.serverUrl}.")
+        }
+    }
+
+    /**
+     * A GET in the background that the server may take minutes to answer.
+     * Unlike [send] it ends at once when cancelled, and a failure doesn't
+     * tell the screens that the server can't be reached.
+     */
+    suspend fun poll(path: String, query: Map<String, String>): JsonElement? {
+        while (true) {
+            val request = Request.Builder().url(url(path, query)).header("Authorization", store.token).build()
+            val why = try {
+                val call = http.newCall(request)
+                return kotlinx.coroutines.coroutineScope {
+                    // Closes the connection when this is cancelled, which ends the blocking read.
+                    val hangUp = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                        try { kotlinx.coroutines.awaitCancellation() } finally { call.cancel() }
+                    }
+                    try {
+                        withContext(Dispatchers.IO) { call.execute().use { handle(it) } }
+                    } finally {
+                        hangUp.cancel()
+                    }
+                }
+            } catch (e: ApiException) {
+                throw e
+            } catch (e: IOException) {
+                e.message
+            } catch (e: kotlinx.serialization.SerializationException) {
+                "something other than Hearth answered"
+            }
+            currentCoroutineContext().ensureActive()
+            // With QuickConnect the way to the NAS may have changed: find it and ask there.
+            if (store.quickConnectId.isBlank() || !reresolve()) throw ApiException(0, "No answer from ${store.serverUrl}: $why")
         }
     }
 
@@ -438,7 +474,8 @@ class PocketBase(
         const val ALL = "*"
         val TOPICS = listOf(
             "users", "households", "lists", "items", "notes", "recipes", "pantry", "activity",
-            "meals", "meal_votes", "purchases",
+            "meals", "meal_votes", "purchases", "friendships", "sent_recipes", "receipts", "cookings", "recipe_ratings",
+            "recipe_drafts",
         )
         private val JSON = "application/json".toMediaType()
         private val EMPTY_JSON = "{}".toRequestBody(JSON)

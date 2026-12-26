@@ -79,7 +79,6 @@ import app.hearth.data.PlanMeal
 import app.hearth.data.PlanRepository
 import app.hearth.data.model.Household
 import app.hearth.data.model.Recipe
-import app.hearth.data.model.ShoppingList
 import app.hearth.ui.common.Avatar
 import app.hearth.ui.common.HearthViewModel
 import app.hearth.ui.theme.LocalHearthStyle
@@ -111,8 +110,6 @@ class PlanViewModel(private val c: AppContainer, private val s: Session, today: 
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val household: StateFlow<Household?> = c.households.household(s.householdId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-    val lists: StateFlow<List<ShoppingList>> = c.shopping.lists(s.householdId, s.uid)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun move(weeks: Long) { from.value = from.value.plusWeeks(weeks) }
     fun showThisWeek() { from.value = thisWeek }
@@ -134,14 +131,12 @@ class PlanViewModel(private val c: AppContainer, private val s: Session, today: 
         say("${alt.title} is on for ${dayName(day)}" + if (r.earned.isNotEmpty()) ". ${r.earned}" else "")
     }
 
-    fun shop(list: ShoppingList) = launchSafely {
-        val n = c.plan.shop(from.value.toString(), list.id)
-        say(if (n == 0) "Nothing from the recipe book on the plan yet" else "What $n ${if (n == 1) "recipe needs" else "recipes need"} is on ${list.name}")
-    }
+    /** The week's shopping is on a list; [text] says which. */
+    fun shopped(text: String) = say(text)
 }
 
 private val SHORT_DATE = DateTimeFormatter.ofPattern("d MMM")
-private fun dayName(date: String) = LocalDate.parse(date).dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
+internal fun dayName(date: String) = LocalDate.parse(date).dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
 
 private val Leaf = Color(0xFF7CC08F)
 private val LeafSoft = Color(0xFFD6EEDC)
@@ -226,7 +221,7 @@ fun PlanScreen(onOpenRecipe: (String) -> Unit, today: () -> LocalDate = { LocalD
             }
             val open = p.days.filter { it.chosen.isEmpty() && it.date >= todayIso }
             if (p.ideas.isNotEmpty() && open.isNotEmpty()) item { Ideas(p, open) { day, alt -> vm.suggest(day, alt.title, recipes.firstOrNull { it.id == alt.recipe }) } }
-            if (p.days.any { d -> d.chosenMeal?.recipe != null }) {
+            if (p.days.any { d -> d.date >= todayIso && d.chosenMeal?.recipe != null }) {
                 item {
                     Button(onClick = { shopping = true }) {
                         Icon(Icons.Outlined.ShoppingBasket, null)
@@ -245,20 +240,7 @@ fun PlanScreen(onOpenRecipe: (String) -> Unit, today: () -> LocalDate = { LocalD
         }
     }
     if (shopping) {
-        val lists by vm.lists.collectAsStateWithLifecycle()
-        AlertDialog(
-            onDismissRequest = { shopping = false },
-            title = { Text("Shop for the week") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("What the week's recipes need goes on this list, merged with what's on it.")
-                    if (lists.isEmpty()) Text("Make a list first, on the Lists tab.")
-                    lists.forEach { l -> OutlinedButton(onClick = { vm.shop(l); shopping = false }, Modifier.fillMaxWidth()) { Text(l.name) } }
-                }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { shopping = false }) { Text("Cancel") } },
-        )
+        WeekShopScreen(from.toString(), onClose = { shopping = false }, onAdded = { shopping = false; vm.shopped(it) })
     }
 }
 
@@ -425,7 +407,7 @@ private fun Ideas(p: Plan, open: List<PlanDay>, add: (String, Alternative) -> Un
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text("Ideas for open days", style = MaterialTheme.typography.titleLarge)
-        Text("Everyday meals first, and the ones you haven't had for longest.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("A few favourites you haven't had lately, then everyday meals, longest ago first.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             open.forEach { d -> FilterChip(selected = d.date == target, onClick = { target = d.date }, label = { Text(dayName(d.date)) }) }
         }
@@ -436,6 +418,7 @@ private fun Ideas(p: Plan, open: List<PlanDay>, add: (String, Alternative) -> Un
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(i.title, fontWeight = FontWeight.Bold)
+                    if (i.favourite) app.hearth.ui.recipes.FavouriteLabel()
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         LevelLabel(i.level)
                         Text(i.why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)

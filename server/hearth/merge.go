@@ -19,6 +19,21 @@ type ItemInsert struct{ Name, Quantity, RecipeTitle string }
 // an ingredient already on the list (and not yet bought) gets its quantity
 // appended ("1 + 2") instead of a second row.
 func PlanMerge(existing []ExistingItem, add []Ingredient, recipeTitle string) ([]ItemUpdate, []ItemInsert) {
+	all := make([]recipeIngredient, len(add))
+	for i, ing := range add {
+		all[i] = recipeIngredient{ing, recipeTitle}
+	}
+	return planMergeAll(existing, all)
+}
+
+// recipeIngredient is something to add and the recipe it's for (or several: "Soup, Curry").
+type recipeIngredient struct {
+	Ingredient
+	RecipeTitle string
+}
+
+// planMergeAll is PlanMerge for the ingredients of several recipes at once.
+func planMergeAll(existing []ExistingItem, add []recipeIngredient) ([]ItemUpdate, []ItemInsert) {
 	open := map[string]ExistingItem{}
 	for _, it := range existing {
 		if !it.Checked {
@@ -45,11 +60,12 @@ func PlanMerge(existing []ExistingItem, add []Ingredient, recipeTitle string) ([
 				updateOrder = append(updateOrder, cur.ID)
 			}
 			u.Quantity = combine(u.Quantity, qty)
-			u.RecipeTitle = mergeTitles(u.RecipeTitle, recipeTitle)
+			u.RecipeTitle = mergeTitles(u.RecipeTitle, ing.RecipeTitle)
 		} else if ins := inserts[key]; ins != nil {
 			ins.Quantity = combine(ins.Quantity, qty)
+			ins.RecipeTitle = mergeTitles(ins.RecipeTitle, ing.RecipeTitle)
 		} else {
-			inserts[key] = &ItemInsert{Name: name, Quantity: qty, RecipeTitle: recipeTitle}
+			inserts[key] = &ItemInsert{Name: name, Quantity: qty, RecipeTitle: ing.RecipeTitle}
 			insertOrder = append(insertOrder, key)
 		}
 	}
@@ -74,17 +90,15 @@ func combine(a, b string) string {
 	return a + " + " + b
 }
 
+// mergeTitles adds the recipes in b to those in a, each once.
 func mergeTitles(a, b string) string {
 	if a == "" {
 		return b
 	}
-	if b == "" {
-		return a
-	}
-	for _, t := range strings.Split(a, ", ") {
-		if t == b {
-			return a
+	for _, t := range strings.Split(b, ", ") {
+		if t != "" && !strings.Contains(", "+a+", ", ", "+t+", ") {
+			a += ", " + t
 		}
 	}
-	return a + ", " + b
+	return a
 }

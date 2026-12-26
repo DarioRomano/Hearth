@@ -103,7 +103,7 @@
           <div class="what">
             <h4>One of you is at the shop</h4>
             <p>The list is sorted by aisle and says what each thing is for. The Android app keeps it on the phone, so ticking things off works without signal.</p>
-            <p>Tap “I'm at the shop” and the others get a message in time to add the thing they forgot. Afterwards, photograph the receipt and Hearth ticks off what you bought.</p>
+            <p>Tap “I'm at the shop” and the others get a message in time to add the thing they forgot. Afterwards, photograph the receipt: Hearth ticks off what you bought and shows what you spend each month and what got more expensive.</p>
           </div>
           <picture class="pic"><source srcset="img/list-dark.webp" media="(prefers-color-scheme: dark)" /><img src="img/list.webp" width="780" height="845" loading="lazy" alt="A shopping list by aisle: spinach for red lentil dal and fennel for baked cod under Fruit and veg, then bread, milk and eggs" /></picture>
         </li>
@@ -263,18 +263,19 @@
               <li>photos of recipes and receipts go to Anthropic or Google, if you added a key;</li>
               <li>a barcode it hasn't seen is looked up on Open Food Facts;</li>
               <li>a recipe link you paste is opened to read the recipe;</li>
-              <li>messages to phones go through ntfy, if you set it up;</li>
+              <li>messages to phones go through ntfy as well, if you set that up;</li>
               <li>it checks GitHub for new versions.</li>
             </ul>
             <p>Adding by voice uses your browser's or phone's own speech recognition.</p>
           </details>
           <details>
             <summary>What is the admin page for?</summary>
-            <p>Go to <code>http://&lt;your-nas&gt;:8090/_/</code> and sign in with the admin email and password. There you can reset someone's password (Collections, users), and add an API key, connect Home Assistant, set up phone messages or stop new sign-ups (Collections, settings).</p>
+            <p>Go to <code>http://&lt;your-nas&gt;:8090/_/</code> and sign in with the admin email and password. There you can reset someone's password (Collections, users), and add an API key, connect Home Assistant or stop new sign-ups (Collections, settings).</p>
           </details>
           <details>
             <summary>How do messages reach our phones?</summary>
-            <p>Through <a href="https://ntfy.sh">ntfy</a>, a free app. Make up a topic name nobody would guess, such as <code>our-hearth-7f3k9q</code>, and set <code>ntfy_url</code> on the admin page to <code>https://ntfy.sh/our-hearth-7f3k9q</code>. Everyone then subscribes to that topic in the ntfy app.</p>
+            <p>Straight from the NAS to Hearth's Android app, with no other app or service in between. On each phone, turn on Notifications on the Household page, and choose whether they come right away or now and then, which is easier on the battery. Each household only gets its own.</p>
+            <p>For phones without the app, such as an iPhone, the first household on the NAS can also use <a href="https://ntfy.sh">ntfy</a>, a free app. Make up a topic name nobody would guess, such as <code>our-hearth-7f3k9q</code>, set <code>ntfy_url</code> on the admin page to <code>https://ntfy.sh/our-hearth-7f3k9q</code>, and subscribe to that topic in the ntfy app.</p>
           </details>
           <details>
             <summary>How do I connect Home Assistant?</summary>
@@ -282,11 +283,11 @@
           </details>
           <details>
             <summary>How do I back it up?</summary>
-            <p>On the admin page, open Settings, Backups. Make one now or set a schedule, and keep a downloaded copy with your other backups.</p>
+            <p>It backs itself up. Every night at 03:00 a copy of everything goes into the shared folder <b>hearth</b> on your NAS, or another folder you choose. The last 7 nights are kept, and one a week for about a month. If a backup fails, Hearth tells you.</p>
           </details>
           <details>
             <summary>What happens if I uninstall it?</summary>
-            <p>Everything in Hearth is deleted: lists, recipes, notes and photos. Download a backup first if you might want them.</p>
+            <p>Everything in Hearth is deleted: lists, recipes, notes and photos. The nightly backups stay in the shared folder <b>hearth</b>, and a new install can restore them.</p>
           </details>
           <details>
             <summary>Something doesn't work</summary>
