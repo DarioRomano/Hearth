@@ -63,6 +63,8 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import app.hearth.AppContainer
+import app.hearth.data.BackupStatus
+import app.hearth.data.fileSize
 import app.hearth.data.model.Household
 import app.hearth.ui.common.HearthViewModel
 import app.hearth.ui.common.LocalSession
@@ -76,6 +78,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class HouseholdViewModel(private val c: AppContainer, private val s: Session) : HearthViewModel() {
     /** The code just made for another household to connect with. */
@@ -99,6 +103,19 @@ class HouseholdViewModel(private val c: AppContainer, private val s: Session) : 
             serverUpdate.value = cfg.serverUpdate
         }
     }
+
+    val backups = MutableStateFlow<BackupStatus?>(null)
+    /** Looks at the backups, again and again while one is being made. */
+    fun watchBackups() {
+        viewModelScope.launch {
+            do {
+                runCatching { backups.value = c.backups.status() }
+                val running = backups.value?.running == true
+                if (running) delay(2_000)
+            } while (running)
+        }
+    }
+    fun backUpNow() = launchSafely { backups.value = c.backups.now(); watchBackups() }
 
     fun rename(name: String) = launchSafely { c.households.rename(s.householdId, name) }
     fun renameMe(name: String) = launchSafely { c.auth.rename(s.uid, name); say("Name changed") }
@@ -238,6 +255,7 @@ fun HouseholdScreen(onBack: () -> Unit = {}) {
             LookCard(vm)
             UpdatesCard()
             TvCard(vm)
+            BackupCard(vm)
 
             androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().sticker(MaterialTheme.colorScheme.surfaceContainerLowest, offset = 3.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -369,6 +387,38 @@ private fun UpdatesCard() {
                     OutlinedButton(onClick = updater::askToAllow) { Text("Allow updates") }
                 }
             }
+        }
+    }
+}
+
+/** The nightly backups, for the household the NAS belongs to. */
+@Composable
+private fun BackupCard(vm: HouseholdViewModel) {
+    val status by vm.backups.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.watchBackups() }
+    val b = status?.takeIf { it.mine } ?: return
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().sticker(MaterialTheme.colorScheme.surfaceContainerLowest, offset = 3.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Backups", style = MaterialTheme.typography.titleMedium)
+            if (!b.on) {
+                Text(
+                    "Off. To have everything copied to a folder on the NAS every night, set backup_folder on Hearth's admin page (Collections, settings).",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                return@Column
+            }
+            b.error?.let { Text("The last backup failed. $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
+            val last = b.lastAt?.let { android.text.format.DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS) }
+            Text(
+                if (last == null) "No backup yet. The first one is made within a few minutes."
+                else "${if (b.error != null) "Last good backup" else "Last backup"}: $last (${fileSize(b.size)}).",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                "Every night at 03:00, everything in Hearth is copied to ${b.folder} on the NAS. The last 7 nights are kept, and one a week for about a month.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(enabled = !b.running, onClick = vm::backUpNow) { Text(if (b.running) "Backing up…" else "Back up now") }
         }
     }
 }

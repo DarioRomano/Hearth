@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
             "receipt" -> "spending?camera=true"
             else -> asked
         }
-        if (route in setOf("pantry", "lists", "plan", "calendar", "recipes", "spending?camera=true") || Regex("^list/[a-z0-9]{1,30}(\\?voice=true)?$").matches(route)) {
+        if (route in setOf("pantry", "lists", "plan", "calendar", "recipes", "household", "spending?camera=true") || Regex("^list/[a-z0-9]{1,30}(\\?voice=true)?$").matches(route)) {
             c.openRoute.value = route
         }
         intent.removeExtra(OPEN)

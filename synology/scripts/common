@@ -9,6 +9,18 @@ PIDFILE="$PKGVAR/hearth.pid"
 LOGFILE="$PKGVAR/hearth.log"
 PORT=8090
 
+# Hearth's shared folder. DSM makes it when the package starts, gives Hearth's
+# user access (data-share in conf/resource), links it here, and keeps it when
+# Hearth is uninstalled.
+shared_folder() {
+    link="/var/packages/hearth/shares/hearth"
+    if [ -d "$link" ]; then readlink -f "$link"; return; fi
+    for d in /volume[0-9]*/hearth; do
+        if [ -d "$d" ]; then echo "$d"; return; fi
+    done
+    echo "$link"   # not there: Hearth says so where the backups are shown
+}
+
 # Picks the server binary for this NAS's processor.
 select_binary() {
     case "$(uname -m)" in

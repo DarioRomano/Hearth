@@ -200,24 +200,6 @@ func (in *inbox) owner() string {
 	return first[0].Id
 }
 
-// inboxFolderProblem says in plain words why a folder can't be read; "" when it can.
-func inboxFolderProblem(dir string) string {
-	f, err := os.Open(dir)
-	if err == nil {
-		defer f.Close()
-		if _, err = f.Readdirnames(1); err == nil || errors.Is(err, io.EOF) {
-			return ""
-		}
-	}
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return "The folder " + dir + " isn't there."
-	case errors.Is(err, fs.ErrPermission):
-		return "Hearth isn't allowed to read " + dir + ". On a Synology NAS: Control Panel, Shared Folder, Edit, Permissions, System internal user, and give \"hearth\" read access."
-	}
-	return dir + " isn't a folder Hearth can read."
-}
-
 // ---- What's in the folder ----
 
 type inboxFile struct {
@@ -563,7 +545,7 @@ func (b *pictureScan) load(ctx context.Context, count int) (bookPages, error) {
 			if err != nil {
 				return p, errPicture{i + 1, "This picture can't be opened."}
 			}
-			img, err = prepareImage(f)
+			img, err = prepareImage(f, maxEdge)
 			f.Close()
 			if err != nil {
 				return p, errPicture{i + 1, "This isn't a picture Hearth can read."}
@@ -656,7 +638,7 @@ func (in *inbox) run(ctx context.Context) string {
 	if dir == "" || hid == "" || scanner == nil {
 		return "" // the page says what's missing
 	}
-	if inboxFolderProblem(dir) != "" {
+	if folderProblem(dir, false) != "" {
 		return ""
 	}
 	before, err := listInbox(dir)
@@ -690,7 +672,7 @@ func (in *inbox) run(ctx context.Context) string {
 		if r.found > 1 {
 			title = fmt.Sprintf("%d recipes to check", r.found)
 		}
-		notify(in.app, hid, title, "Read from your scans. They're waiting under Recipes in Hearth.", "book")
+		sendNews(in.app, hid, News{Title: title, Body: "Read from your scans. They're waiting under Recipes in Hearth.", Tags: "book", Open: "recipes"})
 	}
 	if stopped != nil {
 		in.app.Logger().Warn("recipe inbox: stopped early", "error", stopped)
@@ -958,7 +940,7 @@ func (in *inbox) status(e *core.RequestEvent) error {
 	if dir == "" {
 		return e.JSON(http.StatusOK, s)
 	}
-	if p := inboxFolderProblem(dir); p != "" {
+	if p := folderProblem(dir, false); p != "" {
 		s.Problem = p
 		return e.JSON(http.StatusOK, s)
 	}
@@ -997,7 +979,7 @@ func (in *inbox) readNow(e *core.RequestEvent) error {
 	if dir == "" {
 		return e.BadRequestError("There's no recipe inbox folder yet. Set one on the admin page.", nil)
 	}
-	if p := inboxFolderProblem(dir); p != "" {
+	if p := folderProblem(dir, false); p != "" {
 		return e.BadRequestError(p, nil)
 	}
 	if s, _ := in.settings.scannerFor(e.App); s == nil {

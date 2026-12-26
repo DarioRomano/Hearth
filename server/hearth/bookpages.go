@@ -235,7 +235,7 @@ func (b *pdfBook) picture(ctx context.Context, page int) (out []byte) {
 		if box == nil || math.Abs(float64(cfg.Width)/float64(cfg.Height)/box.AspectRatio()-1) > 0.05 {
 			return nil
 		}
-		if jpg, err := prepareImage(bytes.NewReader(raw)); err == nil {
+		if jpg, err := prepareImage(bytes.NewReader(raw), maxEdge); err == nil {
 			return jpg
 		}
 	}

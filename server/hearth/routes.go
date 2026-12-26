@@ -62,6 +62,7 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 	registerCalendarHooks(app)
 	inbox := newInbox(app, cfg, settings)
 	inbox.schedule()
+	backups := registerBackupHooks(app)
 	app.OnRecordCreateRequest("users").BindFunc(func(e *core.RecordRequestEvent) error {
 		if !settings.signupOpen(e.App) && !e.HasSuperuserAuth() {
 			return e.ForbiddenError("Sign-ups are turned off on this server. Ask the owner to create your account.", nil)
@@ -114,6 +115,7 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 		registerFriends(auth)
 		registerSpending(auth)
 		inbox.register(auth)
+		registerBackups(auth, backups)
 		registerShoppingExtras(auth, func(app core.App) recognizer { s, _ := settings.scannerFor(app); return s })
 		return se.Next()
 	})

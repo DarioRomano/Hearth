@@ -293,8 +293,7 @@ func haAllowed(app core.App, hid string) bool {
 		}
 		return false
 	}
-	first, err := app.FindRecordsByFilter("households", "id != ''", "created", 1, 0)
-	return err == nil && len(first) == 1 && first[0].Id == hid
+	return hid != "" && hid == firstHousehold(app)
 }
 
 func (c *haClient) do(ctx context.Context, app core.App, method, path string, body, out any) error {

@@ -239,8 +239,8 @@ password from the installer. There you can:
   `gemini_api_key` turns on recipe scanning (with both, `scan_with` picks;
   Claude if it's empty); tick `signup_closed` once everyone has an account, so
   nobody else can sign up;
-- **make backups:** Settings → Backups, now or on a schedule. Download them to
-  keep them with your other backups;
+- **choose where backups go:** Collections → settings → `backup_folder`
+  (see [Backups](#backups)), and restore one under Settings → Backups;
 - **send news through ntfy too:** Collections → settings → `ntfy_url` (see below).
 
 ### News on your phone
@@ -295,6 +295,37 @@ most 3 degrees a tap, within the limits HA gives. If there's more than one
 household on the server, only the first one created gets Home; list others
 by id in `ha_households` (comma-separated).
 
+### Backups
+
+Every night at 03:00 Hearth copies everything (database, photos, accounts and
+settings) into one zip file outside its own data. If the NAS is off then, it
+does so when it's on again. The last 7 nights are kept, and one a week for about
+a month. Each backup is read back in full before it counts.
+
+On a Synology they go in the shared folder **hearth**, under **Backups**. DSM
+makes that folder for the package and keeps it if you uninstall Hearth. For
+another folder:
+
+1. **Control Panel → Shared Folder**, edit the folder, **Permissions**, choose
+   **System internal user** and give **hearth** Read/Write.
+2. On the admin page, Collections → settings, set `backup_folder` to its full
+   path, like `/volume1/backups/hearth`. `off` turns backups off.
+
+The first household made on the server sees how the backups are doing on its
+Household page, and can make one there at any time. If one fails, a warning
+shows in the web and Android apps, and goes to phones that get
+[Hearth's news](#news-on-your-phone). Hearth then tries again every hour.
+
+A backup holds everyone's data, and the API keys set on the admin page. Give
+only people you trust access to the folder. It's on the same NAS as Hearth, so
+include it in Hyper Backup or a USB copy as well if you want to survive the NAS
+itself breaking.
+
+**To restore one:** on the admin page (after a new install, sign in with the
+admin account you just made), Settings → Backups, upload the zip and choose
+**Restore**. Everything goes back to that night, the admin account included.
+Settings from the installer (`hearth.env`) aren't in the backup.
+
 ### Updating
 
 Let Package Center tell you about new versions: Hearth is its own package
@@ -316,8 +347,9 @@ Install** in Package Center.
 
 ### Uninstalling
 
-Uninstalling deletes all of Hearth's data (lists, recipes, notes, photos).
-Download a backup from the admin page first if you might want it back.
+Uninstalling deletes all of Hearth's data (lists, recipes, notes, photos), but
+not the [backups](#backups) in the shared folder. To save today's changes too,
+choose **Back up now** on the Household page first.
 
 ### Where things are
 
@@ -454,7 +486,7 @@ docker exec -u hearth hearth hearth superuser upsert you@example.com 'a-long-pas
 ```
 
 Then open `http://<your-nas>:8090`. Data is in `hearth-data/` next to
-`docker-compose.yml`; back it up with your NAS backups. To update: `git pull`
+`docker-compose.yml`, and the nightly [backups](#backups) in `hearth-backups/`. To update: `git pull`
 and `docker compose up -d --build`. The settings in `.env`:
 
 | Variable | Default | What it does |
@@ -464,7 +496,8 @@ and `docker compose up -d --build`. The settings in `.env`:
 | `HEARTH_GEMINI_MODEL` | `gemini-flash-latest` | The Gemini model to read photos with. |
 | `HEARTH_ALLOW_SIGNUP` | `true` | `false` stops new accounts from being created. |
 | `HEARTH_RECIPE_INBOX` | *(empty)* | A folder with scans of cookbooks to read overnight (see [The recipe inbox](#the-recipe-inbox)). |
-| `TZ` | `UTC` | Your time zone, like `Europe/Rome`: when a day starts, and when the 18:00 reminders go out. |
+| `HEARTH_BACKUP_DIR` | *(empty)* | Where nightly backups go, inside the container (`docker-compose.yml` sets `/backups`). Empty: no backups. |
+| `TZ` | `UTC` | Your time zone, like `Europe/Rome`: when a day starts, and when the 18:00 reminders and 03:00 backups are. |
 | `HEARTH_NTFY_URL` | *(empty)* | An ntfy topic for news to phones without the app (see [News on your phone](#news-on-your-phone)). |
 | `HEARTH_HA_URL` | *(empty)* | Home Assistant's address, as the server reaches it (see [Home Assistant](#home-assistant)). |
 | `HEARTH_HA_TOKEN` | *(empty)* | A long-lived access token from Home Assistant. |

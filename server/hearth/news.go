@@ -55,7 +55,7 @@ func init() {
 			&core.TextField{Name: "kind", Max: 40},
 			&core.TextField{Name: "title", Required: true, Max: 1000},
 			&core.TextField{Name: "body", Max: 5000},
-			// The screen a tap opens in the app: "list/<id>", "pantry", "plan", "calendar", "recipes".
+			// The screen a tap opens in the app: "list/<id>", "pantry", "plan", "calendar", "recipes", "household".
 			&core.TextField{Name: "open", Max: 100},
 			// Always growing, so a phone can ask for what came after the last it saw.
 			&core.NumberField{Name: "seq", OnlyInt: true, Required: true},
@@ -102,11 +102,6 @@ var newsKinds = map[string]string{
 	"warning":        "ranout",
 	"fork_and_knife": "dinner",
 	"calendar":       "reminder",
-}
-
-// notify sends news to a household's phones; see sendNews.
-func notify(app core.App, hid, title, message, tags string) bool {
-	return sendNews(app, hid, News{Title: title, Body: message, Tags: tags})
 }
 
 // sendNews hands news to the household's phones, and to ntfy if that's set

@@ -301,7 +301,7 @@ func TestInboxTrouble(t *testing.T) {
 		t.Fatal(err)
 	}
 	it.run()
-	if p := it.me.must(200, "GET", "/api/hearth/inbox", nil)["problem"].(string); !strings.Contains(p, "isn't there") {
+	if p := it.me.must(200, "GET", "/api/hearth/inbox", nil)["problem"].(string); !strings.Contains(p, "no folder") {
 		t.Errorf("problem: %q", p)
 	}
 	if code, _ := it.me.do("POST", "/api/hearth/inbox/read", nil); code != 400 {
@@ -332,7 +332,7 @@ func TestInboxOnSynology(t *testing.T) {
 	app, _ := serverWithApp(t, func(scanKey) recognizer { return nil }, cfg)
 	in := newInbox(app, cfg, &settingsState{cfg: cfg})
 	dir, _ := in.folder()
-	eq(t, "problem", inboxFolderProblem(dir), "")
+	eq(t, "problem", folderProblem(dir, false), "")
 	writeFile(t, filepath.Join(share, "Recipe inbox", "a.jpg"), scanJPEG(t, 0))
 	files, err := listInbox(dir)
 	if err != nil || len(files) != 1 || files[0].path != "a.jpg" {
@@ -340,7 +340,7 @@ func TestInboxOnSynology(t *testing.T) {
 	}
 	in.cfg.Share = filepath.Join(share, "nowhere")
 	dir, _ = in.folder()
-	if p := inboxFolderProblem(dir); !strings.Contains(p, "isn't there") {
+	if p := folderProblem(dir, false); !strings.Contains(p, "no folder") {
 		t.Errorf("problem: %q", p)
 	}
 }

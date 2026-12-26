@@ -1027,3 +1027,8 @@ h2 + .recipe-grid:has(.draft-card) { margin-top: 14px; }
   /* On a phone the page comes first, then what was read from it. */
   .editor-grid.with-scan > :nth-child(2) { order: -1; }
 }
+
+/* The nightly backup failed: on every page for the household that looks after the NAS. */
+.backup-warning { display: flex; gap: 10px; align-items: flex-start; }
+.backup-warning svg { flex: none; margin-top: 2px; color: var(--tomato); }
+.main > .backup-warning { margin-bottom: 18px; }

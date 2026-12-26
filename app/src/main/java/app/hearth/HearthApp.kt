@@ -18,6 +18,7 @@ import app.hearth.data.SessionPrefs
 import app.hearth.data.ShoppingRepository
 import app.hearth.data.BrowserQuickConnect
 import app.hearth.data.AppUpdater
+import app.hearth.data.BackupRepository
 import app.hearth.data.CalendarRepository
 import app.hearth.data.HomeUpdateWorker
 import app.hearth.data.InUse
@@ -74,6 +75,7 @@ class AppContainer(app: Application) {
     val plan = PlanRepository(pb)
     val calendar = CalendarRepository(pb)
     val home = HomeRepository(pb)
+    val backups = BackupRepository(pb)
     val extras = ShoppingExtras(pb, app)
     val spending = SpendingRepository(pb)
 
