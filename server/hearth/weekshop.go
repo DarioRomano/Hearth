@@ -332,7 +332,7 @@ func addUp(needs []need, stocked map[string]bool, listed func(key, recipe string
 		default:
 			it.State, it.Recipes = shopBuy, r.from
 		}
-		it.Quantity = clip(sumQuantities(amounts), 100)
+		it.Quantity = shorten(sumQuantities(amounts), 100)
 		out = append(out, it)
 	}
 	return out
@@ -347,8 +347,8 @@ func contains(all []string, s string) bool {
 	return false
 }
 
-// clip keeps a text within what its field holds.
-func clip(s string, n int) string {
+// shorten keeps a text within what its field holds.
+func shorten(s string, n int) string {
 	if utf8.RuneCountInString(s) <= n {
 		return s
 	}
