@@ -62,18 +62,26 @@ class QuickConnect(
     )
 
     /** The address of Hearth on the NAS, e.g. "http://192.168.1.20:8090" or "https://….quickconnect.to/hearth". */
-    suspend fun resolve(id: String): String {
+    suspend fun resolve(id: String): String = resolve(id, encryptedOnly = false)
+
+    /** Like [resolve], but only over https with a valid certificate, at home too: for sending a DSM password. */
+    suspend fun resolveEncrypted(id: String): String = resolve(id, encryptedOnly = true)
+
+    private suspend fun resolve(id: String, encryptedOnly: Boolean): String {
+        fun fits(url: String) = !encryptedOnly || url.startsWith("https://")
         val info = serverInfo(id)
         val tried = mutableListOf<Pair<String, String>>()
-        firstAnswering(directCandidates(info), tried)?.let { return it }
+        firstAnswering(directCandidates(info).filter(::fits), tried)?.let { return it }
         // Not at home and no public name that answers: QuickConnect's relay.
         val relayed = viaBrowser?.let { browse -> withTimeoutOrNull(30_000) { browse(portalUrl(id)) } }
         if (relayed != null) {
             val origin = originOf(relayed)
-            firstAnswering(listOf("$origin/hearth", origin), tried)?.let { return it }
+            firstAnswering(listOf("$origin/hearth", origin).filter(::fits), tried)?.let { return it }
         } else if (viaBrowser != null) {
             tried += "QuickConnect relay" to "didn't open"
         }
+        if (encryptedOnly) throw ApiException(0, "Couldn't find an encrypted way to your NAS, which your DSM password needs. " +
+            "Check that QuickConnect is on in DSM, or sign in with your email.")
         val blocked = tried.any { it.second == BLOCKED }
         throw ApiException(0, buildString {
             append("Found your NAS through QuickConnect, but not Hearth on it.")

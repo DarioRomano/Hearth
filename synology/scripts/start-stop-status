@@ -18,6 +18,8 @@ case "$1" in
         fi
         # The nightly backups go in its Backups folder (server/hearth/backups.go).
         HEARTH_SHARE="$(shared_folder)"; export HEARTH_SHARE
+        # Signing in with a DSM account; hearth.env can name another address, or none (HEARTH_DSM_URL=off).
+        HEARTH_DSM_URL="${HEARTH_DSM_URL:-$(dsm_address)}"; export HEARTH_DSM_URL
         cd "$PKGVAR" || exit 1
         nohup "$BIN" serve --http="0.0.0.0:$PORT" --dir="$DATA" >> "$LOGFILE" 2>&1 &
         echo $! > "$PIDFILE"

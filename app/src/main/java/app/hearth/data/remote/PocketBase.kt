@@ -66,6 +66,15 @@ class InMemorySessionStore : SessionStore {
 /** A failure reported by the Hearth server, with a message a person can act on. */
 class ApiException(val status: Int, message: String) : IOException(message)
 
+/** What came of signing in with a DSM account. */
+sealed interface DsmAnswer {
+    data object SignedIn : DsmAnswer
+    /** DSM wants the 2-factor code too. */
+    data object NeedsCode : DsmAnswer
+    /** The DSM account is fine, but no Hearth account goes with it yet. */
+    data class FirstTime(val ticket: String, val username: String, val signupEnabled: Boolean) : DsmAnswer
+}
+
 /** The signed-in account, as the server last described it. */
 data class AuthUser(
     val id: String,
@@ -92,6 +101,8 @@ class PocketBase(
     val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
     private val http = http.newBuilder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).build()
     private val streamHttp = this.http.newBuilder().readTimeout(0, TimeUnit.SECONDS).build()
+    /** Never follows a redirect, which could lead a password elsewhere. */
+    private val encryptedHttp = this.http.newBuilder().followRedirects(false).followSslRedirects(false).build()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val quickConnect = quickConnect?.invoke(this.http)
     private val resolving = kotlinx.coroutines.sync.Mutex()
@@ -334,6 +345,77 @@ class PocketBase(
         val r = sendJson("POST", "api/collections/users/auth-with-password",
             buildJsonObject { put("identity", email.trim()); put("password", password) })!!.jsonObject
         saveAuth(r)
+    }
+
+    /**
+     * Signs in with a DSM account (server/hearth/dsm.go). The first time one
+     * is used, the answer is a ticket to connect it to a Hearth account with.
+     */
+    suspend fun dsmSignIn(username: String, password: String, code: String): DsmAnswer =
+        dsmAnswer(sendEncrypted("api/hearth/dsm/sign-in", dsmBody(username, password, code)), username)
+
+    /** Makes a new Hearth account for the DSM account, and signs in. */
+    suspend fun dsmCreate(ticket: String, name: String) =
+        saveAuth(sendEncrypted("api/hearth/dsm/create", buildJsonObject { put("ticket", ticket); put("name", name.trim()) }))
+
+    /** Connects a DSM account to an existing Hearth account, and signs in to it. */
+    suspend fun dsmConnect(ticket: String, email: String, password: String) {
+        val auth = sendEncrypted("api/collections/users/auth-with-password",
+            buildJsonObject { put("identity", email.trim()); put("password", password) })
+        sendEncrypted("api/hearth/dsm/link", buildJsonObject { put("ticket", ticket) }, token = auth.str("token"))
+        saveAuth(auth)
+    }
+
+    /** Connects a DSM account to the account signed in here; true once done, false when a code is needed. */
+    suspend fun dsmLink(username: String, password: String, code: String): Boolean =
+        !sendEncrypted("api/hearth/dsm/link", dsmBody(username, password, code), token = store.token).bool("needsCode")
+
+    private fun dsmBody(username: String, password: String, code: String) = buildJsonObject {
+        put("username", username.trim()); put("password", password); put("code", code.trim())
+    }
+
+    private fun dsmAnswer(r: JsonObject, username: String): DsmAnswer = when {
+        r.bool("needsCode") -> DsmAnswer.NeedsCode
+        r["token"] != null -> { saveAuth(r); DsmAnswer.SignedIn }
+        else -> DsmAnswer.FirstTime(r.str("ticket"), r.str("username").ifBlank { username.trim() }, r.bool("signupEnabled"))
+    }
+
+    /** The server's address when it's encrypted; else, with a QuickConnect ID, an encrypted way to it. */
+    private suspend fun encryptedUrl(): HttpUrl {
+        val now = base()
+        if (now.isHttps) return now
+        val qc = quickConnect
+        if (qc == null || store.quickConnectId.isBlank()) throw ApiException(0,
+            "Your DSM password should only travel encrypted, and this server address isn't. Enter your NAS's QuickConnect ID or an https address instead.")
+        return qc.resolveEncrypted(store.quickConnectId).toHttpUrlOrNull()?.takeIf { it.isHttps }
+            ?: throw ApiException(0, "Couldn't find an encrypted way to your NAS.")
+    }
+
+    /**
+     * POSTs something that must not cross any network unencrypted. The rest of
+     * the app goes on at the usual address: the session is good at all of them.
+     */
+    private suspend fun sendEncrypted(path: String, body: JsonObject, token: String = ""): JsonObject {
+        val url = encryptedUrl().newBuilder().apply { path.split('/').forEach { addPathSegment(it) } }.build()
+        val request = Request.Builder().url(url).post(body.toString().toRequestBody(JSON))
+            .apply { if (token.isNotBlank()) header("Authorization", token) }.build()
+        try {
+            return withContext(Dispatchers.IO) {
+                encryptedHttp.newCall(request).execute().use { r ->
+                    val text = r.body.string()
+                    if (r.code == 404 && path.startsWith("api/hearth/dsm/"))
+                        throw ApiException(404, "Hearth on the NAS is too old for this. Update it in Package Center first.")
+                    if (!r.isSuccessful) throw ApiException(r.code, errorMessage(r.code, text))
+                    json.parseToJsonElement(text).jsonObject
+                }
+            }
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: IOException) {
+            throw ApiException(0, "Can't reach your NAS over an encrypted connection. Try again.")
+        } catch (e: IllegalArgumentException) { // not JSON, or not an object
+            throw ApiException(0, "Something other than Hearth answered at ${url.host}.")
+        }
     }
 
     suspend fun register(name: String, email: String, password: String) {

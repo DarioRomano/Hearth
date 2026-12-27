@@ -240,6 +240,32 @@ website (GitHub Pages, built from `site/`) has the same steps with pictures.
 If DSM's firewall is on, allow **Hearth** (port 8090) under **Control Panel →
 Security → Firewall**. Hearth also adds a shortcut to the DSM main menu.
 
+### Signing in with DSM
+
+On a Synology NAS you can sign in to Hearth with the username and password of
+your DSM account: **With DSM** on the sign-in page, on the web and in the
+Android app, at home and through QuickConnect.
+
+- **The first time**, Hearth asks which Hearth account is yours, and you sign
+  in to that one once with its email and password. You keep your household,
+  lists and recipes. Or start a new account, which needs no email. If you're
+  signed in already, use **Household → Sign in with DSM** instead.
+- **2-factor sign-in:** Hearth asks for the 6-digit verification code. Approving
+  a sign-in on the phone, passkeys and hardware keys work only in DSM itself, so an
+  account that uses those needs a verification code (OTP) set up next to them, in DSM under
+  **Personal → Security**.
+- **Only encrypted.** The web page takes a DSM password only at an `https`
+  address, and offers to open one (`https://<your-nas>:5001/hearth/`). The app
+  finds an encrypted way by itself when it knows your QuickConnect ID.
+- Hearth passes the password to DSM on the same NAS and keeps neither it nor
+  the code. You stay signed in as usual afterwards, also if the DSM
+  password changes or the DSM account is turned off: to end that, remove the person on
+  Hearth's admin page (Collections → users).
+- After 5 wrong tries in 5 minutes Hearth makes everyone wait before trying DSM again, so that
+  DSM doesn't block the NAS's own address.
+
+Signing in with email keeps working, for people without a DSM account.
+
 ### The admin page
 
 Hearth is built on [PocketBase](https://pocketbase.io), which comes with an
@@ -509,6 +535,7 @@ and `docker compose up -d --build`. The settings in `.env`:
 | `HEARTH_ALLOW_SIGNUP` | `true` | `false` stops new accounts from being created. |
 | `HEARTH_RECIPE_INBOX` | *(empty)* | A folder with scans of cookbooks to read overnight (see [The recipe inbox](#the-recipe-inbox)). |
 | `HEARTH_BACKUP_DIR` | *(empty)* | Where nightly backups go, inside the container (`docker-compose.yml` sets `/backups`). Empty: no backups. |
+| `HEARTH_DSM_URL` | *(empty)* | Where DSM answers, for [signing in with DSM](#signing-in-with-dsm). The Synology package sets it; `off` turns it off. |
 | `TZ` | `UTC` | Your time zone, like `Europe/Rome`: when a day starts, and when the 18:00 reminders and 03:00 backups are. |
 | `HEARTH_NTFY_URL` | *(empty)* | An ntfy topic for news to phones without the app (see [News on your phone](#news-on-your-phone)). |
 | `HEARTH_HA_URL` | *(empty)* | Home Assistant's address, as the server reaches it (see [Home Assistant](#home-assistant)). |

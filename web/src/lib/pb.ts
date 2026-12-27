@@ -37,6 +37,8 @@ export type ServerConfig = {
   scanEnabled: boolean; signupEnabled: boolean; scanWith?: string; news?: boolean;
   /** The NAS's Hearth ("1.3.0-0045"), and the newest version when the NAS is behind it. */
   version?: string; serverUpdate?: string; latest?: { version: string; notes: string };
+  /** Hearth runs on a Synology NAS and can check a DSM username and password there; and DSM's https port. */
+  dsmSignIn?: boolean; dsmHttpsPort?: string;
 };
 
 export function currentUser(): User | null {
