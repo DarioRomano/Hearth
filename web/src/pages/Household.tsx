@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { SERVER_URL } from '../lib/base';
 import { Copy, RefreshCw, TriangleAlert } from 'lucide-react';
 import { hearth, pb, relativeTime, type Household, type User } from '../lib/pb';
@@ -8,6 +8,8 @@ import { copyText, useAction } from '../ui';
 import { THEMES, applyTheme, chooseDark, darkChoice, type Dark } from '../theme';
 import { useGame } from '../lib/game';
 import { magnet } from '../doodles';
+import { dsmLink, dsmStatus, dsmUnlink, encrypted } from '../lib/dsm';
+import { DsmFields, DsmNeedsHttps, noCredentials } from './DsmSignIn';
 import { FriendsSection } from './Friends';
 import { useBackups } from '../lib/backups';
 import { fileSize } from '../lib/size';
@@ -105,6 +107,8 @@ export function HouseholdPage() {
           </label>
         </section>
 
+        <DsmSection />
+
         <TVSection />
 
         <BackupSection />
@@ -127,6 +131,65 @@ export function HouseholdPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Which DSM account signs in to this Hearth account. */
+function DsmSection() {
+  const act = useAction();
+  const config = useServerConfig();
+  const [status, setStatus] = useState<{ username: string; canUnlink: boolean } | null>(null);
+  const [creds, setCreds] = useState<typeof noCredentials | null>(null);
+  const [askCode, setAskCode] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const on = !!config?.dsmSignIn;
+  useEffect(() => { if (on) dsmStatus().then(setStatus).catch(() => {}); }, [on]);
+  if (!config || !on || !status) return null;
+
+  const close = () => { setCreds(null); setAskCode(false); };
+  async function connect(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    await act(async () => {
+      const r = await dsmLink(creds!);
+      if ('needsCode' in r) { setAskCode(true); return; }
+      close();
+      setStatus(await dsmStatus());
+    });
+    setCreds((c) => c && { ...c, code: '' });
+    setBusy(false);
+  }
+  return (
+    <section className="sheet stack">
+      <h2>Sign in with DSM</h2>
+      {status.username ? (
+        <>
+          <p>You can sign in to Hearth with your DSM account <strong>{status.username}</strong>, on the web and in the app.</p>
+          {status.canUnlink && (
+            <div className="row">
+              <button className="btn quiet" onClick={() => {
+                if (confirm('Disconnect your DSM account? You can still sign in with your email and Hearth password.')) {
+                  act(async () => { await dsmUnlink(); setStatus(await dsmStatus()); }, 'DSM account disconnected');
+                }
+              }}>Disconnect</button>
+            </div>
+          )}
+        </>
+      ) : !encrypted ? <DsmNeedsHttps config={config} /> : creds ? (
+        <form className="stack" onSubmit={connect}>
+          <DsmFields value={creds} onChange={setCreds} askCode={askCode} />
+          <div className="row">
+            <button className="btn" disabled={busy}>{askCode ? 'Connect' : 'Continue'}</button>
+            <button type="button" className="btn bare" onClick={close}>Cancel</button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <p className="muted">Connect your Synology account once, and use its username and password to sign in to Hearth from then on. Your email keeps working too.</p>
+          <div className="row"><button className="btn quiet" onClick={() => setCreds(noCredentials)}>Connect a DSM account</button></div>
+        </>
+      )}
+    </section>
   );
 }
 

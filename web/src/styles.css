@@ -310,6 +310,7 @@ input[type='radio'].check { border-radius: 50%; }
 .auth .magnets .steam { stroke: var(--paper); }
 .auth > form, .auth > .panel { padding: 56px 48px; display: flex; flex-direction: column; gap: 16px; justify-content: center; }
 .auth > .panel form + form { margin-top: 20px; }
+.auth > .panel > .tabs + form { display: flex; flex-direction: column; gap: 16px; }
 .tabs { display: flex; gap: 6px; background: var(--blush); padding: 5px; border-radius: 999px; }
 .tabs button {
   flex: 1; border: 2px solid transparent; background: none; padding: 7px 12px; cursor: pointer; border-radius: 999px;

@@ -64,6 +64,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import app.hearth.AppContainer
 import app.hearth.data.BackupStatus
+import app.hearth.data.DsmStatus
+import app.hearth.ui.auth.PasswordField
 import app.hearth.data.fileSize
 import app.hearth.data.model.Household
 import app.hearth.ui.common.HearthViewModel
@@ -94,6 +96,21 @@ class HouseholdViewModel(private val c: AppContainer, private val s: Session) : 
     /** The newest Hearth, when the NAS runs an older one. */
     val serverUpdate = MutableStateFlow<String?>(null)
     val serverLabel: String = c.auth.serverLabel
+    /** Null when the server isn't on a Synology NAS, or hasn't answered. */
+    val dsm = MutableStateFlow<DsmStatus?>(null)
+    val dsmBusy = MutableStateFlow(false)
+    /** [onNext] hears whether it's done; if not, DSM wants the 2-factor code. */
+    fun connectDsm(username: String, password: String, code: String, onNext: (done: Boolean) -> Unit) = launchSafely {
+        dsmBusy.value = true
+        try {
+            val done = c.auth.dsmLink(username, password, code)
+            if (done) dsm.value = c.auth.dsmStatus()
+            onNext(done)
+        } finally {
+            dsmBusy.value = false
+        }
+    }
+    fun disconnectDsm() = launchSafely { c.auth.dsmUnlink(); dsm.value = c.auth.dsmStatus(); say("DSM account disconnected") }
 
     init {
         launchSafely {
@@ -101,6 +118,7 @@ class HouseholdViewModel(private val c: AppContainer, private val s: Session) : 
             scanWith.value = cfg.scanWith
             scanOnServer.value = cfg.scanEnabled
             serverUpdate.value = cfg.serverUpdate
+            if (cfg.dsmSignIn) dsm.value = c.auth.dsmStatus()
         }
     }
 
@@ -253,6 +271,7 @@ fun HouseholdScreen(onBack: () -> Unit = {}) {
             }
             NewsCard()
             LookCard(vm)
+            DsmCard(vm)
             UpdatesCard()
             TvCard(vm)
             BackupCard(vm)
@@ -351,6 +370,70 @@ private fun LookCard(vm: HouseholdViewModel) {
             }
         }
     }
+}
+
+/** Which DSM account signs in to this Hearth account. */
+@Composable
+private fun DsmCard(vm: HouseholdViewModel) {
+    val status by vm.dsm.collectAsStateWithLifecycle()
+    val busy by vm.dsmBusy.collectAsStateWithLifecycle()
+    var open by rememberSaveable { mutableStateOf(false) }
+    var askDisconnect by remember { mutableStateOf(false) }
+    val s = status ?: return
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().sticker(MaterialTheme.colorScheme.surfaceContainerLowest, offset = 3.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Sign in with DSM", style = MaterialTheme.typography.titleMedium)
+            if (s.username.isNotBlank()) {
+                Text("You can sign in to Hearth with your DSM account ${s.username}, on the web and in the app.", style = MaterialTheme.typography.bodyMedium)
+                if (s.canUnlink) OutlinedButton(onClick = { askDisconnect = true }) { Text("Disconnect") }
+            } else {
+                Text(
+                    "Connect your Synology account once, and use its username and password to sign in to Hearth from then on. Your email keeps working too.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedButton(onClick = { open = true }) { Text("Connect a DSM account") }
+            }
+        }
+    }
+    app.hearth.ui.common.ConfirmDialog(
+        if (askDisconnect) "Disconnect your DSM account?" else null, "Disconnect",
+        onDismiss = { askDisconnect = false }, onYes = vm::disconnectDsm,
+        detail = "You can still sign in with your email and Hearth password.",
+    )
+    if (!open) return
+    var username by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    var askCode by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(if (askCode) "Verification code" else "Connect a DSM account") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (askCode) OutlinedTextField(
+                    code, { code = it }, label = { Text("Code") }, singleLine = true,
+                    supportingText = { Text("The 6 digits from Synology Secure SignIn or your authenticator app. Approving on the phone works only in DSM itself.") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword),
+                ) else {
+                    OutlinedTextField(
+                        username, { username = it }, label = { Text("DSM username") }, singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(autoCorrectEnabled = false),
+                    )
+                    PasswordField(password, { password = it }, "DSM password")
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !busy && if (askCode) code.isNotBlank() else username.isNotBlank() && password.isNotEmpty(),
+                onClick = {
+                    vm.connectDsm(username, password, code) { done -> if (done) open = false else askCode = true }
+                    code = ""
+                },
+            ) { Text(if (busy) "Checking…" else if (askCode) "Connect" else "Continue") }
+        },
+        dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
+    )
 }
 
 /** The app's version, and whether it may update itself at home (Android 12 and later). */

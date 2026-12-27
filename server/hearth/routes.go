@@ -29,6 +29,9 @@ type Config struct {
 	RecipeInbox string
 	// Share is Hearth's shared folder on a Synology NAS; empty elsewhere.
 	Share string
+	// DSM is where the NAS's own login API answers, for signing in with a
+	// Synology account (see dsm.go): addresses with spaces between; empty elsewhere.
+	DSM string
 }
 
 func ConfigFromEnv() Config {
@@ -44,6 +47,7 @@ func ConfigFromEnv() Config {
 		NtfyURL:         strings.TrimSpace(os.Getenv("HEARTH_NTFY_URL")),
 		RecipeInbox:     strings.TrimSpace(os.Getenv("HEARTH_RECIPE_INBOX")),
 		Share:           strings.TrimSpace(os.Getenv("HEARTH_SHARE")),
+		DSM:             dsmFromEnv(),
 	}
 }
 
@@ -63,6 +67,7 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 	inbox := newInbox(app, cfg, settings)
 	inbox.schedule()
 	backups := registerBackupHooks(app)
+	dsm := registerDSM(app, cfg, settings)
 	app.OnRecordCreateRequest("users").BindFunc(func(e *core.RecordRequestEvent) error {
 		if !settings.signupOpen(e.App) && !e.HasSuperuserAuth() {
 			return e.ForbiddenError("Sign-ups are turned off on this server. Ask the owner to create your account.", nil)
@@ -82,6 +87,7 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 				// News goes to phones (news.go), e.g. "at the shop".
 				"news": true,
 			}
+			dsm.config(out)
 			// This version, the newest one, and whether the NAS is behind (updates.go).
 			for k, v := range updateInfo() {
 				out[k] = v
@@ -104,6 +110,7 @@ func register(app core.App, cfg Config, scanners func(scanKey) recognizer) {
 			scanner, _ := settings.scannerFor(e.App)
 			return scanRecipe(e, scanner)
 		})
+		dsm.register(g, auth)
 		registerGame(g, auth)
 		registerPlan(auth)
 		registerMemory(auth)

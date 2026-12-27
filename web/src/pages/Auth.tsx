@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { errorMessage, pb } from '../lib/pb';
 import { useServerConfig } from '../App';
+import { DsmSignIn } from './DsmSignIn';
 import { Basket, Carrot, Egg, Lemon, Pot } from '../doodles';
 
 export function AuthPage() {
   const config = useServerConfig();
-  const [mode, setMode] = useState<'signin' | 'register'>('signin');
+  const [mode, setMode] = useState<'signin' | 'register' | 'dsm'>('signin');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -42,13 +43,18 @@ export function AuthPage() {
         <div className="word">hearth</div>
         <p>Recipes, shopping lists and notes for everyone you cook and shop with.</p>
       </div>
-      <form onSubmit={submit}>
+      <div className="panel">
         <div className="tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={!registering} onClick={() => setMode('signin')}>Sign in</button>
+          <button type="button" role="tab" aria-selected={mode === 'signin'} onClick={() => setMode('signin')}>Sign in</button>
+          {config?.dsmSignIn && (
+            <button type="button" role="tab" aria-selected={mode === 'dsm'} onClick={() => setMode('dsm')}>With DSM</button>
+          )}
           {config?.signupEnabled !== false && (
-            <button type="button" role="tab" aria-selected={registering} onClick={() => setMode('register')}>Create account</button>
+            <button type="button" role="tab" aria-selected={registering} onClick={() => setMode('register')}>Sign up</button>
           )}
         </div>
+        {mode === 'dsm' && config ? <DsmSignIn config={config} /> : (
+        <form onSubmit={submit}>
         {registering && (
           <label className="label">Your name
             <input className="field" value={name} onChange={(e) => setName(e.target.value)} required autoComplete="name" />
@@ -64,7 +70,9 @@ export function AuthPage() {
         </label>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn" disabled={busy}>{registering ? 'Create account' : 'Sign in'}</button>
-      </form>
+        </form>
+        )}
+      </div>
     </div>
   );
 }
